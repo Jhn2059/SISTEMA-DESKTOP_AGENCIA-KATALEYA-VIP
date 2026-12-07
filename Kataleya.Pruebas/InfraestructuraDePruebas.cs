@@ -109,6 +109,23 @@ internal sealed class RepositorioBitacoraFalso : IRepositorioBitacora
 
         return Task.FromResult(resultado);
     }
+
+    public Task<IReadOnlyList<RegistroDeBitacora>> ListarHistoriaDeAsync(
+        IReadOnlyCollection<long> pasajeIds)
+    {
+        IReadOnlyList<RegistroDeBitacora> resultado = Registros
+            .Where(r => r.PasajeId is long id && pasajeIds.Contains(id))
+            .OrderBy(r => r.FechaHora)
+            .ThenBy(r => r.Id)
+            .ToList();
+        return Task.FromResult(resultado);
+    }
+
+    public Task EliminarHistoriaDeAsync(IReadOnlyCollection<long> pasajeIds)
+    {
+        Registros.RemoveAll(r => r.PasajeId is long id && pasajeIds.Contains(id));
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class RepositorioPreferenciasFalso : IRepositorioPreferencias

@@ -174,6 +174,16 @@ public sealed class CopiaDeDatosPruebas
             return Task.CompletedTask;
         }
 
+        public Task<string> SubirReporteAnualAsync(ArchivoProtegido pdf)
+        {
+            if (Fallar)
+            {
+                throw new HttpRequestException("Google Drive no responde.");
+            }
+
+            return Task.FromResult(pdf.NombreArchivo);
+        }
+
         public Task BorrarLasViejasAsync(int conservar)
         {
             Conservadas = conservar;

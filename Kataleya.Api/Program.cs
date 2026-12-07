@@ -90,6 +90,7 @@ builder.Services.AddScoped<ServicioCobros>();
 builder.Services.AddScoped<ServicioGestionDePasajes>();
 builder.Services.AddScoped<ServicioCuadre>();
 builder.Services.AddScoped<ServicioCopiaDeDatos>();
+builder.Services.AddScoped<ServicioReporteAnual>();
 builder.Services.AddSingleton<EjecutorDeCopias>();
 builder.Services.AddHostedService(servicios => servicios.GetRequiredService<EjecutorDeCopias>());
 builder.Services.AddOptions<OpcionesDeSesion>()
@@ -108,7 +109,20 @@ app.UseExceptionHandler(manejador =>
         var errores = default(Dictionary<string, string[]>);
         var codigo = default(string);
 
-        if (excepcion is ReglaDeNegocioException regla)
+        var extensiones = new Dictionary<string, object?>();
+
+        if (excepcion is AsientoOcupadoException ocupado)
+        {
+            estado = StatusCodes.Status409Conflict;
+            titulo = ocupado.Message;
+            codigo = ocupado.Codigo;
+            errores = new Dictionary<string, string[]>
+            {
+                [ocupado.Campo!] = [ocupado.Message]
+            };
+            extensiones["asientoOcupado"] = ocupado.Detalle;
+        }
+        else if (excepcion is ReglaDeNegocioException regla)
         {
             estado = StatusCodes.Status400BadRequest;
             titulo = regla.Message;
@@ -131,12 +145,22 @@ app.UseExceptionHandler(manejador =>
                  postgres.SqlState == PostgresErrorCodes.UniqueViolation)
         {
             estado = StatusCodes.Status409Conflict;
-            titulo = "La operación ya fue registrada. Actualice los datos e intente de nuevo.";
+            (codigo, titulo) = postgres.ConstraintName switch
+            {
+                "ux_pasaje_asiento_vigente" or "ux_pasaje_asiento" => (
+                    "VAL-02",
+                    "El asiento ya está ocupado. Elija otro: el dibujo ya está actualizado."),
+                "ux_unidad_salida_numero" => (
+                    "VAL-06",
+                    "La unidad de esta salida ya se abrió en el otro equipo. Elija el asiento otra vez: el dibujo ya está actualizado."),
+                _ => (
+                    null,
+                    "La operación ya fue registrada. Actualice los datos e intente de nuevo.")
+            };
         }
 
         contexto.Response.StatusCode = estado;
 
-        var extensiones = new Dictionary<string, object?>();
         if (codigo is not null)
         {
             extensiones["code"] = codigo;
@@ -488,10 +512,32 @@ var pasajesDiferidos = app.MapGroup("/pasajes-diferidos")
 
 pasajesDiferidos.MapPost("", async (
     SolicitudDePasaje solicitud,
-    ServicioReservasYVentas servicio) =>
+    ServicioReservasYVentas servicio,
+    IRepositorioPasajes pasajes) =>
 {
-    var pasaje = await servicio.RegistrarDiferidoAsync(solicitud);
-    return Results.Ok(MapearPasaje(pasaje));
+    try
+    {
+        var pasaje = await servicio.RegistrarDiferidoAsync(solicitud);
+        return Results.Ok(MapearPasaje(pasaje));
+    }
+    catch (PostgresException postgres) when (
+        postgres.SqlState == PostgresErrorCodes.UniqueViolation &&
+        postgres.ConstraintName is "ux_pasaje_asiento_vigente" or "ux_pasaje_asiento" &&
+        solicitud.UnidadDeSalidaId is long unidadId)
+    {
+        var ocupante = await pasajes.BuscarPorAsientoAsync(unidadId, solicitud.NumeroAsiento);
+        if (ocupante is not null)
+        {
+            throw new AsientoOcupadoException(
+                "El asiento ya está ocupado por otro pasaje de esa salida. Elija otro asiento; el número del talonario se conserva.",
+                new AsientoOcupado(
+                    solicitud.NumeroAsiento,
+                    $"P-{ocupante.Id:D4}",
+                    ZonaHorariaLima.AHoraLocal(ocupante.FechaVenta)));
+        }
+
+        throw;
+    }
 });
 
 var ventas = app.MapGroup("")
@@ -638,6 +684,15 @@ ventas.MapPost("/pasajes/{id:long}/cobros", async (
     return Results.Ok(MapearPasaje(pasaje));
 });
 
+ventas.MapPost("/boletos/{serie}-{numero:int}/impresiones", async (
+    string serie,
+    int numero,
+    ServicioBoletos servicio) =>
+{
+    await servicio.RegistrarImpresionAsync(serie, numero);
+    return Results.NoContent();
+});
+
 var cuadre = app.MapGroup("/cuadre")
     .AddEndpointFilter<FiltroDeCuadre>();
 
@@ -770,6 +825,13 @@ app.MapPost("/copia-de-datos/semanal", (HttpContext contexto, EjecutorDeCopias e
 
 app.MapGet("/copia-de-datos/estado", async (ServicioCopiaDeDatos servicio) =>
     Results.Ok(await servicio.ObtenerEstadoAsync()))
+    .AddEndpointFilter<FiltroDeAdministrador>();
+
+app.MapPost("/reportes-anuales/{anio:int}", async (
+    int anio,
+    SolicitudDeReporteAnual solicitud,
+    ServicioReporteAnual servicio) =>
+    Results.Ok(await servicio.GenerarAsync(anio, solicitud.ContrasenaPdf)))
     .AddEndpointFilter<FiltroDeAdministrador>();
 
 app.Run();
@@ -966,7 +1028,8 @@ static DatosDeBoleto MapearBoleto(
     Numero = boleto.Numero.Texto,
     FechaEmision = boleto.FechaEmision,
     EmitidoPor = boleto.EmitidoPor,
-    Grupo = codigoDeGrupo
+    Grupo = codigoDeGrupo,
+    FechaHoraImpresion = boleto.FechaHoraImpresion
 };
 
 static DatosDeGrupo MapearGrupo(

@@ -124,6 +124,82 @@ public sealed class RepositorioBitacora : IRepositorioBitacora
         return registros;
     }
 
+    public async Task<IReadOnlyList<RegistroDeBitacora>> ListarHistoriaDeAsync(
+        IReadOnlyCollection<long> pasajeIds)
+    {
+        if (pasajeIds.Count == 0)
+        {
+            return [];
+        }
+
+        var conexion = await _contexto.ObtenerConexionAsync();
+        await using var comando = new NpgsqlCommand(
+            """
+            SELECT b.id,
+                   b.fecha_hora,
+                   b.operacion,
+                   b.valor_anterior::text,
+                   b.valor_nuevo::text,
+                   b.clave_de_operacion,
+                   b.pasaje_id,
+                   u.id,
+                   u.nombre_persona,
+                   u.nombre_usuario,
+                   u.resumen_contrasena,
+                   u.sal,
+                   u.estado,
+                   u.cantidad_intentos_fallidos,
+                   u.fin_bloqueo,
+                   u.es_cuenta_principal,
+                   r.id,
+                   r.nombre,
+                   s.id,
+                   s.nombre,
+                   b.cuenta_afectada_id,
+                   ca.nombre_persona
+            FROM registro_bitacora b
+            INNER JOIN usuario u ON u.id = b.usuario_id
+            INNER JOIN rol r ON r.id = u.rol_id
+            INNER JOIN sede s ON s.id = u.sede_id
+            LEFT JOIN usuario ca ON ca.id = b.cuenta_afectada_id
+            WHERE b.pasaje_id = ANY(@ids)
+            ORDER BY b.fecha_hora ASC, b.id ASC
+            """,
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+        comando.Parameters.Add("ids", NpgsqlDbType.Array | NpgsqlDbType.Bigint).Value = pasajeIds.ToArray();
+
+        var registros = new List<RegistroDeBitacora>();
+        await using var lector = await comando.ExecuteReaderAsync();
+        while (await lector.ReadAsync())
+        {
+            registros.Add(LeerRegistro(lector));
+        }
+
+        return registros;
+    }
+
+    public async Task EliminarHistoriaDeAsync(IReadOnlyCollection<long> pasajeIds)
+    {
+        if (pasajeIds.Count == 0)
+        {
+            return;
+        }
+
+        var conexion = await _contexto.ObtenerConexionAsync();
+        await using var comando = new NpgsqlCommand(
+            "DELETE FROM registro_bitacora WHERE pasaje_id = ANY(@ids)",
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+        comando.Parameters.Add("ids", NpgsqlDbType.Array | NpgsqlDbType.Bigint).Value = pasajeIds.ToArray();
+
+        await comando.ExecuteNonQueryAsync();
+    }
+
     private static RegistroDeBitacora LeerRegistro(NpgsqlDataReader lector)
     {
         var finBloqueo = lector.IsDBNull(14) ? (DateTime?)null : lector.GetDateTime(14);

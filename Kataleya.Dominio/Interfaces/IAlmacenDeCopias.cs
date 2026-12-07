@@ -8,5 +8,7 @@ public interface IAlmacenDeCopias
 
     Task SubirAsync(CopiaCifrada copia);
 
+    Task<string> SubirReporteAnualAsync(ArchivoProtegido pdf);
+
     Task BorrarLasViejasAsync(int conservar);
 }

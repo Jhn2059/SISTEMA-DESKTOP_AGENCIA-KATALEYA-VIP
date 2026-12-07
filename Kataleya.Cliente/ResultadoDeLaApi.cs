@@ -1,10 +1,15 @@
-namespace Kataleya.Dominio.DataObjects;
+using Kataleya.Contratos;
+using Kataleya.Dominio.DataObjects;
+
+namespace Kataleya.Cliente;
 
 public class ResultadoDeLaApi
 {
     public string? CodigoDeError { get; init; }
 
     public List<ErrorDeCampo> Errores { get; init; } = [];
+
+    public AsientoOcupado? AsientoOcupado { get; init; }
 
     public bool SesionExpirada { get; init; }
 

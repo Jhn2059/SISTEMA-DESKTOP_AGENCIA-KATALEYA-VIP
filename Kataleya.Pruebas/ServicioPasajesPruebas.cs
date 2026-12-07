@@ -454,11 +454,14 @@ public sealed class ServicioPasajesPruebas
         await escenario.Ventas.RegistrarVentaAsync(
             Solicitud(unidad.Id, asiento: 1, monto: 120, medio: MedioPago.Efectivo));
 
-        var excepcion = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+        var excepcion = await Assert.ThrowsAsync<AsientoOcupadoException>(
             () => escenario.Ventas.RegistrarDiferidoAsync(
                 SolicitudDiferida(unidad.Id, correlativo: 152, asiento: 1)));
 
         Assert.Equal("numeroAsiento", excepcion.Campo);
+        Assert.Equal("VAL-02", excepcion.Codigo);
+        Assert.Equal(1, excepcion.Detalle.NumeroAsiento);
+        Assert.StartsWith("P-", excepcion.Detalle.CodigoPasaje);
         Assert.Contains("ocupado", excepcion.Message);
         Assert.Single(escenario.PasajesRepositorio.Pasajes);
         Assert.Single(escenario.BoletosRepositorio.Boletos);

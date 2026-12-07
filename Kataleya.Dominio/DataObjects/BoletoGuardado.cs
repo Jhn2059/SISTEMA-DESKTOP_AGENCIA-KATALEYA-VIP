@@ -7,4 +7,5 @@ public sealed record BoletoGuardado(
     int Correlativo,
     DateTime FechaEmision,
     int EmitidoPorId,
-    string EmitidoPor);
+    string EmitidoPor,
+    DateTime? FechaHoraImpresion = null);

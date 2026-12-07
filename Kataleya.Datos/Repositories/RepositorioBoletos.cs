@@ -109,7 +109,7 @@ public sealed class RepositorioBoletos : IRepositorioBoletos
         await using var comando = new NpgsqlCommand(
             """
             SELECT id, pasaje_id, serie, correlativo, fecha_emision,
-                   emitido_por_id, emitido_por
+                   emitido_por_id, emitido_por, fecha_hora_impresion
             FROM boleto
             WHERE pasaje_id = @pasaje_id
             """,
@@ -129,7 +129,7 @@ public sealed class RepositorioBoletos : IRepositorioBoletos
         await using var comando = new NpgsqlCommand(
             """
             SELECT id, pasaje_id, serie, correlativo, fecha_emision,
-                   emitido_por_id, emitido_por
+                   emitido_por_id, emitido_por, fecha_hora_impresion
             FROM boleto
             WHERE serie = @serie AND correlativo = @correlativo
             """,
@@ -144,6 +144,28 @@ public sealed class RepositorioBoletos : IRepositorioBoletos
         return await lector.ReadAsync() ? Mapear(lector) : null;
     }
 
+    public async Task ActualizarAsync(BoletoDeViaje boleto)
+    {
+        ArgumentNullException.ThrowIfNull(boleto);
+
+        var conexion = await _contexto.ObtenerConexionAsync();
+        await using var comando = new NpgsqlCommand(
+            """
+            UPDATE boleto
+            SET fecha_hora_impresion = @fecha_hora_impresion
+            WHERE id = @id
+            """,
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+        comando.Parameters.Add("id", NpgsqlDbType.Bigint).Value = boleto.Id;
+        comando.Parameters.Add("fecha_hora_impresion", NpgsqlDbType.TimestampTz).Value =
+            boleto.FechaHoraImpresion.HasValue ? boleto.FechaHoraImpresion.Value : DBNull.Value;
+
+        await comando.ExecuteNonQueryAsync();
+    }
+
     private static BoletoDeViaje Mapear(NpgsqlDataReader lector) =>
         BoletoDeViaje.Reconstruir(new BoletoGuardado(
             lector.GetInt64(0),
@@ -152,5 +174,6 @@ public sealed class RepositorioBoletos : IRepositorioBoletos
             lector.GetInt32(3),
             lector.GetFieldValue<DateTime>(4),
             lector.GetInt32(5),
-            lector.GetString(6)));
+            lector.GetString(6),
+            lector.IsDBNull(7) ? null : lector.GetFieldValue<DateTime>(7)));
 }
