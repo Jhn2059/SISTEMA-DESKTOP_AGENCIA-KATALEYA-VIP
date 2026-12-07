@@ -67,7 +67,7 @@ public sealed class ServicioCuadre
             var acumulador = Obtener(movimiento.EmisorId, movimiento.Emisor);
             acumulador.Movimientos.Add(movimiento);
 
-            if (movimiento.Tipo == TipoDePago.Devolucion)
+            if (movimiento.Tipo == TipoDeMovimiento.Devolucion)
             {
                 acumulador.Devoluciones += movimiento.Monto;
                 continue;

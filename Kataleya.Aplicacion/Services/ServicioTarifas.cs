@@ -65,7 +65,7 @@ public sealed class ServicioTarifas
                 importe,
                 null,
                 actor.Id,
-                actor.Nombre,
+                actor.NombrePersona,
                 sentido));
 
         Validar(tarifa);
@@ -127,7 +127,7 @@ public sealed class ServicioTarifas
             tarifa.Importe,
             tarifa.Vigencia,
             actor.Id,
-            actor.Nombre,
+            actor.NombrePersona,
             tarifa.Sentido));
     }
 
@@ -164,7 +164,7 @@ public sealed class ServicioTarifas
             solicitud.Importe,
             solicitud.Vigencia,
             actor.Id,
-            actor.Nombre,
+            actor.NombrePersona,
             solicitud.Sentido));
 
         Validar(tarifa);
@@ -270,11 +270,9 @@ public sealed class ServicioTarifas
         string operacion,
         string? anterior,
         string? nuevo) =>
-        await _bitacora.RegistrarAsync(new RegistroDeBitacora(
-            0,
-            _reloj.Ahora,
+        await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
             operacion,
-            Actor,
+            null,
             anterior,
             nuevo));
 

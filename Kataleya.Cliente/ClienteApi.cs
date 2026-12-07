@@ -317,6 +317,13 @@ public sealed class ClienteApi
             null,
             "Consultar tipos de vehículo");
 
+    public Task<ResultadoDeLaApi<List<DatosDeDestino>>> ObtenerDestinosAsync() =>
+        EnviarAsync<List<DatosDeDestino>>(
+            HttpMethod.Get,
+            "destinos",
+            null,
+            "Consultar destinos");
+
     public Task<ResultadoDeLaApi<List<DatosDeUnidad>>> ObtenerAsientosAsync(
         Sentido sentido,
         DateTime fechaHoraSalida) =>
@@ -362,6 +369,23 @@ public sealed class ClienteApi
             "grupos",
             solicitud,
             "Registrar grupo",
+            idempotente: true);
+
+    public Task<ResultadoDeLaApi<DatosDeGrupo>> ObtenerGrupoAsync(long id) =>
+        EnviarAsync<DatosDeGrupo>(
+            HttpMethod.Get,
+            $"grupos/{id}",
+            null,
+            "Consultar grupo");
+
+    public Task<ResultadoDeLaApi<DatosDeGrupo>> ModificarGrupoAsync(
+        long id,
+        SolicitudDeGrupo solicitud) =>
+        EnviarAsync<DatosDeGrupo>(
+            HttpMethod.Put,
+            $"grupos/{id}",
+            solicitud,
+            "Modificar grupo",
             idempotente: true);
 
     public Task<ResultadoDeLaApi<DatosDePasaje>> RegistrarDiferidoAsync(
@@ -413,11 +437,11 @@ public sealed class ClienteApi
 
     public Task<ResultadoDeLaApi<DatosDePasaje>> RegistrarCobroDelSaldoAsync(
         long idPasaje,
-        SolicitudDeCobro solicitud) =>
+        IReadOnlyList<PagoSolicitado> pagos) =>
         EnviarAsync<DatosDePasaje>(
             HttpMethod.Post,
             $"pasajes/{idPasaje}/cobros",
-            solicitud,
+            pagos,
             "Cobrar saldo del pasaje",
             idempotente: true);
 
@@ -664,11 +688,7 @@ public sealed class ClienteApi
         }
 
         var errores = problema?.Errors?
-            .SelectMany(campo => campo.Value.Select(mensaje => new ErrorDeCampo
-            {
-                Campo = campo.Key,
-                Mensaje = mensaje
-            }))
+            .SelectMany(campo => campo.Value.Select(mensaje => new ErrorDeCampo(campo.Key, mensaje)))
             .ToList() ?? [];
 
         return new ResultadoDeLaApi<T>
@@ -713,13 +733,11 @@ public sealed class ClienteApi
     {
         try
         {
-            await _registro.RegistrarAsync(new ErrorTecnico
-            {
-                Codigo = codigo,
-                FechaHora = DateTime.UtcNow,
-                Operacion = operacion,
-                Detalle = detalle
-            });
+            await _registro.RegistrarAsync(new ErrorTecnico(
+                codigo,
+                DateTime.UtcNow,
+                operacion,
+                detalle));
         }
         catch
         {

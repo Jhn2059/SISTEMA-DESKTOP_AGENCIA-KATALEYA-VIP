@@ -11,7 +11,7 @@ public sealed class TarifaRegular : Tarifa
             sentido,
             importe,
             (fijadaPor ?? throw new ArgumentNullException(nameof(fijadaPor))).Id,
-            fijadaPor.Nombre)
+            fijadaPor.NombrePersona)
     {
     }
 
@@ -34,19 +34,11 @@ public sealed class TarifaRegular : Tarifa
 
         if (Importe <= 0)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "importe",
-                Mensaje = "Escriba un importe mayor que cero."
-            });
+            errores.Add(new ErrorDeCampo("importe", "Escriba un importe mayor que cero."));
         }
         else if (decimal.Round(Importe, 2) != Importe)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "importe",
-                Mensaje = "Escriba un importe con dos decimales."
-            });
+            errores.Add(new ErrorDeCampo("importe", "Escriba un importe con dos decimales."));
         }
 
         return errores;

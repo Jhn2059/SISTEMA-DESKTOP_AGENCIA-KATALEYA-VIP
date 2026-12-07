@@ -138,6 +138,34 @@ public sealed class RepositorioParametros : IRepositorioParametros
             : null;
     }
 
+    public async Task<IReadOnlyList<Destino>> ListarDestinosAsync()
+    {
+        var conexion = await _contexto.ObtenerConexionAsync();
+        await using var comando = new NpgsqlCommand(
+            """
+            SELECT id, nombre, orden
+            FROM destino
+            ORDER BY orden, nombre
+            """,
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+
+        var destinos = new List<Destino>();
+        await using var lector = await comando.ExecuteReaderAsync();
+
+        while (await lector.ReadAsync())
+        {
+            destinos.Add(Destino.Reconstruir(new DestinoGuardado(
+                lector.GetInt16(0),
+                lector.GetString(1),
+                lector.GetInt16(2))));
+        }
+
+        return destinos;
+    }
+
     private static ParametroDelNegocio LeerParametro(NpgsqlDataReader lector) =>
         ParametroDelNegocio.Reconstruir(new ParametroDelNegocioGuardado(
             lector.GetString(0),

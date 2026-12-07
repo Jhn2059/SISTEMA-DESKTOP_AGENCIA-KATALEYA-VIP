@@ -22,9 +22,13 @@ public sealed class DatosDeGrupo
 
     public string Estado { get; set; } = string.Empty;
 
-    public string TelefonoContacto { get; set; } = string.Empty;
+    public int Capacidad { get; set; }
+
+    public string? TelefonoContacto { get; set; }
 
     public string? Responsable { get; set; }
+
+    public DatosDeBoleto? Boleto { get; set; }
 
     public List<DatosDeUnidadDelGrupo> Unidades { get; set; } = [];
 

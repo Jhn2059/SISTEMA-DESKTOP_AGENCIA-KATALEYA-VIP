@@ -15,7 +15,7 @@ public sealed class TarifaProgramada : Tarifa
             solicitud.Sentido,
             solicitud.Importe,
             (fijadaPor ?? throw new ArgumentNullException(nameof(fijadaPor))).Id,
-            fijadaPor.Nombre)
+            fijadaPor.NombrePersona)
     {
     }
 
@@ -50,45 +50,25 @@ public sealed class TarifaProgramada : Tarifa
 
         if (string.IsNullOrWhiteSpace(Nombre))
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "nombre",
-                Mensaje = "Escriba el nombre de la tarifa."
-            });
+            errores.Add(new ErrorDeCampo("nombre", "Escriba el nombre de la tarifa."));
         }
         else if (Nombre.Length > LongitudMaximaDelNombre)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "nombre",
-                Mensaje = $"El nombre no puede superar los {LongitudMaximaDelNombre} caracteres."
-            });
+            errores.Add(new ErrorDeCampo("nombre", $"El nombre no puede superar los {LongitudMaximaDelNombre} caracteres."));
         }
 
         if (Importe <= 0)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "importe",
-                Mensaje = "Escriba un importe mayor que cero."
-            });
+            errores.Add(new ErrorDeCampo("importe", "Escriba un importe mayor que cero."));
         }
         else if (decimal.Round(Importe, 2) != Importe)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "importe",
-                Mensaje = "Escriba un importe con dos decimales."
-            });
+            errores.Add(new ErrorDeCampo("importe", "Escriba un importe con dos decimales."));
         }
 
         if (Vigencia.Hasta < Vigencia.Desde)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "vigencia",
-                Mensaje = "La fecha final no puede ser anterior a la inicial."
-            });
+            errores.Add(new ErrorDeCampo("vigencia", "La fecha final no puede ser anterior a la inicial."));
         }
 
         return errores;

@@ -60,11 +60,13 @@ builder.Services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
 builder.Services.AddScoped<ServicioBitacora>();
 builder.Services.AddScoped<ServicioSesion>();
 builder.Services.AddScoped<ServicioCuentas>();
+builder.Services.AddScoped<ServicioCatalogos>();
 builder.Services.AddScoped<ServicioTarifas>();
 builder.Services.AddScoped<ServicioParametros>();
 builder.Services.AddScoped<HidratadorDePasajes>();
 builder.Services.AddScoped<ServicioConsultas>();
 builder.Services.AddScoped<ServicioAsientos>();
+builder.Services.AddScoped<ServicioBoletos>();
 builder.Services.AddScoped<ServicioReservasYVentas>();
 builder.Services.AddScoped<ServicioCobros>();
 builder.Services.AddScoped<ServicioGestionDePasajes>();
@@ -253,7 +255,7 @@ cuentas.MapPut("/{id:int}/contrasena", async (
 var roles = app.MapGroup("/roles")
     .AddEndpointFilter<FiltroDeAdministrador>();
 
-roles.MapGet("", async (IRepositorioCatalogos catalogos) =>
+roles.MapGet("", async (ServicioCatalogos catalogos) =>
 {
     var lista = await catalogos.ListarRolesAsync();
     return Results.Ok(lista.Select(MapearRol).ToList());
@@ -262,7 +264,7 @@ roles.MapGet("", async (IRepositorioCatalogos catalogos) =>
 var sedes = app.MapGroup("/sedes")
     .AddEndpointFilter<FiltroDeAdministrador>();
 
-sedes.MapGet("", async (IRepositorioCatalogos catalogos) =>
+sedes.MapGet("", async (ServicioCatalogos catalogos) =>
 {
     var lista = await catalogos.ListarSedesAsync();
     return Results.Ok(lista.Select(MapearSede).ToList());
@@ -281,6 +283,19 @@ app.MapGet("/tipos-de-vehiculo", async (ServicioParametros servicio) =>
 {
     var tipos = await servicio.ObtenerTiposDeVehiculoAsync();
     return Results.Ok(tipos.Select(MapearTipoDeVehiculo).ToList());
+});
+
+app.MapGet("/destinos", async (ServicioParametros servicio) =>
+{
+    var destinos = await servicio.ObtenerDestinosAsync();
+    return Results.Ok(destinos
+        .Select(destino => new DatosDeDestino
+        {
+            Id = destino.Id,
+            Nombre = destino.Nombre,
+            Orden = destino.Orden
+        })
+        .ToList());
 });
 
 var tarifas = app.MapGroup("/tarifas")
@@ -473,6 +488,36 @@ ventas.MapPost("/grupos", async (
     return Results.Ok(MapearGrupo(grupo, tipos));
 });
 
+var grupos = app.MapGroup("/grupos")
+    .AddEndpointFilter<FiltroDeAdministrador>();
+
+grupos.MapGet("/{id:long}", async (
+    long id,
+    ServicioGestionDePasajes servicio,
+    ServicioParametros parametros) =>
+{
+    var grupo = await servicio.ObtenerGrupoAsync(id);
+
+    if (grupo is null)
+    {
+        return NoEncontradoGrupo();
+    }
+
+    var tipos = await parametros.ObtenerTiposDeVehiculoAsync();
+    return Results.Ok(MapearGrupo(grupo, tipos));
+});
+
+grupos.MapPut("/{id:long}", async (
+    long id,
+    SolicitudDeGrupo solicitud,
+    ServicioGestionDePasajes servicio,
+    ServicioParametros parametros) =>
+{
+    var grupo = await servicio.ModificarGrupoAsync(id, solicitud);
+    var tipos = await parametros.ObtenerTiposDeVehiculoAsync();
+    return Results.Ok(MapearGrupo(grupo, tipos));
+});
+
 ventas.MapGet("/pasajes", async (
     string? fecha,
     string? hora,
@@ -526,10 +571,10 @@ ventas.MapGet("/pasajes/{id:long}", async (long id, ServicioConsultas servicio) 
 
 ventas.MapPost("/pasajes/{id:long}/cobros", async (
     long id,
-    SolicitudDeCobro solicitud,
+    List<PagoSolicitado> pagos,
     ServicioCobros servicio) =>
 {
-    var pasaje = await servicio.RegistrarCobroDelSaldoAsync(id, solicitud);
+    var pasaje = await servicio.RegistrarCobroDelSaldoAsync(id, pagos);
     return Results.Ok(MapearPasaje(pasaje));
 });
 
@@ -684,13 +729,12 @@ static DatosDePasaje MapearPasaje(Pasaje pasaje) => new()
     Celular = pasaje.Celular,
     Origen = pasaje.Origen,
     Destino = pasaje.Destino,
-    LugarEmbarque = pasaje.LugarEmbarque,
     FechaHoraSalida = pasaje.FechaHoraSalida,
     FechaVenta = pasaje.FechaVenta,
     Importe = pasaje.Importe,
-    Adelanto = pasaje.Pagos
-        .Where(pago => pago.Tipo == TipoDePago.Adelanto)
-        .Sum(pago => pago.Monto),
+    Adelanto = pasaje.Estado == EstadoPasaje.ReservadoConAdelanto
+        ? pasaje.Pagado
+        : 0,
     Pagado = pasaje.Pagado,
     Saldo = pasaje.Saldo,
     Estado = pasaje.Estado.ToString(),
@@ -703,17 +747,7 @@ static DatosDePasaje MapearPasaje(Pasaje pasaje) => new()
     MotivoMenor = pasaje.MotivoMenor,
     MotivoAnulacion = pasaje.MotivoDeAnulacion,
     FechaAnulacion = pasaje.FechaDeAnulacion,
-    Boleto = pasaje.Boleto is null
-        ? null
-        : new DatosDeBoleto
-        {
-            Serie = pasaje.Boleto.Numero.Serie,
-            Correlativo = pasaje.Boleto.Numero.Correlativo,
-            Numero = pasaje.Boleto.Numero.Texto,
-            FechaEmision = pasaje.Boleto.FechaEmision,
-            EmitidoPor = pasaje.Boleto.EmitidoPor,
-            Grupo = pasaje.CodigoDeGrupo
-        },
+    Boleto = pasaje.Boleto is null ? null : MapearBoleto(pasaje.Boleto, pasaje.CodigoDeGrupo),
     Pagos = pasaje.Pagos
         .Select(pago => new DatosDePago
         {
@@ -732,7 +766,7 @@ static DatosDeRegistroDeBitacora MapearRegistroDeBitacora(
     Id = registro.Id,
     FechaHora = registro.FechaHora,
     UsuarioId = registro.Usuario.Id,
-    Usuario = registro.Usuario.Nombre,
+    Usuario = registro.Usuario.NombrePersona,
     Operacion = registro.Operacion,
     PasajeId = registro.PasajeId,
     ValorAnterior = registro.ValorAnterior,
@@ -839,6 +873,18 @@ static DatosDeAdelantoPendienteCuadre MapearAdelantoPendienteDeCuadre(
     Estado = pasaje.Estado.ToString()
 };
 
+static DatosDeBoleto MapearBoleto(
+    BoletoDeViaje boleto,
+    string? codigoDeGrupo) => new()
+{
+    Serie = boleto.Numero.Serie,
+    Correlativo = boleto.Numero.Correlativo,
+    Numero = boleto.Numero.Texto,
+    FechaEmision = boleto.FechaEmision,
+    EmitidoPor = boleto.EmitidoPor,
+    Grupo = codigoDeGrupo
+};
+
 static DatosDeGrupo MapearGrupo(
     Grupo grupo,
     IReadOnlyList<TipoDeVehiculo> tipos) => new()
@@ -853,8 +899,14 @@ static DatosDeGrupo MapearGrupo(
     Pagado = grupo.Pagado,
     Saldo = grupo.Saldo,
     Estado = grupo.Estado.ToString(),
+    Capacidad = grupo.Unidades.Sum(unidad =>
+        tipos.FirstOrDefault(tipo => tipo.Id == unidad.TipoVehiculoId)?.CantidadDeAsientos ?? 0),
     TelefonoContacto = grupo.TelefonoContacto,
     Responsable = grupo.Responsable,
+    Boleto = grupo.Pasajes
+        .FirstOrDefault(pasaje => pasaje.EsResponsable)?.Boleto is BoletoDeViaje boleto
+            ? MapearBoleto(boleto, grupo.Codigo)
+            : null,
     Unidades = grupo.Unidades
         .Select(unidad =>
         {
@@ -890,15 +942,20 @@ static IResult NoEncontradaPasaje() =>
         statusCode: StatusCodes.Status404NotFound,
         title: "No se encontró el pasaje.");
 
+static IResult NoEncontradoGrupo() =>
+    Results.Problem(
+        statusCode: StatusCodes.Status404NotFound,
+        title: "No se encontró el grupo.");
+
 static Dictionary<string, string[]> ValidarCuenta(SolicitudDeCuenta solicitud)
 {
     var errores = new Dictionary<string, string[]>();
 
-    if (string.IsNullOrWhiteSpace(solicitud.Nombre))
+    if (string.IsNullOrWhiteSpace(solicitud.NombrePersona))
     {
         errores["nombre"] = ["Escriba el nombre."];
     }
-    else if (solicitud.Nombre.Trim().Length > Usuario.LongitudMaximaDelNombre)
+    else if (solicitud.NombrePersona.Trim().Length > Usuario.LongitudMaximaDelNombre)
     {
         errores["nombre"] =
             [$"El nombre no puede superar los {Usuario.LongitudMaximaDelNombre} caracteres."];
@@ -943,12 +1000,13 @@ static DatosDeCuenta MapearCuenta(Usuario usuario) =>
     new()
     {
         Id = usuario.Id,
-        Nombre = usuario.Nombre,
+        NombrePersona = usuario.NombrePersona,
         NombreUsuario = usuario.NombreUsuario,
         Rol = usuario.Rol.Nombre,
         Sede = usuario.Sede.Nombre,
         Estado = usuario.Estado,
-        FinBloqueo = usuario.FinBloqueo
+        FinBloqueo = usuario.FinBloqueo,
+        PuedeDesactivarse = usuario.PuedeDesactivarse()
     };
 
 static DatosDeRol MapearRol(Rol rol) =>
@@ -998,8 +1056,10 @@ static DatosDeParametro MapearParametro(ParametroDelNegocio parametro) =>
 static DatosDeTipoDeVehiculo MapearTipoDeVehiculo(TipoDeVehiculo tipo) =>
     new()
     {
+        Id = tipo.Id,
         Nombre = tipo.Nombre,
-        CantidadDeAsientos = tipo.CantidadDeAsientos
+        CantidadDeAsientos = tipo.CantidadDeAsientos,
+        Distribucion = tipo.Distribucion
     };
 
 static bool IntentarLeerHora(string? texto, out TimeOnly hora) =>

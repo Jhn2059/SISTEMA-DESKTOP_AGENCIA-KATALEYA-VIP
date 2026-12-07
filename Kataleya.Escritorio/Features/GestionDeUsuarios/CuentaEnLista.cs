@@ -13,7 +13,7 @@ public partial class CuentaEnLista : ObservableObject
 
     public int Id => Cuenta.Id;
 
-    public string Nombre => Cuenta.Nombre;
+    public string Nombre => Cuenta.NombrePersona;
 
     public string NombreUsuario => Cuenta.NombreUsuario;
 
@@ -56,7 +56,7 @@ public partial class CuentaEnLista : ObservableObject
 
     public bool MostrarDesactivar => Cuenta.Estado != EstadoCuenta.Desactivada;
 
-    public bool PuedeDesactivarse => MostrarDesactivar && !EsAdministradora;
+    public bool PuedeDesactivarse => MostrarDesactivar && Cuenta.PuedeDesactivarse;
 
     public bool MostrarReactivar => Cuenta.Estado == EstadoCuenta.Desactivada;
 

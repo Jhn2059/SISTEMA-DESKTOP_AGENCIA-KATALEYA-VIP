@@ -35,14 +35,13 @@ public sealed class Pasaje
             solicitud.Celular,
             (viaje ?? throw new ArgumentNullException(nameof(viaje))).Origen,
             viaje.Destino,
-            viaje.LugarEmbarque,
             unidad.FechaHoraSalida,
             fechaVenta,
             importe,
             estado,
             TipoDeRegistroDePasaje.Individual,
             (emisor ?? throw new ArgumentNullException(nameof(emisor))).Id,
-            emisor.Nombre,
+            emisor.NombrePersona,
             solicitud.EsMenor,
             solicitud.NombrePadreMadre,
             solicitud.MotivoMenor,
@@ -72,14 +71,13 @@ public sealed class Pasaje
             null,
             (viaje ?? throw new ArgumentNullException(nameof(viaje))).Origen,
             viaje.Destino,
-            viaje.LugarEmbarque,
             viaje.FechaHoraSalida,
             fechaVenta,
             importe,
             estado,
             TipoDeRegistroDePasaje.Grupo,
             (emisor ?? throw new ArgumentNullException(nameof(emisor))).Id,
-            emisor.Nombre,
+            emisor.NombrePersona,
             false,
             null,
             null,
@@ -99,7 +97,6 @@ public sealed class Pasaje
         string? celular,
         string origen,
         string destino,
-        string lugarEmbarque,
         DateTime fechaHoraSalida,
         DateTime fechaVenta,
         decimal importe,
@@ -128,7 +125,6 @@ public sealed class Pasaje
         Celular = string.IsNullOrWhiteSpace(celular) ? null : celular.Trim();
         Origen = origen?.Trim() ?? string.Empty;
         Destino = destino?.Trim() ?? string.Empty;
-        LugarEmbarque = lugarEmbarque?.Trim() ?? string.Empty;
         FechaHoraSalida = fechaHoraSalida;
         FechaVenta = fechaVenta;
         Importe = importe;
@@ -168,8 +164,6 @@ public sealed class Pasaje
 
     public string Destino { get; }
 
-    public string LugarEmbarque { get; }
-
     public DateTime FechaHoraSalida { get; }
 
     public DateTime FechaVenta { get; }
@@ -207,7 +201,7 @@ public sealed class Pasaje
     public BoletoDeViaje? Boleto { get; private set; }
 
     public decimal Pagado => _pagos.Sum(pago =>
-        pago.Tipo == TipoDePago.Devolucion ? -pago.Monto : pago.Monto);
+        pago.Tipo == TipoDeMovimiento.Devolucion ? -pago.Monto : pago.Monto);
 
     public decimal Saldo => Estado is EstadoPasaje.Anulado or EstadoPasaje.NoSePresento
         ? 0
@@ -257,50 +251,30 @@ public sealed class Pasaje
 
         if (string.IsNullOrWhiteSpace(NombrePasajero))
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "nombrePasajero",
-                Mensaje = "Escriba el nombre del pasajero."
-            });
+            errores.Add(new ErrorDeCampo("nombrePasajero", "Escriba el nombre del pasajero."));
         }
         else if (NombrePasajero.Length > LongitudMaximaNombrePasajero)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "nombrePasajero",
-                Mensaje = $"El nombre no puede superar los {LongitudMaximaNombrePasajero} caracteres."
-            });
+            errores.Add(new ErrorDeCampo("nombrePasajero", $"El nombre no puede superar los {LongitudMaximaNombrePasajero} caracteres."));
         }
 
         if (TipoDocumento == TipoDocumento.DNI)
         {
             if (NumeroDocumento.Length != 8 || !NumeroDocumento.All(char.IsDigit))
             {
-                errores.Add(new ErrorDeCampo
-                {
-                    Campo = "numeroDocumento",
-                    Mensaje = "El DNI debe tener 8 dígitos."
-                });
+                errores.Add(new ErrorDeCampo("numeroDocumento", "El DNI debe tener 8 dígitos."));
             }
         }
         else
         {
             if (string.IsNullOrWhiteSpace(NumeroDocumento))
             {
-                errores.Add(new ErrorDeCampo
-                {
-                    Campo = "numeroDocumento",
-                    Mensaje = "Escriba el número de documento."
-                });
+                errores.Add(new ErrorDeCampo("numeroDocumento", "Escriba el número de documento."));
             }
             else if (NumeroDocumento.Length > 12 ||
                      !NumeroDocumento.All(char.IsLetterOrDigit))
             {
-                errores.Add(new ErrorDeCampo
-                {
-                    Campo = "numeroDocumento",
-                    Mensaje = "El pasaporte o el carné de extranjería tiene hasta 12 caracteres."
-                });
+                errores.Add(new ErrorDeCampo("numeroDocumento", "El pasaporte o el carné de extranjería tiene hasta 12 caracteres."));
             }
         }
 
@@ -313,21 +287,14 @@ public sealed class Pasaje
 
         if (string.IsNullOrWhiteSpace(Celular))
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "celular",
-                Mensaje = "El celular debe tener 9 dígitos y empezar con 9."
-            });
+            return errores;
         }
-        else if (Celular.Length != 9 ||
-                 !Celular.All(char.IsDigit) ||
-                 !Celular.StartsWith("9", StringComparison.Ordinal))
+
+        if (Celular.Length != 9 ||
+            !Celular.All(char.IsDigit) ||
+            !Celular.StartsWith("9", StringComparison.Ordinal))
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "celular",
-                Mensaje = "El celular debe tener 9 dígitos y empezar con 9."
-            });
+            errores.Add(new ErrorDeCampo("celular", "El celular debe tener 9 dígitos y empezar con 9."));
         }
 
         return errores;
@@ -339,53 +306,25 @@ public sealed class Pasaje
 
         if (string.IsNullOrWhiteSpace(Origen))
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "origen",
-                Mensaje = "Escriba el origen."
-            });
+            errores.Add(new ErrorDeCampo("origen", "Escriba el origen."));
         }
         else if (Origen.Length > DatosDelViaje.LongitudMaximaOrigenDestino)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "origen",
-                Mensaje = $"El origen no puede superar los {DatosDelViaje.LongitudMaximaOrigenDestino} caracteres."
-            });
+            errores.Add(new ErrorDeCampo("origen", $"El origen no puede superar los {DatosDelViaje.LongitudMaximaOrigenDestino} caracteres."));
         }
 
         if (string.IsNullOrWhiteSpace(Destino))
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "destino",
-                Mensaje = "Escriba el destino."
-            });
+            errores.Add(new ErrorDeCampo("destino", "Escriba el destino."));
         }
         else if (Destino.Length > DatosDelViaje.LongitudMaximaOrigenDestino)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "destino",
-                Mensaje = $"El destino no puede superar los {DatosDelViaje.LongitudMaximaOrigenDestino} caracteres."
-            });
+            errores.Add(new ErrorDeCampo("destino", $"El destino no puede superar los {DatosDelViaje.LongitudMaximaOrigenDestino} caracteres."));
         }
 
-        if (string.IsNullOrWhiteSpace(LugarEmbarque))
+        if (DatosDelViaje.SonElMismoLugar(Origen, Destino))
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "lugarEmbarque",
-                Mensaje = "Escriba el lugar de embarque."
-            });
-        }
-        else if (LugarEmbarque.Length > DatosDelViaje.LongitudMaximaLugarEmbarque)
-        {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "lugarEmbarque",
-                Mensaje = $"El lugar de embarque no puede superar los {DatosDelViaje.LongitudMaximaLugarEmbarque} caracteres."
-            });
+            errores.Add(new ErrorDeCampo("destino", "El origen y el destino no pueden ser el mismo lugar."));
         }
 
         return errores;
@@ -402,36 +341,20 @@ public sealed class Pasaje
 
         if (string.IsNullOrWhiteSpace(NombrePadreMadre))
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "nombrePadreMadre",
-                Mensaje = "Escriba el nombre del padre o la madre."
-            });
+            errores.Add(new ErrorDeCampo("nombrePadreMadre", "Escriba el nombre del padre o la madre."));
         }
         else if (NombrePadreMadre.Length > LongitudMaximaNombrePadreMadre)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "nombrePadreMadre",
-                Mensaje = $"El nombre no puede superar los {LongitudMaximaNombrePadreMadre} caracteres."
-            });
+            errores.Add(new ErrorDeCampo("nombrePadreMadre", $"El nombre no puede superar los {LongitudMaximaNombrePadreMadre} caracteres."));
         }
 
         if (string.IsNullOrWhiteSpace(MotivoMenor))
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "motivoMenor",
-                Mensaje = "Escriba el motivo por el cual viaja sin el padre o la madre."
-            });
+            errores.Add(new ErrorDeCampo("motivoMenor", "Escriba el motivo por el cual viaja sin el padre o la madre."));
         }
         else if (MotivoMenor.Length > LongitudMaximaMotivoMenor)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "motivoMenor",
-                Mensaje = $"El motivo no puede superar los {LongitudMaximaMotivoMenor} caracteres."
-            });
+            errores.Add(new ErrorDeCampo("motivoMenor", $"El motivo no puede superar los {LongitudMaximaMotivoMenor} caracteres."));
         }
 
         return errores;
@@ -444,20 +367,12 @@ public sealed class Pasaje
         if (TipoRegistro == TipoDeRegistroDePasaje.Individual &&
             NumeroAsiento is null or <= 0)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "numeroAsiento",
-                Mensaje = "Elija un asiento."
-            });
+            errores.Add(new ErrorDeCampo("numeroAsiento", "Elija un asiento."));
         }
 
         if (Importe <= 0)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "importe",
-                Mensaje = "No hay una tarifa vigente para ese sentido y fecha."
-            });
+            errores.Add(new ErrorDeCampo("importe", "No hay una tarifa vigente para ese sentido y fecha."));
         }
 
         return errores;
@@ -490,7 +405,6 @@ public sealed class Pasaje
             guardado.Celular,
             guardado.Origen,
             guardado.Destino,
-            guardado.LugarEmbarque,
             guardado.FechaHoraSalida,
             guardado.FechaVenta,
             guardado.Importe,

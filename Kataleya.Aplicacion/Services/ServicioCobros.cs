@@ -41,10 +41,10 @@ public sealed class ServicioCobros
         _contexto = contexto ?? throw new ArgumentNullException(nameof(contexto));
     }
 
-    public async Task<Pasaje> RegistrarCobroDelSaldoAsync(long pasajeId, SolicitudDeCobro solicitud)
+    public async Task<Pasaje> RegistrarCobroDelSaldoAsync(
+        long pasajeId,
+        IReadOnlyList<PagoSolicitado>? pagosSolicitados)
     {
-        ArgumentNullException.ThrowIfNull(solicitud);
-
         var actor = Actor;
         var pasaje = await _pasajes.BuscarAsync(pasajeId)
             ?? throw new ReglaDeNegocioException(
@@ -79,48 +79,26 @@ public sealed class ServicioCobros
                 "estado");
         }
 
-        if (solicitud.Monto <= 0)
-        {
-            throw new ReglaDeNegocioException(
-                "Escriba un importe mayor que cero.",
-                "monto");
-        }
-
-        if (decimal.Round(solicitud.Monto, 2) != solicitud.Monto)
-        {
-            throw new ReglaDeNegocioException(
-                "El importe solo puede tener dos decimales.",
-                "monto");
-        }
-
-        if (solicitud.MedioDePago is not (MedioPago.Efectivo or MedioPago.Yape))
-        {
-            throw new ReglaDeNegocioException(
-                "Elija Efectivo o Yape.",
-                "medioDePago");
-        }
-
-        if (solicitud.Monto > pasaje.Saldo)
-        {
-            throw new ReglaDeNegocioException(
-                "El importe supera el saldo pendiente del pasaje.",
-                "monto");
-        }
-
+        var pagos = ValidarPagos(pagosSolicitados, pasaje.Saldo);
         var ahora = _reloj.Ahora;
-        var pago = new Pago(
-            pasaje.Id,
-            null,
-            solicitud.Monto,
-            solicitud.MedioDePago,
-            TipoDePago.Saldo,
-            ahora,
-            actor);
 
         await _unidadDeTrabajo.EjecutarEnTransaccionAsync(async () =>
         {
-            await _pagos.RegistrarAsync(pago);
-            pasaje.AgregarPago(pago);
+            foreach (var pagoSolicitado in pagos)
+            {
+                var pago = new Pago(
+                    pasaje.Id,
+                    null,
+                    pagoSolicitado.Importe,
+                    pagoSolicitado.Medio,
+                    TipoDeMovimiento.Pago,
+                    ahora,
+                    actor);
+
+                await _pagos.RegistrarAsync(pago);
+                pasaje.AgregarPago(pago);
+            }
+
             await _pasajes.ActualizarEstadoAsync(pasaje.Id, pasaje.Estado);
 
             if (pasaje.Estado == EstadoPasaje.Pagado && pasaje.Boleto is null)
@@ -130,15 +108,86 @@ public sealed class ServicioCobros
                     NumeroDeBoleto.SeriePredeterminada,
                     ahora,
                     actor.Id,
-                    actor.Nombre);
+                    actor.NombrePersona);
 
                 pasaje.FijarBoleto(boleto);
             }
 
-            await RegistrarBitacoraAsync(pasaje, solicitud);
+            await RegistrarBitacoraAsync(pasaje, pagos);
         });
 
         return pasaje;
+    }
+
+    private static IReadOnlyList<PagoSolicitado> PagosDe(
+        IReadOnlyList<PagoSolicitado>? pagos) =>
+        pagos as IReadOnlyList<PagoSolicitado> ?? pagos?.ToList() ?? [];
+
+    private static List<PagoSolicitado> ValidarPagos(
+        IReadOnlyList<PagoSolicitado>? pagosSolicitados,
+        decimal saldo)
+    {
+        var pagos = PagosDe(pagosSolicitados).ToList();
+
+        if (pagos.Count == 0)
+        {
+            throw new ReglaDeNegocioException(
+                "Escriba un monto mayor que cero.",
+                "pagos");
+        }
+
+        var medios = new HashSet<MedioPago>();
+
+        foreach (var pago in pagos)
+        {
+            if (pago is null)
+            {
+                throw new ReglaDeNegocioException(
+                    "Complete los datos del pago.",
+                    "pagos");
+            }
+
+            if (!medios.Add(pago.Medio))
+            {
+                throw new ReglaDeNegocioException(
+                    "Cada medio de pago se registra una sola vez.",
+                    "pagos");
+            }
+
+            if (pago.Medio is not (MedioPago.Efectivo or MedioPago.Yape))
+            {
+                throw new ReglaDeNegocioException(
+                    "Elija Efectivo o Yape.",
+                    "pagos");
+            }
+
+            if (pago.Importe <= 0)
+            {
+                throw new ReglaDeNegocioException(
+                    "Escriba un monto mayor que cero.",
+                    "pagos");
+            }
+
+            if (decimal.Round(pago.Importe, 2) != pago.Importe)
+            {
+                throw new ReglaDeNegocioException(
+                    "El importe solo puede tener dos decimales.",
+                    "pagos");
+            }
+        }
+
+        var total = pagos.Sum(pago => pago.Importe);
+
+        if (total > saldo)
+        {
+            throw new ReglaDeNegocioException(
+                $"El monto (S/ {total:0.00}) es mayor que el saldo " +
+                $"(S/ {saldo:0.00}). Corrija el monto.",
+                "pagos",
+                "PAG-01");
+        }
+
+        return pagos;
     }
 
     private Usuario Actor =>
@@ -150,7 +199,9 @@ public sealed class ServicioCobros
             ? _bitacora.ExisteAsync(clave)
             : Task.FromResult(false);
 
-    private async Task RegistrarBitacoraAsync(Pasaje pasaje, SolicitudDeCobro solicitud)
+    private async Task RegistrarBitacoraAsync(
+        Pasaje pasaje,
+        IReadOnlyList<PagoSolicitado> pagos)
     {
         var guardado = new PasajeGuardado(
             pasaje.Id,
@@ -163,7 +214,6 @@ public sealed class ServicioCobros
             pasaje.Celular,
             pasaje.Origen,
             pasaje.Destino,
-            pasaje.LugarEmbarque,
             pasaje.FechaHoraSalida,
             pasaje.FechaVenta,
             pasaje.Importe,
@@ -180,18 +230,20 @@ public sealed class ServicioCobros
             pasaje.FechaDeAnulacion,
             pasaje.EsDiferido);
 
-        await _bitacora.RegistrarAsync(new RegistroDeBitacora(
-            0,
-            _reloj.Ahora,
+        await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
             OperacionCobrarSaldo,
-            Actor,
+            pasaje.Id,
             null,
             JsonSerializer.Serialize(new
             {
                 pasaje = guardado,
-                solicitud.Monto,
-                solicitud.MedioDePago
-            }),
-            pasajeId: pasaje.Id));
+                pagos,
+                efectivo = pagos
+                    .Where(pago => pago.Medio == MedioPago.Efectivo)
+                    .Sum(pago => pago.Importe),
+                yape = pagos
+                    .Where(pago => pago.Medio == MedioPago.Yape)
+                    .Sum(pago => pago.Importe)
+            })));
     }
 }

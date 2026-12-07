@@ -1,3 +1,5 @@
+using Kataleya.Dominio.DataObjects;
+
 namespace Kataleya.Dominio.Entities;
 
 public sealed class Rol
@@ -12,4 +14,10 @@ public sealed class Rol
     public short Id { get; }
 
     public string Nombre { get; }
+
+    public static Rol Reconstruir(RolGuardado guardado)
+    {
+        ArgumentNullException.ThrowIfNull(guardado);
+        return new Rol(guardado.Id, guardado.Nombre);
+    }
 }

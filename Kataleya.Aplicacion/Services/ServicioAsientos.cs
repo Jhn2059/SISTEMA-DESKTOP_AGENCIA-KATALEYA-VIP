@@ -38,12 +38,36 @@ public sealed class ServicioAsientos
         _contexto = contexto ?? throw new ArgumentNullException(nameof(contexto));
     }
 
-    public Task<IReadOnlyList<UnidadDeSalidaDisponible>> ObtenerAsientosAsync(
+    public async Task<IReadOnlyList<UnidadDeSalidaDisponible>> ObtenerAsientosAsync(
         Sentido sentido,
-        DateTime fechaHoraLocal) =>
-        _unidades.ListarPorSalidaAsync(
-            sentido,
-            ZonaHorariaLima.ALocalAUtc(fechaHoraLocal));
+        DateTime fechaHoraLocal)
+    {
+        var fechaHoraSalida = ZonaHorariaLima.ALocalAUtc(fechaHoraLocal);
+        var unidades = await _unidades.ListarPorSalidaAsync(sentido, fechaHoraSalida);
+
+        if (unidades.Count > 0)
+        {
+            return unidades;
+        }
+
+        var tipo = await _servicioParametros.ObtenerTipoDeVehiculoPorDefectoAsync();
+
+        return
+        [
+            new UnidadDeSalidaDisponible(
+                0,
+                1,
+                null,
+                sentido,
+                tipo.Id,
+                tipo.Nombre,
+                tipo.CantidadDeAsientos,
+                [],
+                fechaHoraSalida,
+                EstadoUnidadDeSalida.Programada,
+                Actor.NombrePersona)
+        ];
+    }
 
     public async Task<UnidadDeSalidaDisponible> AbrirUnidadAsync(
         Sentido sentido,
@@ -137,11 +161,9 @@ public sealed class ServicioAsientos
             unidad.AbiertaPorId,
             unidad.AbiertaPor);
 
-        await _bitacora.RegistrarAsync(new RegistroDeBitacora(
-            0,
-            _reloj.Ahora,
+        await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
             OperacionAbrirUnidad,
-            Actor,
+            null,
             null,
             JsonSerializer.Serialize(guardado)));
     }

@@ -21,6 +21,7 @@ public sealed class ServicioReservasYVentas
     private readonly IRepositorioGrupos _grupos;
     private readonly IRepositorioPagos _pagos;
     private readonly IRepositorioBoletos _boletos;
+    private readonly ServicioBoletos _boletosDelGrupo;
     private readonly IRepositorioTarifas _tarifas;
     private readonly IRepositorioParametros _parametros;
     private readonly ServicioParametros _servicioParametros;
@@ -36,6 +37,7 @@ public sealed class ServicioReservasYVentas
         IRepositorioGrupos grupos,
         IRepositorioPagos pagos,
         IRepositorioBoletos boletos,
+        ServicioBoletos boletosDelGrupo,
         IRepositorioTarifas tarifas,
         IRepositorioParametros parametros,
         ServicioParametros servicioParametros,
@@ -50,6 +52,7 @@ public sealed class ServicioReservasYVentas
         _grupos = grupos ?? throw new ArgumentNullException(nameof(grupos));
         _pagos = pagos ?? throw new ArgumentNullException(nameof(pagos));
         _boletos = boletos ?? throw new ArgumentNullException(nameof(boletos));
+        _boletosDelGrupo = boletosDelGrupo ?? throw new ArgumentNullException(nameof(boletosDelGrupo));
         _tarifas = tarifas ?? throw new ArgumentNullException(nameof(tarifas));
         _parametros = parametros ?? throw new ArgumentNullException(nameof(parametros));
         _servicioParametros = servicioParametros ?? throw new ArgumentNullException(nameof(servicioParametros));
@@ -117,7 +120,14 @@ public sealed class ServicioReservasYVentas
                 "numeroBoleto");
         }
 
-        var unidad = await _unidades.BuscarAsync(solicitud.UnidadDeSalidaId)
+        if (solicitud.UnidadDeSalidaId is not long unidadDeSalidaId)
+        {
+            throw new ReglaDeNegocioException(
+                "Elija la unidad de salida.",
+                "unidadDeSalidaId");
+        }
+
+        var unidad = await _unidades.BuscarAsync(unidadDeSalidaId)
             ?? throw new ReglaDeNegocioException(
                 "No se encontró la unidad de salida.",
                 "unidadDeSalidaId");
@@ -137,14 +147,18 @@ public sealed class ServicioReservasYVentas
         var viaje = new DatosDelViaje(
             solicitud.Origen,
             solicitud.Destino,
-            solicitud.LugarEmbarque,
             unidad.FechaHoraSalida).Normalizar();
+
+        await ValidarDestinosDelPasajeAsync(viaje);
+
+        var importe = await ObtenerImporteAsync(unidad);
+        var pagos = PagosDe(solicitud.Pagos);
 
         var pasaje = new Pasaje(
             unidad,
             solicitud,
             viaje,
-            await ObtenerImporteAsync(unidad),
+            importe,
             EstadoPasaje.Pagado,
             actor,
             ahora,
@@ -158,28 +172,16 @@ public sealed class ServicioReservasYVentas
 
         if (pasaje.NumeroAsiento is null or < 1 || pasaje.NumeroAsiento > tipo.CantidadDeAsientos)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "numeroAsiento",
-                Mensaje = $"Elija un asiento entre 1 y {tipo.CantidadDeAsientos}."
-            });
+            errores.Add(new ErrorDeCampo("numeroAsiento", $"Elija un asiento entre 1 y {tipo.CantidadDeAsientos}."));
         }
 
         if (!DatosDelViaje.TryDeterminarSentido(viaje.Origen, viaje.Destino, out var sentido))
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "destino",
-                Mensaje = "El origen y el destino deben corresponder a Huancayo e Ica."
-            });
+            errores.Add(new ErrorDeCampo("destino", "El origen y el destino deben corresponder a Huancayo e Ica."));
         }
         else if (sentido != unidad.Sentido)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "destino",
-                Mensaje = "El origen y el destino no corresponden al sentido de la salida."
-            });
+            errores.Add(new ErrorDeCampo("destino", "El origen y el destino no corresponden al sentido de la salida."));
         }
 
         var primerError = errores.FirstOrDefault();
@@ -189,8 +191,10 @@ public sealed class ServicioReservasYVentas
             throw new ReglaDeNegocioException(primerError.Mensaje, primerError.Campo, codigo);
         }
 
+        ValidarPagosDelDiferido(pagos, importe);
+
         if (await _pasajes.AsientoEstaOcupadoAsync(
-                solicitud.UnidadDeSalidaId,
+                unidad.Id,
                 solicitud.NumeroAsiento))
         {
             throw new ReglaDeNegocioException(
@@ -203,16 +207,31 @@ public sealed class ServicioReservasYVentas
             var id = await _pasajes.RegistrarAsync(pasaje);
             pasaje.AsignarId(id);
 
+            foreach (var pagoSolicitado in pagos)
+            {
+                var pago = new Pago(
+                    id,
+                    null,
+                    pagoSolicitado.Importe,
+                    pagoSolicitado.Medio,
+                    TipoDeMovimiento.Pago,
+                    ahora,
+                    actor);
+
+                await _pagos.RegistrarAsync(pago);
+                pasaje.AgregarPago(pago);
+            }
+
             var boleto = await _boletos.RegistrarAsync(
                 id,
                 talonario.Serie,
                 talonario.Correlativo,
                 fechaEmision,
                 actor.Id,
-                actor.Nombre);
+                actor.NombrePersona);
 
             pasaje.FijarBoleto(boleto);
-            await RegistrarBitacoraDiferidaAsync(pasaje);
+            await RegistrarBitacoraDiferidaAsync(pasaje, pagos);
         });
 
         return pasaje;
@@ -224,11 +243,14 @@ public sealed class ServicioReservasYVentas
 
         var actor = Actor;
         var operacion = esVenta ? OperacionVenta : OperacionReserva;
+        var ahora = _reloj.Ahora;
 
-        if (await YaSeRegistroAsync())
+        var (unidad, crearUnidad) = await ResolverUnidadAsync(solicitud);
+
+        if (await YaSeRegistroAsync() && unidad.Id > 0)
         {
             var registrado = await _pasajes.BuscarPorAsientoAsync(
-                solicitud.UnidadDeSalidaId,
+                unidad.Id,
                 solicitud.NumeroAsiento);
 
             if (registrado is not null)
@@ -236,11 +258,6 @@ public sealed class ServicioReservasYVentas
                 return await _hidratador.HidratarAsync(registrado);
             }
         }
-
-        var unidad = await _unidades.BuscarAsync(solicitud.UnidadDeSalidaId)
-            ?? throw new ReglaDeNegocioException(
-                "No se encontró la unidad de salida.",
-                "unidadDeSalidaId");
 
         if (unidad.EsDeGrupo)
         {
@@ -257,7 +274,6 @@ public sealed class ServicioReservasYVentas
         }
 
         var plazo = await _servicioParametros.ObtenerPlazoDeReservaAsync();
-        var ahora = _reloj.Ahora;
 
         if (unidad.FechaHoraSalida <= ahora || unidad.FechaHoraSalida > ahora.AddDays(plazo))
         {
@@ -274,14 +290,16 @@ public sealed class ServicioReservasYVentas
         var viaje = new DatosDelViaje(
             solicitud.Origen,
             solicitud.Destino,
-            solicitud.LugarEmbarque,
             unidad.FechaHoraSalida).Normalizar();
 
+        await ValidarDestinosDelPasajeAsync(viaje);
+
+        var importe = await ObtenerImporteAsync(unidad);
         var pasaje = new Pasaje(
             unidad,
             solicitud,
             viaje,
-            await ObtenerImporteAsync(unidad),
+            importe,
             EstadoPasaje.Reservado,
             actor,
             ahora);
@@ -294,28 +312,16 @@ public sealed class ServicioReservasYVentas
 
         if (pasaje.NumeroAsiento is null or < 1 || pasaje.NumeroAsiento > tipo.CantidadDeAsientos)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "numeroAsiento",
-                Mensaje = $"Elija un asiento entre 1 y {tipo.CantidadDeAsientos}."
-            });
+            errores.Add(new ErrorDeCampo("numeroAsiento", $"Elija un asiento entre 1 y {tipo.CantidadDeAsientos}."));
         }
 
         if (!DatosDelViaje.TryDeterminarSentido(viaje.Origen, viaje.Destino, out var sentido))
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "destino",
-                Mensaje = "El origen y el destino deben corresponder a Huancayo e Ica."
-            });
+            errores.Add(new ErrorDeCampo("destino", "El origen y el destino deben corresponder a Huancayo e Ica."));
         }
         else if (sentido != unidad.Sentido)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "destino",
-                Mensaje = "El origen y el destino no corresponden al sentido de la salida."
-            });
+            errores.Add(new ErrorDeCampo("destino", "El origen y el destino no corresponden al sentido de la salida."));
         }
 
         var primerError = errores.FirstOrDefault();
@@ -325,8 +331,9 @@ public sealed class ServicioReservasYVentas
             throw new ReglaDeNegocioException(primerError.Mensaje, primerError.Campo, codigo);
         }
 
-        if (await _pasajes.AsientoEstaOcupadoAsync(
-                solicitud.UnidadDeSalidaId,
+        if (!crearUnidad &&
+            await _pasajes.AsientoEstaOcupadoAsync(
+                unidad.Id,
                 solicitud.NumeroAsiento))
         {
             throw new ReglaDeNegocioException(
@@ -334,22 +341,36 @@ public sealed class ServicioReservasYVentas
                 "numeroAsiento");
         }
 
-        var pago = PrepararPago(solicitud, pasaje, actor, esVenta, ahora);
+        var pagos = PrepararPagos(solicitud.Pagos, pasaje, actor, esVenta, ahora);
 
         await _unidadDeTrabajo.EjecutarEnTransaccionAsync(async () =>
         {
+            if (crearUnidad)
+            {
+                var unidadId = await _unidades.RegistrarAsync(unidad);
+                unidad.AsignarId(unidadId);
+                pasaje = new Pasaje(
+                    unidad,
+                    solicitud,
+                    viaje,
+                    importe,
+                    EstadoPasaje.Reservado,
+                    actor,
+                    ahora);
+            }
+
             var id = await _pasajes.RegistrarAsync(pasaje);
             pasaje.AsignarId(id);
 
-            if (pago is not null)
+            foreach (var pagoSolicitado in pagos)
             {
                 var pagoDelPasaje = new Pago(
                     id,
                     null,
-                    pago.Monto,
-                    pago.MedioDePago,
-                    pago.Tipo,
-                    pago.FechaPago,
+                    pagoSolicitado.Importe,
+                    pagoSolicitado.Medio,
+                    TipoDeMovimiento.Pago,
+                    ahora,
                     actor);
 
                 await _pagos.RegistrarAsync(pagoDelPasaje);
@@ -368,15 +389,99 @@ public sealed class ServicioReservasYVentas
                     NumeroDeBoleto.SeriePredeterminada,
                     ahora,
                     actor.Id,
-                    actor.Nombre);
+                    actor.NombrePersona);
 
                 pasaje.FijarBoleto(boleto);
             }
 
-            await RegistrarBitacoraAsync(operacion, pasaje);
+            await RegistrarBitacoraAsync(operacion, pasaje, pagos);
         });
 
         return pasaje;
+    }
+
+    private async Task<(UnidadDeSalida Unidad, bool Crear)> ResolverUnidadAsync(
+        SolicitudDePasaje solicitud)
+    {
+        if (solicitud.UnidadDeSalidaId is long unidadId && unidadId > 0)
+        {
+            var existente = await _unidades.BuscarAsync(unidadId)
+                ?? throw new ReglaDeNegocioException(
+                    "No se encontró la unidad de salida.",
+                    "unidadDeSalidaId");
+
+            return (existente, false);
+        }
+
+        if (solicitud.FechaHoraSalida is null)
+        {
+            throw new ReglaDeNegocioException(
+                "Elija la fecha y hora de salida.",
+                "fechaHoraSalida");
+        }
+
+        var fechaHoraSalida = solicitud.FechaHoraSalida.Value.Kind == DateTimeKind.Utc
+            ? solicitud.FechaHoraSalida.Value
+            : ZonaHorariaLima.ALocalAUtc(solicitud.FechaHoraSalida.Value);
+
+        if (!DatosDelViaje.TryDeterminarSentido(
+                solicitud.Origen,
+                solicitud.Destino,
+                out var sentido))
+        {
+            throw new ReglaDeNegocioException(
+                "El origen y el destino deben corresponder a Huancayo e Ica.",
+                "destino");
+        }
+
+        var unidades = await _unidades.ListarPorSalidaAsync(sentido, fechaHoraSalida);
+        var disponible = unidades
+            .Where(unidad => unidad.AsientosOcupados.Count < unidad.CantidadAsientos)
+            .OrderBy(unidad => unidad.Numero)
+            .FirstOrDefault();
+
+        if (disponible is not null)
+        {
+            var existente = await _unidades.BuscarAsync(disponible.Id)
+                ?? throw new ReglaDeNegocioException(
+                    "No se encontró la unidad de salida.",
+                    "unidadDeSalidaId");
+
+            return (existente, false);
+        }
+
+        if (unidades.Count > 0)
+        {
+            throw new ReglaDeNegocioException(
+                "Las unidades de esa salida están llenas. Abra otra unidad para continuar.",
+                "unidadDeSalidaId");
+        }
+
+        var tipoPorDefecto = await _servicioParametros.ObtenerTipoDeVehiculoPorDefectoAsync();
+        return (
+            new UnidadDeSalida(1, sentido, tipoPorDefecto.Id, fechaHoraSalida, Actor),
+            true);
+    }
+
+    private async Task ValidarDestinosDelPasajeAsync(DatosDelViaje viaje)
+    {
+        var destinos = await _servicioParametros.ObtenerDestinosAsync();
+
+        if (!destinos.Any(destino =>
+                DatosDelViaje.SonElMismoLugar(destino.Nombre, viaje.Origen)))
+        {
+            throw new ReglaDeNegocioException(
+                "Elija el origen de la lista de destinos.",
+                "origen");
+        }
+
+        if (!destinos.Any(destino =>
+                DatosDelViaje.SonElMismoLugar(destino.Nombre, viaje.Destino)))
+        {
+            throw new ReglaDeNegocioException(
+                "Elija el destino de la lista de destinos.",
+                "destino");
+        }
     }
 
 
@@ -405,9 +510,8 @@ public sealed class ServicioReservasYVentas
 
         if (tipos.Count == 0)
         {
-            throw new ReglaDeNegocioException(
-                "Elija al menos una unidad para el grupo.",
-                "tiposDeVehiculo");
+            var tipoPorDefecto = await _servicioParametros.ObtenerTipoDeVehiculoPorDefectoAsync();
+            tipos = [tipoPorDefecto.Id];
         }
 
         var fechaHoraSalida = solicitud.FechaHoraSalida.Kind == DateTimeKind.Utc
@@ -425,7 +529,6 @@ public sealed class ServicioReservasYVentas
         var viaje = new DatosDelViaje(
             solicitud.Origen,
             solicitud.Destino,
-            solicitud.LugarDeRecojo,
             fechaHoraSalida).Normalizar();
 
         var grupo = new Grupo(
@@ -433,6 +536,7 @@ public sealed class ServicioReservasYVentas
             solicitud.TelefonoContacto,
             solicitud.PrecioAcordado,
             viaje,
+            solicitud.LugarDeRecojo,
             actor,
             ahora,
             _contexto.ClaveDeOperacion);
@@ -457,11 +561,7 @@ public sealed class ServicioReservasYVentas
 
             foreach (var error in pasaje.ValidarDatosDelPasajero())
             {
-                errores.Add(new ErrorDeCampo
-                {
-                    Campo = $"integrantes[{indice}].{error.Campo}",
-                    Mensaje = error.Mensaje
-                });
+                errores.Add(new ErrorDeCampo($"integrantes[{indice}].{error.Campo}", error.Mensaje));
             }
 
             grupo.AgregarPasaje(pasaje);
@@ -491,7 +591,8 @@ public sealed class ServicioReservasYVentas
             throw new ReglaDeNegocioException(
                 $"Hay {integrantes.Count} integrantes y {capacidadTotal} asientos. " +
                 "Agregue otra unidad o elija un vehículo más grande.",
-                "tiposDeVehiculo");
+                "tiposDeVehiculo",
+                "VAL-04");
         }
 
         errores.AddRange(grupo.Validar());
@@ -501,17 +602,17 @@ public sealed class ServicioReservasYVentas
         {
             throw new ReglaDeNegocioException(
                 primerError.Mensaje,
-                primerError.Campo,
-                primerError.Campo == "precioAcordado" ? "VAL-04" : null);
+                primerError.Campo);
         }
 
-        var pago = PrepararPagoDeGrupo(solicitud, grupo, actor, ahora);
+        var pagos = ValidarPagosDeGrupo(solicitud.Pagos, grupo.PrecioAcordado);
         var codigo = await _grupos.SiguienteCodigoAsync();
         grupo = new Grupo(
             codigo,
             grupo.TelefonoContacto,
             grupo.PrecioAcordado,
             grupo.Viaje,
+            grupo.LugarDeRecojo,
             actor,
             grupo.FechaRegistro,
             grupo.ClaveDeOperacion);
@@ -543,7 +644,7 @@ public sealed class ServicioReservasYVentas
                     integrante,
                     grupo.Viaje,
                     grupo.PrecioAcordado,
-                    pago is null ? EstadoPasaje.Reservado : EstadoPasaje.Pagado,
+                    pagos.Count == 0 ? EstadoPasaje.Reservado : EstadoPasaje.Pagado,
                     actor,
                     ahora);
 
@@ -559,19 +660,22 @@ public sealed class ServicioReservasYVentas
                 throw new ReglaDeNegocioException(error.Mensaje, error.Campo);
             }
 
-            if (pago is not null)
+            if (pagos.Count > 0)
             {
-                var pagoDelGrupo = new Pago(
-                    null,
-                    grupo.Id,
-                    pago.Monto,
-                    pago.MedioDePago,
-                    pago.Tipo,
-                    pago.FechaPago,
-                    actor);
+                foreach (var pagoSolicitado in pagos)
+                {
+                    var pagoDelGrupo = new Pago(
+                        null,
+                        grupo.Id,
+                        pagoSolicitado.Importe,
+                        pagoSolicitado.Medio,
+                        TipoDeMovimiento.Pago,
+                        ahora,
+                        actor);
 
-                await _pagos.RegistrarAsync(pagoDelGrupo);
-                grupo.AgregarPago(pagoDelGrupo);
+                    await _pagos.RegistrarAsync(pagoDelGrupo);
+                    grupo.AgregarPago(pagoDelGrupo);
+                }
 
                 foreach (var pasaje in grupo.Pasajes)
                 {
@@ -579,19 +683,11 @@ public sealed class ServicioReservasYVentas
                     {
                         await _pasajes.ActualizarEstadoAsync(pasaje.Id, pasaje.Estado);
                     }
-
-                    if (pasaje.Boleto is null)
-                    {
-                        var boleto = await _boletos.EmitirAsync(
-                            pasaje.Id,
-                            NumeroDeBoleto.SeriePredeterminada,
-                            ahora,
-                            actor.Id,
-                            actor.Nombre);
-
-                        pasaje.FijarBoleto(boleto);
-                    }
                 }
+
+                var boleto = await _boletosDelGrupo.EmitirDelGrupoAsync(grupo);
+                var responsable = grupo.Pasajes.First(pasaje => pasaje.EsResponsable);
+                responsable.FijarBoleto(boleto);
             }
 
             await RegistrarBitacoraDeGrupoAsync(grupo, solicitud);
@@ -600,49 +696,164 @@ public sealed class ServicioReservasYVentas
         return grupo;
     }
 
-    private static Pago? PrepararPagoDeGrupo(
-        SolicitudDeGrupo solicitud,
-        Grupo grupo,
+    private static IReadOnlyList<PagoSolicitado> PagosDe(
+        IReadOnlyList<PagoSolicitado>? pagos) =>
+        pagos as IReadOnlyList<PagoSolicitado> ?? pagos?.ToList() ?? [];
+
+    private static void ValidarPagosSolicitados(IReadOnlyList<PagoSolicitado> pagos)
+    {
+        var medios = new HashSet<MedioPago>();
+
+        foreach (var pago in pagos)
+        {
+            if (pago is null)
+            {
+                throw new ReglaDeNegocioException(
+                    "Complete los datos del pago.",
+                    "pagos");
+            }
+
+            if (!medios.Add(pago.Medio))
+            {
+                throw new ReglaDeNegocioException(
+                    "Cada medio de pago se registra una sola vez.",
+                    "pagos");
+            }
+
+            if (pago.Medio is not (MedioPago.Efectivo or MedioPago.Yape))
+            {
+                throw new ReglaDeNegocioException(
+                    "Elija Efectivo o Yape.",
+                    "pagos");
+            }
+
+            if (pago.Importe <= 0)
+            {
+                throw new ReglaDeNegocioException(
+                    "Escriba un monto mayor que cero.",
+                    "pagos");
+            }
+
+            if (decimal.Round(pago.Importe, 2) != pago.Importe)
+            {
+                throw new ReglaDeNegocioException(
+                    "El importe solo puede tener dos decimales.",
+                    "pagos");
+            }
+        }
+    }
+
+    private static List<PagoSolicitado> PrepararPagos(
+        IReadOnlyList<PagoSolicitado>? pagosSolicitados,
+        Pasaje pasaje,
         Usuario actor,
+        bool esVenta,
         DateTime ahora)
     {
-        if (solicitud.MontoDelPago is null or 0)
+        var pagos = PagosDe(pagosSolicitados).ToList();
+
+        if (pagos.Count == 0)
         {
-            return null;
+            if (esVenta)
+            {
+                throw new ReglaDeNegocioException(
+                    $"Falta S/ {pasaje.Importe:0.00} para completar el importe. " +
+                    "Regístrelo como reserva o complete el pago.",
+                    "pagos",
+                    "PAG-02");
+            }
+
+            return pagos;
         }
 
-        if (solicitud.MontoDelPago < 0)
+        ValidarPagosSolicitados(pagos);
+        var total = pagos.Sum(pago => pago.Importe);
+
+        if (esVenta)
+        {
+            if (total > pasaje.Importe)
+            {
+                throw new ReglaDeNegocioException(
+                    $"El monto (S/ {total:0.00}) es mayor que el importe " +
+                    $"(S/ {pasaje.Importe:0.00}). Corrija el monto.",
+                    "pagos",
+                    "PAG-01");
+            }
+
+            if (total < pasaje.Importe)
+            {
+                throw new ReglaDeNegocioException(
+                    $"Falta S/ {pasaje.Importe - total:0.00} para completar el importe. " +
+                    "Regístrelo como reserva o complete el pago.",
+                    "pagos",
+                    "PAG-02");
+            }
+        }
+        else if (total >= pasaje.Importe)
         {
             throw new ReglaDeNegocioException(
-                "El importe del pago no puede ser negativo.",
-                "montoDelPago");
+                "El adelanto debe ser menor que el importe total del pasaje.",
+                "pagos");
         }
 
-        if (solicitud.MedioDePago is null)
+        return pagos;
+    }
+
+    private static List<PagoSolicitado> ValidarPagosDeGrupo(
+        IReadOnlyList<PagoSolicitado>? pagosSolicitados,
+        decimal precioAcordado)
+    {
+        var pagos = PagosDe(pagosSolicitados).ToList();
+
+        if (pagos.Count == 0)
+        {
+            return pagos;
+        }
+
+        ValidarPagosSolicitados(pagos);
+        var total = pagos.Sum(pago => pago.Importe);
+
+        if (total > precioAcordado)
         {
             throw new ReglaDeNegocioException(
-                "Elija el medio de pago.",
-                "medioDePago");
+                $"El monto (S/ {total:0.00}) es mayor que el importe " +
+                $"(S/ {precioAcordado:0.00}). Corrija el monto.",
+                "pagos",
+                "PAG-01");
         }
 
-        if (solicitud.MontoDelPago != grupo.PrecioAcordado)
+        if (total < precioAcordado)
         {
             throw new ReglaDeNegocioException(
-                "El pago debe cubrir el precio total del grupo.",
-                "montoDelPago");
+                $"Falta S/ {precioAcordado - total:0.00} para completar el importe. " +
+                "Complete el pago.",
+                "pagos",
+                "PAG-02");
         }
 
-        var pago = new Pago(
-            null,
-            grupo.Id,
-            solicitud.MontoDelPago.Value,
-            solicitud.MedioDePago.Value,
-            TipoDePago.PagoTotal,
-            ahora,
-            actor);
+        return pagos;
+    }
 
-        ValidarPago(pago);
-        return pago;
+    private static void ValidarPagosDelDiferido(
+        IReadOnlyList<PagoSolicitado> pagos,
+        decimal importe)
+    {
+        if (pagos.Count == 0)
+        {
+            throw new ReglaDeNegocioException(
+                "Registre el pago del pasaje.",
+                "pagos");
+        }
+
+        ValidarPagosSolicitados(pagos);
+        var total = pagos.Sum(pago => pago.Importe);
+
+        if (total != importe)
+        {
+            throw new ReglaDeNegocioException(
+                $"Deben sumar S/ {importe:0.00} y suman S/ {total:0.00}.",
+                "pagos");
+        }
     }
 
     private async Task<Grupo> HidratarGrupoAsync(Grupo grupo)
@@ -670,6 +881,7 @@ public sealed class ServicioReservasYVentas
         Grupo grupo,
         SolicitudDeGrupo solicitud)
     {
+        var pagos = PagosDe(solicitud.Pagos);
         var guardado = new GrupoGuardado(
             grupo.Id,
             grupo.Codigo,
@@ -684,19 +896,22 @@ public sealed class ServicioReservasYVentas
             grupo.CreadoPor,
             grupo.ClaveDeOperacion);
 
-        await _bitacora.RegistrarAsync(new RegistroDeBitacora(
-            0,
-            _reloj.Ahora,
+        await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
             OperacionGrupo,
-            Actor,
+            null,
             null,
             JsonSerializer.Serialize(new
             {
                 grupo = guardado,
                 solicitud.TiposDeVehiculo,
                 solicitud.Integrantes,
-                solicitud.MontoDelPago,
-                solicitud.MedioDePago
+                pagos,
+                efectivo = pagos
+                    .Where(pago => pago.Medio == MedioPago.Efectivo)
+                    .Sum(pago => pago.Importe),
+                yape = pagos
+                    .Where(pago => pago.Medio == MedioPago.Yape)
+                    .Sum(pago => pago.Importe)
             })));
     }
 
@@ -715,99 +930,6 @@ public sealed class ServicioReservasYVentas
         return tarifa.Importe;
     }
 
-    private static Pago? PrepararPago(
-        SolicitudDePasaje solicitud,
-        Pasaje pasaje,
-        Usuario actor,
-        bool esVenta,
-        DateTime ahora)
-    {
-        if (esVenta)
-        {
-            var monto = solicitud.MontoDelPago;
-            var medio = solicitud.MedioDePago;
-
-            if (monto is null || monto <= 0)
-            {
-                throw new ReglaDeNegocioException(
-                    "Escriba el importe del pago.",
-                    "montoDelPago");
-            }
-
-            if (medio is null)
-            {
-                throw new ReglaDeNegocioException(
-                    "Elija el medio de pago.",
-                    "medioDePago");
-            }
-
-            if (monto < pasaje.Importe)
-            {
-                throw new ReglaDeNegocioException(
-                    "El pago no cubre el importe total del pasaje.",
-                    "montoDelPago");
-            }
-
-            var pago = new Pago(
-                0,
-                null,
-                pasaje.Importe,
-                medio.Value,
-                TipoDePago.PagoTotal,
-                ahora,
-                actor);
-
-            ValidarPago(pago);
-            return pago;
-        }
-
-        if (solicitud.MontoDelPago is null or 0)
-        {
-            return null;
-        }
-
-        if (solicitud.MontoDelPago < 0)
-        {
-            throw new ReglaDeNegocioException(
-                "El adelanto no puede ser negativo.",
-                "montoDelPago");
-        }
-
-        if (solicitud.MedioDePago is null)
-        {
-            throw new ReglaDeNegocioException(
-                "Elija el medio de pago del adelanto.",
-                "medioDePago");
-        }
-
-        if (solicitud.MontoDelPago >= pasaje.Importe)
-        {
-            throw new ReglaDeNegocioException(
-                "El adelanto debe ser menor que el importe total del pasaje.",
-                "montoDelPago");
-        }
-
-        var adelanto = new Pago(
-            0,
-            null,
-            solicitud.MontoDelPago.Value,
-            solicitud.MedioDePago.Value,
-            TipoDePago.Adelanto,
-            ahora,
-            actor);
-
-        ValidarPago(adelanto);
-        return adelanto;
-    }
-
-    private static void ValidarPago(Pago pago)
-    {
-        var error = pago.Validar().FirstOrDefault();
-        if (error is not null)
-        {
-            throw new ReglaDeNegocioException(error.Mensaje, error.Campo);
-        }
-    }
 
     private Usuario Actor =>
         _contexto.Usuario
@@ -818,7 +940,10 @@ public sealed class ServicioReservasYVentas
             ? _bitacora.ExisteAsync(clave)
             : Task.FromResult(false);
 
-    private async Task RegistrarBitacoraAsync(string operacion, Pasaje pasaje)
+    private async Task RegistrarBitacoraAsync(
+        string operacion,
+        Pasaje pasaje,
+        IReadOnlyList<PagoSolicitado> pagos)
     {
         var guardado = new PasajeGuardado(
             pasaje.Id,
@@ -831,7 +956,6 @@ public sealed class ServicioReservasYVentas
             pasaje.Celular,
             pasaje.Origen,
             pasaje.Destino,
-            pasaje.LugarEmbarque,
             pasaje.FechaHoraSalida,
             pasaje.FechaVenta,
             pasaje.Importe,
@@ -848,17 +972,26 @@ public sealed class ServicioReservasYVentas
             pasaje.FechaDeAnulacion,
             pasaje.EsDiferido);
 
-        await _bitacora.RegistrarAsync(new RegistroDeBitacora(
-            0,
-            _reloj.Ahora,
+        await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
             operacion,
-            Actor,
+            pasaje.Id,
             null,
-            JsonSerializer.Serialize(guardado),
-            pasajeId: pasaje.Id));
+            JsonSerializer.Serialize(new
+            {
+                pasaje = guardado,
+                pagos,
+                efectivo = pagos
+                    .Where(pago => pago.Medio == MedioPago.Efectivo)
+                    .Sum(pago => pago.Importe),
+                yape = pagos
+                    .Where(pago => pago.Medio == MedioPago.Yape)
+                    .Sum(pago => pago.Importe)
+            })));
     }
 
-    private async Task RegistrarBitacoraDiferidaAsync(Pasaje pasaje)
+    private async Task RegistrarBitacoraDiferidaAsync(
+        Pasaje pasaje,
+        IReadOnlyList<PagoSolicitado> pagos)
     {
         var boleto = pasaje.Boleto
             ?? throw new InvalidOperationException("El pasaje diferido no tiene boleto.");
@@ -874,7 +1007,6 @@ public sealed class ServicioReservasYVentas
             pasaje.Celular,
             pasaje.Origen,
             pasaje.Destino,
-            pasaje.LugarEmbarque,
             pasaje.FechaHoraSalida,
             pasaje.FechaVenta,
             pasaje.Importe,
@@ -891,15 +1023,20 @@ public sealed class ServicioReservasYVentas
             pasaje.FechaDeAnulacion,
             pasaje.EsDiferido);
 
-        await _bitacora.RegistrarAsync(new RegistroDeBitacora(
-            0,
-            _reloj.Ahora,
+        await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
             OperacionDiferido,
-            Actor,
+            pasaje.Id,
             null,
             JsonSerializer.Serialize(new
             {
                 pasaje = guardado,
+                pagos,
+                efectivo = pagos
+                    .Where(pago => pago.Medio == MedioPago.Efectivo)
+                    .Sum(pago => pago.Importe),
+                yape = pagos
+                    .Where(pago => pago.Medio == MedioPago.Yape)
+                    .Sum(pago => pago.Importe),
                 boleto = new BoletoGuardado(
                     boleto.Id,
                     boleto.PasajeId,
@@ -910,7 +1047,6 @@ public sealed class ServicioReservasYVentas
                     boleto.EmitidoPor),
                 fechaHoraRegistro = pasaje.FechaVenta,
                 fechaHoraEmision = boleto.FechaEmision
-            }),
-            pasajeId: pasaje.Id));
+            })));
     }
 }

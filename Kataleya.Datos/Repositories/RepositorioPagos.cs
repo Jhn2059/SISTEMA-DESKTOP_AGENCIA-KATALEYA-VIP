@@ -76,7 +76,7 @@ public sealed class RepositorioPagos : IRepositorioPagos
                 lector.IsDBNull(2) ? null : lector.GetInt64(2),
                 lector.GetDecimal(3),
                 Enum.Parse<MedioPago>(lector.GetString(4)),
-                Enum.Parse<TipoDePago>(lector.GetString(5)),
+                Enum.Parse<TipoDeMovimiento>(lector.GetString(5)),
                 lector.GetFieldValue<DateTime>(6),
                 lector.GetInt32(7),
                 lector.GetString(8))));
@@ -98,15 +98,32 @@ public sealed class RepositorioPagos : IRepositorioPagos
             """
             SELECT pg.id, pg.pasaje_id, pg.grupo_id, pg.fecha_pago, pg.monto,
                    pg.medio_pago, pg.tipo, pg.cobrador_id, pg.cobrador,
-                   p.emisor_id, p.emisor, p.nombre_pasajero, p.numero_documento,
-                   p.numero_asiento, p.origen, p.destino, p.fecha_hora_salida,
-                   p.importe, p.estado, p.motivo_anulacion, p.fecha_anulacion,
-                   (SELECT g.codigo FROM grupo g WHERE g.id = p.grupo_id)
+                   COALESCE(p.emisor_id, g.creado_por),
+                   COALESCE(p.emisor, g.creado_por_nombre),
+                   COALESCE(p.nombre_pasajero, r.nombre_pasajero, 'Grupo ' || g.codigo),
+                   COALESCE(p.numero_documento, r.numero_documento, ''),
+                   p.numero_asiento,
+                   COALESCE(p.origen, g.origen),
+                   COALESCE(p.destino, g.destino),
+                   COALESCE(p.fecha_hora_salida, g.fecha_hora_salida),
+                   COALESCE(p.importe, g.precio_acordado),
+                   COALESCE(p.estado, 'Pagado'),
+                   p.motivo_anulacion,
+                   p.fecha_anulacion,
+                   COALESCE(g.codigo, (SELECT g2.codigo FROM grupo g2 WHERE g2.id = p.grupo_id))
             FROM pago pg
-            JOIN pasaje p ON p.id = pg.pasaje_id
+            LEFT JOIN pasaje p ON p.id = pg.pasaje_id
+            LEFT JOIN grupo g ON g.id = pg.grupo_id
+            LEFT JOIN LATERAL (
+                SELECT rp.nombre_pasajero, rp.numero_documento
+                FROM pasaje rp
+                WHERE rp.grupo_id = pg.grupo_id
+                  AND rp.es_responsable
+                LIMIT 1
+            ) r ON pg.pasaje_id IS NULL
             WHERE pg.fecha_pago >= @desde
               AND pg.fecha_pago < @hasta
-              AND (@emisor_id IS NULL OR p.emisor_id = @emisor_id)
+              AND (@emisor_id IS NULL OR COALESCE(p.emisor_id, g.creado_por) = @emisor_id)
             ORDER BY pg.fecha_pago, pg.id
             """,
             conexion)
@@ -125,12 +142,12 @@ public sealed class RepositorioPagos : IRepositorioPagos
         {
             movimientos.Add(new MovimientoDeCuadre(
                 lector.GetInt64(0),
-                lector.GetInt64(1),
+                lector.IsDBNull(1) ? null : lector.GetInt64(1),
                 lector.IsDBNull(2) ? null : lector.GetInt64(2),
                 lector.GetFieldValue<DateTime>(3),
                 lector.GetDecimal(4),
                 Enum.Parse<MedioPago>(lector.GetString(5)),
-                Enum.Parse<TipoDePago>(lector.GetString(6)),
+                Enum.Parse<TipoDeMovimiento>(lector.GetString(6)),
                 lector.GetInt32(7),
                 lector.GetString(8),
                 lector.GetInt32(9),
@@ -179,7 +196,7 @@ public sealed class RepositorioPagos : IRepositorioPagos
                 lector.IsDBNull(2) ? null : lector.GetInt64(2),
                 lector.GetDecimal(3),
                 Enum.Parse<MedioPago>(lector.GetString(4)),
-                Enum.Parse<TipoDePago>(lector.GetString(5)),
+                Enum.Parse<TipoDeMovimiento>(lector.GetString(5)),
                 lector.GetFieldValue<DateTime>(6),
                 lector.GetInt32(7),
                 lector.GetString(8))));

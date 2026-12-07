@@ -3,7 +3,7 @@ namespace Kataleya.Dominio.DataObjects;
 public sealed record GrupoGuardado(
     long Id,
     string Codigo,
-    string TelefonoContacto,
+    string? TelefonoContacto,
     decimal PrecioAcordado,
     string Origen,
     string Destino,

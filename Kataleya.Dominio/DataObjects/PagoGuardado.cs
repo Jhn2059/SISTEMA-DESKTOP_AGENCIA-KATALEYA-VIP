@@ -8,7 +8,7 @@ public sealed record PagoGuardado(
     long? GrupoId,
     decimal Monto,
     MedioPago MedioDePago,
-    TipoDePago Tipo,
+    TipoDeMovimiento Tipo,
     DateTime FechaPago,
     int CobradorId,
     string Cobrador);

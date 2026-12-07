@@ -1,5 +1,6 @@
 using Kataleya.Aplicacion;
 using Kataleya.Aplicacion.Services;
+using Kataleya.Dominio.DataObjects;
 using Kataleya.Dominio.Entities;
 using Kataleya.Dominio.Enums;
 using Kataleya.Dominio.Interfaces;
@@ -33,17 +34,18 @@ internal sealed class RepositorioUsuariosFalso : IRepositorioUsuarios
     {
         var siguienteId = _usuarios.Count == 0 ? 1 : _usuarios.Max(item => item.Id) + 1;
 
-        _usuarios.Add(new Usuario(
+        _usuarios.Add(Usuario.Reconstruir(new UsuarioGuardado(
             siguienteId,
-            usuario.Nombre,
+            usuario.NombrePersona,
             usuario.NombreUsuario,
             usuario.ResumenContrasena,
             usuario.Sal,
+            usuario.EsCuentaPrincipal,
+            new RolGuardado(usuario.Rol.Id, usuario.Rol.Nombre),
+            new SedeGuardada(usuario.Sede.Id, usuario.Sede.Nombre),
             usuario.Estado,
-            usuario.IntentosFallidos,
-            usuario.FinBloqueo,
-            usuario.Rol,
-            usuario.Sede));
+            usuario.CantidadDeIntentosFallidos,
+            usuario.FinBloqueo)));
 
         return Task.CompletedTask;
     }
@@ -133,20 +135,21 @@ internal sealed class Escenario
         Catalogos = new RepositorioCatalogosFalso();
         Bitacora = new RepositorioBitacoraFalso();
 
-        Administradora = new Usuario(
+        Administradora = Usuario.Reconstruir(new UsuarioGuardado(
             1,
             "Administradora",
             "admin",
             string.Empty,
             string.Empty,
+            true,
+            new RolGuardado(1, "Administrador"),
+            new SedeGuardada(1, "Central"),
             EstadoCuenta.Activa,
             0,
-            null,
-            Catalogos.Roles[0],
-            Catalogos.Sedes[0]);
+            null));
         Administradora.FijarContrasena("Admin1234");
         Usuarios.Sembrar(Administradora);
-        Contexto.IdUsuario = Administradora.Id;
+        Contexto.Usuario = Administradora;
 
         var servicioBitacora = new ServicioBitacora(Bitacora, Contexto);
         var unidad = new UnidadDeTrabajoFalsa();
@@ -156,9 +159,8 @@ internal sealed class Escenario
             Catalogos,
             servicioBitacora,
             unidad,
-            Reloj,
             Contexto);
-        Sesion = new ServicioSesion(Usuarios, servicioBitacora, unidad, Reloj);
+        Sesion = new ServicioSesion(Usuarios, servicioBitacora, unidad, Reloj, Contexto);
     }
 
     public RelojFalso Reloj { get; }
@@ -186,17 +188,18 @@ internal sealed class Escenario
             ? 1
             : Usuarios.Todos.Max(usuario => usuario.Id) + 1;
 
-        var usuario = new Usuario(
+        var usuario = Usuario.Reconstruir(new UsuarioGuardado(
             siguienteId,
             $"Persona {nombreUsuario}",
             nombreUsuario,
             string.Empty,
             string.Empty,
+            false,
+            new RolGuardado(Catalogos.Roles[1].Id, Catalogos.Roles[1].Nombre),
+            new SedeGuardada(Catalogos.Sedes[0].Id, Catalogos.Sedes[0].Nombre),
             estado,
             0,
-            null,
-            Catalogos.Roles[1],
-            Catalogos.Sedes[0]);
+            null));
         usuario.FijarContrasena(contrasena);
         Usuarios.Sembrar(usuario);
         return usuario;

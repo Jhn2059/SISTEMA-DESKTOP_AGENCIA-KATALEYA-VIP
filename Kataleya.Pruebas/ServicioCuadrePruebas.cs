@@ -22,7 +22,7 @@ public sealed class ServicioCuadrePruebas
                 pagoId: 3,
                 monto: 30,
                 medio: MedioPago.Efectivo,
-                tipo: TipoDePago.Devolucion)
+                tipo: TipoDeMovimiento.Devolucion)
         ]);
 
         var cuadre = await escenario.Cuadre.ObtenerAsync(new ConsultaDeCuadre(Desde, Hasta));
@@ -116,6 +116,44 @@ public sealed class ServicioCuadrePruebas
     }
 
     [Fact]
+    public async Task Cuadre_incluye_pagos_de_grupo_sin_pasaje()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        escenario.PagosRepositorio.MovimientosDeCuadre.Add(
+            new MovimientoDeCuadre(
+                7,
+                null,
+                3,
+                new DateTime(2026, 10, 15, 15, 0, 0, DateTimeKind.Utc),
+                300,
+                MedioPago.Efectivo,
+                TipoDeMovimiento.Pago,
+                1,
+                "Administradora",
+                1,
+                "Administradora",
+                "Integrante 1",
+                "12345671",
+                null,
+                "Huancayo",
+                "Lima",
+                new DateTime(2026, 10, 20, 13, 0, 0, DateTimeKind.Utc),
+                300,
+                EstadoPasaje.Pagado,
+                "G0001",
+                null,
+                null));
+
+        var cuadre = await escenario.Cuadre.ObtenerAsync(new ConsultaDeCuadre(Desde, Hasta));
+
+        Assert.Equal(300, cuadre.Totales.CobradoEfectivo);
+        var movimiento = Assert.Single(Assert.Single(cuadre.Emisores).Movimientos);
+        Assert.Null(movimiento.PasajeId);
+        Assert.Equal(3, movimiento.GrupoId);
+        Assert.Equal("G0001", movimiento.CodigoDeGrupo);
+    }
+
+    [Fact]
     public async Task Cuadre_sin_datos_devuelve_ceros()
     {
         var escenario = new EscenarioDeConfiguracion();
@@ -163,17 +201,18 @@ public sealed class ServicioCuadrePruebas
             Movimiento(pagoId: 2, emisorId: 2, emisor: "Encargado", monto: 50)
         ]);
 
-        var encargado = new Usuario(
+        var encargado = Usuario.Reconstruir(new UsuarioGuardado(
             2,
             "Encargado",
             "encargado",
             string.Empty,
             string.Empty,
+            false,
+            new RolGuardado(2, "Encargado de ventas"),
+            new SedeGuardada(1, "Central"),
             EstadoCuenta.Activa,
             0,
-            null,
-            new Rol(2, "Encargado de ventas"),
-            new Sede(1, "Central"));
+            null));
         escenario.CambiarActor(encargado);
 
         var cuadre = await escenario.Cuadre.ObtenerAsync(new ConsultaDeCuadre(Desde, Hasta));
@@ -189,7 +228,7 @@ public sealed class ServicioCuadrePruebas
         string emisor = "Administradora",
         decimal monto = 100,
         MedioPago medio = MedioPago.Efectivo,
-        TipoDePago tipo = TipoDePago.PagoTotal,
+        TipoDeMovimiento tipo = TipoDeMovimiento.Pago,
         DateTime? fecha = null) =>
         new(
             pagoId,

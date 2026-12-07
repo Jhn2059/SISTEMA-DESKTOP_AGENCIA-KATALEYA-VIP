@@ -13,7 +13,7 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
         """
         p.id, p.unidad_salida_id, p.grupo_id, p.numero_asiento,
         p.nombre_pasajero, p.tipo_documento, p.numero_documento, p.celular,
-        p.origen, p.destino, p.lugar_embarque, p.fecha_hora_salida,
+        p.origen, p.destino, p.fecha_hora_salida,
         p.fecha_venta, p.importe, p.estado, p.tipo_registro, p.emisor_id,
         p.emisor, p.es_menor, p.nombre_padre_madre, p.motivo_menor,
         p.es_responsable, p.motivo_anulacion, p.fecha_anulacion,
@@ -45,13 +45,13 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
             INSERT INTO pasaje
                 (unidad_salida_id, grupo_id, numero_asiento, nombre_pasajero,
                  tipo_documento, numero_documento, celular, origen, destino,
-                 lugar_embarque, fecha_hora_salida, fecha_venta, importe, estado,
+                 fecha_hora_salida, fecha_venta, importe, estado,
                  tipo_registro, emisor_id, emisor, es_menor, nombre_padre_madre,
                  motivo_menor, es_responsable, es_diferido)
             VALUES
                 (@unidad_salida_id, @grupo_id, @numero_asiento, @nombre_pasajero,
                  @tipo_documento, @numero_documento, @celular, @origen, @destino,
-                 @lugar_embarque, @fecha_hora_salida, @fecha_venta, @importe, @estado,
+                 @fecha_hora_salida, @fecha_venta, @importe, @estado,
                  @tipo_registro, @emisor_id, @emisor, @es_menor, @nombre_padre_madre,
                  @motivo_menor, @es_responsable, @es_diferido)
             RETURNING id
@@ -73,7 +73,6 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
             (object?)pasaje.Celular ?? DBNull.Value;
         comando.Parameters.Add("origen", NpgsqlDbType.Varchar).Value = pasaje.Origen;
         comando.Parameters.Add("destino", NpgsqlDbType.Varchar).Value = pasaje.Destino;
-        comando.Parameters.Add("lugar_embarque", NpgsqlDbType.Varchar).Value = pasaje.LugarEmbarque;
         comando.Parameters.Add("fecha_hora_salida", NpgsqlDbType.TimestampTz).Value = pasaje.FechaHoraSalida;
         comando.Parameters.Add("fecha_venta", NpgsqlDbType.TimestampTz).Value = pasaje.FechaVenta;
         comando.Parameters.Add("importe", NpgsqlDbType.Numeric).Value = pasaje.Importe;
@@ -240,7 +239,6 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
                 celular = @celular,
                 origen = @origen,
                 destino = @destino,
-                lugar_embarque = @lugar_embarque,
                 fecha_hora_salida = @fecha_hora_salida,
                 importe = @importe,
                 estado = @estado,
@@ -267,7 +265,6 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
             (object?)pasaje.Celular ?? DBNull.Value;
         comando.Parameters.Add("origen", NpgsqlDbType.Varchar).Value = pasaje.Origen;
         comando.Parameters.Add("destino", NpgsqlDbType.Varchar).Value = pasaje.Destino;
-        comando.Parameters.Add("lugar_embarque", NpgsqlDbType.Varchar).Value = pasaje.LugarEmbarque;
         comando.Parameters.Add("fecha_hora_salida", NpgsqlDbType.TimestampTz).Value = pasaje.FechaHoraSalida;
         comando.Parameters.Add("importe", NpgsqlDbType.Numeric).Value = pasaje.Importe;
         comando.Parameters.Add("estado", NpgsqlDbType.Varchar).Value = pasaje.Estado.ToString();
@@ -451,20 +448,19 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
             lector.IsDBNull(7) ? null : lector.GetString(7),
             lector.GetString(8),
             lector.GetString(9),
-            lector.GetString(10),
+            lector.GetFieldValue<DateTime>(10),
             lector.GetFieldValue<DateTime>(11),
-            lector.GetFieldValue<DateTime>(12),
-            lector.GetDecimal(13),
-            Enum.Parse<EstadoPasaje>(lector.GetString(14)),
-            Enum.Parse<TipoDeRegistroDePasaje>(lector.GetString(15)),
-            lector.GetInt32(16),
-            lector.GetString(17),
-            lector.GetBoolean(18),
+            lector.GetDecimal(12),
+            Enum.Parse<EstadoPasaje>(lector.GetString(13)),
+            Enum.Parse<TipoDeRegistroDePasaje>(lector.GetString(14)),
+            lector.GetInt32(15),
+            lector.GetString(16),
+            lector.GetBoolean(17),
+            lector.IsDBNull(18) ? null : lector.GetString(18),
             lector.IsDBNull(19) ? null : lector.GetString(19),
-            lector.IsDBNull(20) ? null : lector.GetString(20),
-            lector.GetBoolean(21),
-            lector.IsDBNull(24) ? null : lector.GetString(24),
-            lector.IsDBNull(22) ? null : lector.GetString(22),
-            lector.IsDBNull(23) ? null : lector.GetFieldValue<DateTime>(23),
-            lector.GetBoolean(25)));
+            lector.GetBoolean(20),
+            lector.IsDBNull(23) ? null : lector.GetString(23),
+            lector.IsDBNull(21) ? null : lector.GetString(21),
+            lector.IsDBNull(22) ? null : lector.GetFieldValue<DateTime>(22),
+            lector.GetBoolean(24)));
 }

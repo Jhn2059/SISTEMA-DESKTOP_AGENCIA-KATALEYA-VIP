@@ -10,7 +10,7 @@ public sealed class ServicioGruposPruebas
         new(2026, 11, 2, 13, 0, 0, DateTimeKind.Unspecified);
 
     [Fact]
-    public async Task Grupo_pagado_emite_un_boleto_por_integrante()
+    public async Task Grupo_pagado_emite_un_solo_boleto_del_responsable()
     {
         var escenario = new EscenarioDeConfiguracion();
 
@@ -30,21 +30,45 @@ public sealed class ServicioGruposPruebas
             Assert.Equal(300, pasaje.Pagado);
             Assert.Equal(0, pasaje.Saldo);
             Assert.Equal(EstadoPasaje.Pagado, pasaje.Estado);
-            Assert.NotNull(pasaje.Boleto);
         });
-        Assert.Single(grupo.Pasajes, pasaje => pasaje.EsResponsable);
+        var responsable = Assert.Single(grupo.Pasajes, pasaje => pasaje.EsResponsable);
+        Assert.NotNull(responsable.Boleto);
+        Assert.All(
+            grupo.Pasajes.Where(pasaje => !pasaje.EsResponsable),
+            pasaje => Assert.Null(pasaje.Boleto));
         Assert.Equal(300, grupo.Pagado);
         Assert.Equal(0, grupo.Saldo);
         Assert.Equal(EstadoPasaje.Pagado, grupo.Estado);
         Assert.Single(grupo.Unidades);
         Assert.Null(grupo.Unidades[0].Sentido);
-        Assert.Equal(2, escenario.BoletosRepositorio.Boletos.Count);
+        Assert.Single(escenario.BoletosRepositorio.Boletos);
         var pago = Assert.Single(escenario.PagosRepositorio.Pagos);
         Assert.Null(pago.PasajeId);
         Assert.Equal(grupo.Id, pago.GrupoId);
-        Assert.Equal(TipoDePago.PagoTotal, pago.Tipo);
+        Assert.Equal(TipoDeMovimiento.Pago, pago.Tipo);
         Assert.Equal("Registrar grupo", escenario.Bitacora.Registros[^1].Operacion);
         Assert.Null(escenario.Bitacora.Registros[^1].PasajeId);
+    }
+
+    [Fact]
+    public async Task Grupo_pagado_con_efectivo_y_yape_registra_un_pago_por_medio()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+
+        var grupo = await escenario.Ventas.RegistrarGrupoAsync(
+            Solicitud(pagos:
+            [
+                new PagoSolicitado(MedioPago.Efectivo, 200),
+                new PagoSolicitado(MedioPago.Yape, 100)
+            ]));
+
+        Assert.Equal(2, escenario.PagosRepositorio.Pagos.Count);
+        Assert.All(
+            escenario.PagosRepositorio.Pagos,
+            pago => Assert.Equal(TipoDeMovimiento.Pago, pago.Tipo));
+        Assert.Equal(300, grupo.Pagado);
+        Assert.Equal(EstadoPasaje.Pagado, grupo.Estado);
+        Assert.Single(escenario.BoletosRepositorio.Boletos);
     }
 
     [Fact]
@@ -104,7 +128,8 @@ public sealed class ServicioGruposPruebas
             () => escenario.Ventas.RegistrarGrupoAsync(
                 Solicitud(monto: 100, medio: MedioPago.Yape)));
 
-        Assert.Equal("montoDelPago", excepcion.Campo);
+        Assert.Equal("pagos", excepcion.Campo);
+        Assert.Contains("Falta S/ 200.00", excepcion.Message);
         Assert.Empty(escenario.GruposRepositorio.Grupos);
         Assert.Empty(escenario.PagosRepositorio.Pagos);
     }
@@ -188,7 +213,7 @@ public sealed class ServicioGruposPruebas
         Assert.Single(escenario.GruposRepositorio.Grupos);
         Assert.Equal(2, escenario.PasajesRepositorio.Pasajes.Count);
         Assert.Single(escenario.PagosRepositorio.Pagos);
-        Assert.Equal(2, escenario.BoletosRepositorio.Boletos.Count);
+        Assert.Single(escenario.BoletosRepositorio.Boletos);
         Assert.Equal(300, segunda.Pagado);
     }
 
@@ -201,9 +226,109 @@ public sealed class ServicioGruposPruebas
         var excepcion = await Assert.ThrowsAsync<ReglaDeNegocioException>(
             () => escenario.Cobros.RegistrarCobroDelSaldoAsync(
                 grupo.Pasajes[0].Id,
-                new SolicitudDeCobro(100, MedioPago.Efectivo)));
+                [new PagoSolicitado(MedioPago.Efectivo, 100)]));
 
         Assert.Equal("pasajeId", excepcion.Campo);
+    }
+
+    [Fact]
+    public async Task Grupo_sin_tipos_usa_auto_de_4()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+
+        var grupo = await escenario.Ventas.RegistrarGrupoAsync(Solicitud(tipos: []));
+
+        var unidad = Assert.Single(grupo.Unidades);
+        Assert.Equal(1, unidad.Numero);
+        Assert.Equal((short)1, unidad.TipoVehiculoId);
+    }
+
+    [Fact]
+    public async Task Grupo_permite_destino_libre_y_telefono_opcional()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+
+        var grupo = await escenario.Ventas.RegistrarGrupoAsync(Solicitud(
+            destino: "Arequipa",
+            telefono: null));
+
+        Assert.Equal("Arequipa", grupo.Destino);
+        Assert.Null(grupo.TelefonoContacto);
+    }
+
+    [Fact]
+    public async Task Modificar_grupo_conserva_precio_y_agrega_unidad()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var grupo = await escenario.Ventas.RegistrarGrupoAsync(Solicitud(
+            tipos: [1],
+            integrantes:
+            [
+                Integrante(1, responsable: true),
+                Integrante(2)
+            ]));
+
+        var modificado = await escenario.Gestion.ModificarGrupoAsync(
+            grupo.Id,
+            Solicitud(
+                precio: 500,
+                tipos: [1, 1],
+                integrantes:
+                [
+                    Integrante(1, responsable: true),
+                    Integrante(2),
+                    Integrante(3)
+                ]));
+
+        Assert.Equal(300, modificado.PrecioAcordado);
+        Assert.Equal(2, modificado.Unidades.Count);
+        Assert.Equal(3, modificado.Pasajes.Count);
+        Assert.Equal(2, escenario.UnidadesSalidaRepositorio.Unidades.Count);
+        Assert.Equal("Modificar grupo", escenario.Bitacora.Registros[^1].Operacion);
+    }
+
+    [Fact]
+    public async Task Modificar_grupo_rechaza_dejar_menos_asientos_que_integrantes()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var grupo = await escenario.Ventas.RegistrarGrupoAsync(Solicitud(
+            tipos: [2],
+            integrantes:
+            [
+                Integrante(1, responsable: true),
+                Integrante(2)
+            ]));
+
+        var excepcion = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => escenario.Gestion.ModificarGrupoAsync(
+                grupo.Id,
+                Solicitud(
+                    tipos: [1],
+                    integrantes:
+                    [
+                        Integrante(1, responsable: true),
+                        Integrante(2),
+                        Integrante(3),
+                        Integrante(4),
+                        Integrante(5)
+                    ])));
+
+        Assert.Equal("tiposDeVehiculo", excepcion.Campo);
+        Assert.Equal("VAL-04", excepcion.Codigo);
+    }
+
+    [Fact]
+    public async Task Modificar_grupo_rechaza_quitar_integrantes()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var grupo = await escenario.Ventas.RegistrarGrupoAsync(Solicitud());
+
+        var excepcion = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => escenario.Gestion.ModificarGrupoAsync(
+                grupo.Id,
+                Solicitud(integrantes: [Integrante(1, responsable: true)])));
+
+        Assert.Equal("integrantes", excepcion.Campo);
     }
 
     private static SolicitudDeGrupo Solicitud(
@@ -212,22 +337,27 @@ public sealed class ServicioGruposPruebas
         IReadOnlyList<short>? tipos = null,
         IReadOnlyList<IntegranteDeGrupo>? integrantes = null,
         decimal? monto = null,
-        MedioPago? medio = null) =>
+        MedioPago? medio = null,
+        IReadOnlyList<PagoSolicitado>? pagos = null,
+        string destino = "Lima",
+        string? telefono = "987654321") =>
         new(
             "Huancayo",
-            "Lima",
+            destino,
             "Terminal principal",
             fecha ?? FechaDelGrupo,
             precio,
-            "987654321",
+            telefono,
             tipos ?? [2],
             integrantes ??
             [
                 Integrante(1, responsable: true),
                 Integrante(2)
             ],
-            monto,
-            medio);
+            pagos ??
+            (monto is null
+                ? null
+                : [new PagoSolicitado(medio ?? MedioPago.Efectivo, monto.Value)]));
 
     private static IntegranteDeGrupo Integrante(
         int numero,

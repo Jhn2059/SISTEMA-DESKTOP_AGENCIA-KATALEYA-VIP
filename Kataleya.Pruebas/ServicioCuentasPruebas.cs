@@ -1,6 +1,8 @@
 using Kataleya.Aplicacion.Excepciones;
+using Kataleya.Aplicacion.Services;
 using Kataleya.Contratos.Cuentas;
 using Kataleya.Contratos.Session;
+using Kataleya.Dominio.DataObjects;
 using Kataleya.Dominio.Enums;
 
 namespace Kataleya.Pruebas;
@@ -39,8 +41,10 @@ public sealed class ServicioCuentasPruebas
     public async Task Crear_cuenta_con_nombre_demasiado_largo_devuelve_campo()
     {
         var escenario = new Escenario();
-        var solicitud = Solicitud("vendedor1");
-        solicitud.Nombre = new string('A', 101);
+        var solicitud = Solicitud("vendedor1") with
+        {
+            NombrePersona = new string('A', 101)
+        };
 
         var excepcion = await Assert.ThrowsAsync<ReglaDeNegocioException>(
             () => escenario.Cuentas.CrearCuentaAsync(solicitud));
@@ -115,7 +119,7 @@ public sealed class ServicioCuentasPruebas
         await escenario.Cuentas.DesbloquearAsync(cuenta);
 
         Assert.Equal(EstadoCuenta.Activa, cuenta.Estado);
-        Assert.Equal(0, cuenta.IntentosFallidos);
+        Assert.Equal(0, cuenta.CantidadDeIntentosFallidos);
         Assert.Null(cuenta.FinBloqueo);
     }
 
@@ -204,26 +208,79 @@ public sealed class ServicioCuentasPruebas
         var cuenta = escenario.AgregarUsuario("vendedor1", "Clave1234");
 
         await escenario.Sesion.IniciarSesionAsync("vendedor1", "incorrecta");
-        Assert.Equal(1, cuenta.IntentosFallidos);
+        Assert.Equal(1, cuenta.CantidadDeIntentosFallidos);
 
         var inicio = await escenario.Sesion.IniciarSesionAsync("vendedor1", "Clave1234");
 
         Assert.NotNull(inicio.Cuenta);
-        Assert.Equal(0, cuenta.IntentosFallidos);
+        Assert.Equal(0, cuenta.CantidadDeIntentosFallidos);
         Assert.Contains(
             escenario.Bitacora.Registros,
             registro => registro.Operacion == "Iniciar sesión");
     }
 
+    [Fact]
+    public void EstaBloqueada_solo_consulta_y_no_cambia_el_estado()
+    {
+        var escenario = new Escenario();
+        var cuenta = escenario.AgregarUsuario("bloqueado", "Clave1234");
+
+        for (var intento = 0; intento < 5; intento++)
+        {
+            cuenta.RegistrarIntentoFallido(escenario.Reloj.Ahora);
+        }
+
+        var vencido = escenario.Reloj.Ahora.AddMinutes(4);
+
+        Assert.False(cuenta.EstaBloqueada(vencido));
+        Assert.Equal(EstadoCuenta.Bloqueada, cuenta.Estado);
+        Assert.Equal(5, cuenta.CantidadDeIntentosFallidos);
+    }
+
+    [Fact]
+    public void Intento_fallido_despues_del_bloqueo_desbloquea_y_cuenta_desde_cero()
+    {
+        var escenario = new Escenario();
+        var cuenta = escenario.AgregarUsuario("bloqueado", "Clave1234");
+
+        for (var intento = 0; intento < 5; intento++)
+        {
+            cuenta.RegistrarIntentoFallido(escenario.Reloj.Ahora);
+        }
+
+        cuenta.RegistrarIntentoFallido(escenario.Reloj.Ahora.AddMinutes(4));
+
+        Assert.Equal(EstadoCuenta.Activa, cuenta.Estado);
+        Assert.Equal(1, cuenta.CantidadDeIntentosFallidos);
+        Assert.Null(cuenta.FinBloqueo);
+    }
+
+    [Fact]
+    public void La_cuenta_principal_no_se_desactiva_ni_desde_la_entidad()
+    {
+        var escenario = new Escenario();
+
+        Assert.False(escenario.Administradora.PuedeDesactivarse());
+        Assert.Throws<InvalidOperationException>(
+            () => escenario.Administradora.Desactivar());
+        Assert.Equal(EstadoCuenta.Activa, escenario.Administradora.Estado);
+    }
+
+    [Fact]
+    public async Task Servicio_catalogos_lista_roles_y_sedes()
+    {
+        var escenario = new Escenario();
+        var catalogos = new ServicioCatalogos(escenario.Catalogos);
+
+        var roles = await catalogos.ListarRolesAsync();
+        var sedes = await catalogos.ListarSedesAsync();
+
+        Assert.Contains(roles, rol => rol.Nombre == "Administrador");
+        Assert.Contains(sedes, sede => sede.Nombre == "Central");
+    }
+
     private static SolicitudDeCuenta Solicitud(
         string nombreUsuario,
         string contrasena = "Clave1234") =>
-        new()
-        {
-            Nombre = "Vendedor Uno",
-            NombreUsuario = nombreUsuario,
-            ContrasenaInicial = contrasena,
-            IdRol = 2,
-            IdSede = 1
-        };
+        new("Vendedor Uno", nombreUsuario, contrasena, 2, 1);
 }

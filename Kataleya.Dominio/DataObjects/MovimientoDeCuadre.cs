@@ -4,12 +4,12 @@ namespace Kataleya.Dominio.DataObjects;
 
 public sealed record MovimientoDeCuadre(
     long PagoId,
-    long PasajeId,
+    long? PasajeId,
     long? GrupoId,
     DateTime FechaPago,
     decimal Monto,
     MedioPago MedioDePago,
-    TipoDePago Tipo,
+    TipoDeMovimiento Tipo,
     int CobradorId,
     string Cobrador,
     int EmisorId,

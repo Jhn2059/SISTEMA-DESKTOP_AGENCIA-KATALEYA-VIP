@@ -1,3 +1,4 @@
+using Kataleya.Dominio.DataObjects;
 using Kataleya.Dominio.Entities;
 using Kataleya.Dominio.Enums;
 using Kataleya.Dominio.Interfaces;
@@ -21,10 +22,10 @@ public sealed class RepositorioBitacora : IRepositorioBitacora
         await using var comando = new NpgsqlCommand(
             """
             INSERT INTO registro_bitacora
-                (usuario_id, fecha_hora, operacion, valor_anterior, valor_nuevo,
+                (usuario_id, operacion, valor_anterior, valor_nuevo,
                  clave_de_operacion, pasaje_id)
             VALUES
-                (@usuario_id, @fecha_hora, @operacion, @valor_anterior, @valor_nuevo,
+                (@usuario_id, @operacion, @valor_anterior, @valor_nuevo,
                  @clave_de_operacion, @pasaje_id)
             """,
             conexion)
@@ -33,7 +34,6 @@ public sealed class RepositorioBitacora : IRepositorioBitacora
         };
 
         comando.Parameters.Add("usuario_id", NpgsqlDbType.Integer).Value = registro.Usuario.Id;
-        comando.Parameters.Add("fecha_hora", NpgsqlDbType.TimestampTz).Value = registro.FechaHora;
         comando.Parameters.Add("operacion", NpgsqlDbType.Varchar).Value = registro.Operacion;
         comando.Parameters.Add("valor_anterior", NpgsqlDbType.Jsonb).Value =
             registro.ValorAnterior is null ? DBNull.Value : registro.ValorAnterior;
@@ -78,13 +78,14 @@ public sealed class RepositorioBitacora : IRepositorioBitacora
                    b.clave_de_operacion,
                    b.pasaje_id,
                    u.id,
-                   u.nombre,
+                   u.nombre_persona,
                    u.nombre_usuario,
                    u.resumen_contrasena,
                    u.sal,
                    u.estado,
-                   u.intentos_fallidos,
+                   u.cantidad_intentos_fallidos,
                    u.fin_bloqueo,
+                   u.es_cuenta_principal,
                    r.id,
                    r.nombre,
                    s.id,
@@ -121,21 +122,20 @@ public sealed class RepositorioBitacora : IRepositorioBitacora
     private static RegistroDeBitacora LeerRegistro(NpgsqlDataReader lector)
     {
         var finBloqueo = lector.IsDBNull(14) ? (DateTime?)null : lector.GetDateTime(14);
-        var rol = new Rol(lector.GetInt16(15), lector.GetString(16));
-        var sede = new Sede(lector.GetInt16(17), lector.GetString(18));
-        var usuario = new Usuario(
+        var usuario = Usuario.Reconstruir(new UsuarioGuardado(
             lector.GetInt32(7),
             lector.GetString(8),
             lector.GetString(9),
             lector.GetString(10),
             lector.GetString(11),
+            lector.GetBoolean(15),
+            new RolGuardado(lector.GetInt16(16), lector.GetString(17)),
+            new SedeGuardada(lector.GetInt16(18), lector.GetString(19)),
             Enum.Parse<EstadoCuenta>(lector.GetString(12)),
             lector.GetInt16(13),
-            finBloqueo,
-            rol,
-            sede);
+            finBloqueo));
 
-        return new RegistroDeBitacora(
+        return RegistroDeBitacora.Reconstruir(new RegistroDeBitacoraGuardado(
             lector.GetInt64(0),
             lector.GetDateTime(1),
             lector.GetString(2),
@@ -143,6 +143,6 @@ public sealed class RepositorioBitacora : IRepositorioBitacora
             lector.IsDBNull(3) ? null : lector.GetString(3),
             lector.IsDBNull(4) ? null : lector.GetString(4),
             lector.IsDBNull(5) ? null : lector.GetGuid(5),
-            lector.IsDBNull(6) ? null : lector.GetInt64(6));
+            lector.IsDBNull(6) ? null : lector.GetInt64(6)));
     }
 }

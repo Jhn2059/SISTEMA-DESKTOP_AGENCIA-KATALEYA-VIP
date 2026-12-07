@@ -6,6 +6,12 @@ CREATE TABLE IF NOT EXISTS tipo_vehiculo (
     UNIQUE (nombre, cantidad_asientos)
 );
 
+CREATE TABLE IF NOT EXISTS destino (
+    id smallint PRIMARY KEY,
+    nombre varchar(60) NOT NULL UNIQUE,
+    orden smallint NOT NULL
+);
+
 CREATE TABLE IF NOT EXISTS parametro_negocio (
     nombre varchar(40) PRIMARY KEY,
     valor text NOT NULL,

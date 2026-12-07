@@ -15,9 +15,10 @@ public sealed class Grupo
 
     public Grupo(
         string codigo,
-        string telefonoContacto,
+        string? telefonoContacto,
         decimal precioAcordado,
         DatosDelViaje viaje,
+        string lugarDeRecojo,
         Usuario creadoPor,
         DateTime fechaRegistro,
         Guid? claveDeOperacion = null)
@@ -25,11 +26,14 @@ public sealed class Grupo
         ArgumentException.ThrowIfNullOrWhiteSpace(codigo);
 
         Codigo = codigo.Trim();
-        TelefonoContacto = telefonoContacto?.Trim() ?? string.Empty;
+        TelefonoContacto = string.IsNullOrWhiteSpace(telefonoContacto)
+            ? null
+            : telefonoContacto.Trim();
         PrecioAcordado = precioAcordado;
         Viaje = (viaje ?? throw new ArgumentNullException(nameof(viaje))).Normalizar();
+        LugarDeRecojo = lugarDeRecojo?.Trim() ?? string.Empty;
         CreadoPorId = (creadoPor ?? throw new ArgumentNullException(nameof(creadoPor))).Id;
-        CreadoPor = creadoPor.Nombre;
+        CreadoPor = creadoPor.NombrePersona;
         FechaRegistro = fechaRegistro;
         ClaveDeOperacion = claveDeOperacion;
     }
@@ -38,7 +42,7 @@ public sealed class Grupo
 
     public string Codigo { get; }
 
-    public string TelefonoContacto { get; }
+    public string? TelefonoContacto { get; }
 
     public decimal PrecioAcordado { get; }
 
@@ -48,7 +52,7 @@ public sealed class Grupo
 
     public string Destino => Viaje.Destino;
 
-    public string LugarDeRecojo => Viaje.LugarEmbarque;
+    public string LugarDeRecojo { get; }
 
     public DateTime FechaHoraSalida => Viaje.FechaHoraSalida;
 
@@ -70,7 +74,7 @@ public sealed class Grupo
         _pasajes.FirstOrDefault(pasaje => pasaje.EsResponsable)?.NombrePasajero;
 
     public decimal Pagado => _pagos.Sum(pago =>
-        pago.Tipo == TipoDePago.Devolucion ? -pago.Monto : pago.Monto);
+        pago.Tipo == TipoDeMovimiento.Devolucion ? -pago.Monto : pago.Monto);
 
     public decimal Saldo => Math.Max(0, PrecioAcordado - Pagado);
 
@@ -126,67 +130,36 @@ public sealed class Grupo
 
         if (PrecioAcordado <= 0)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "precioAcordado",
-                Mensaje = "El precio acordado debe ser mayor que cero."
-            });
+            errores.Add(new ErrorDeCampo("precioAcordado", "El precio acordado debe ser mayor que cero."));
         }
         else if (decimal.Round(PrecioAcordado, 2) != PrecioAcordado)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "precioAcordado",
-                Mensaje = "El precio acordado solo puede tener dos decimales."
-            });
+            errores.Add(new ErrorDeCampo("precioAcordado", "El precio acordado solo puede tener dos decimales."));
         }
 
-        if (string.IsNullOrWhiteSpace(TelefonoContacto))
+        if (!string.IsNullOrWhiteSpace(TelefonoContacto) &&
+            (TelefonoContacto.Length != 9 ||
+             !TelefonoContacto.All(char.IsDigit) ||
+             !TelefonoContacto.StartsWith("9", StringComparison.Ordinal)))
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "telefonoContacto",
-                Mensaje = "El celular debe tener 9 dígitos y empezar con 9."
-            });
-        }
-        else if (TelefonoContacto.Length != 9 ||
-                 !TelefonoContacto.All(char.IsDigit) ||
-                 !TelefonoContacto.StartsWith("9", StringComparison.Ordinal))
-        {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "telefonoContacto",
-                Mensaje = "El celular debe tener 9 dígitos y empezar con 9."
-            });
+            errores.Add(new ErrorDeCampo("telefonoContacto", "El celular debe tener 9 dígitos y empezar con 9."));
         }
 
         AgregarErroresDelViaje(errores);
 
         if (_pasajes.Count < MinimoDeIntegrantes)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "integrantes",
-                Mensaje = "Un grupo tiene al menos dos integrantes."
-            });
+            errores.Add(new ErrorDeCampo("integrantes", "Un grupo tiene al menos dos integrantes."));
         }
 
         if (_pasajes.Count(pasaje => pasaje.EsResponsable) != 1)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "responsable",
-                Mensaje = "Marque un único responsable del grupo."
-            });
+            errores.Add(new ErrorDeCampo("responsable", "Marque un único responsable del grupo."));
         }
 
         if (_unidades.Count == 0)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "tiposDeVehiculo",
-                Mensaje = "Elija al menos una unidad para el grupo."
-            });
+            errores.Add(new ErrorDeCampo("tiposDeVehiculo", "Elija al menos una unidad para el grupo."));
         }
 
         return errores;
@@ -196,53 +169,34 @@ public sealed class Grupo
     {
         if (string.IsNullOrWhiteSpace(Origen))
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "origen",
-                Mensaje = "Escriba el origen."
-            });
+            errores.Add(new ErrorDeCampo("origen", "Escriba el origen."));
         }
         else if (Origen.Length > DatosDelViaje.LongitudMaximaOrigenDestino)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "origen",
-                Mensaje = $"El origen no puede superar los {DatosDelViaje.LongitudMaximaOrigenDestino} caracteres."
-            });
+            errores.Add(new ErrorDeCampo("origen", $"El origen no puede superar los {DatosDelViaje.LongitudMaximaOrigenDestino} caracteres."));
         }
 
         if (string.IsNullOrWhiteSpace(Destino))
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "destino",
-                Mensaje = "Escriba el destino."
-            });
+            errores.Add(new ErrorDeCampo("destino", "Escriba el destino."));
         }
         else if (Destino.Length > DatosDelViaje.LongitudMaximaOrigenDestino)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "destino",
-                Mensaje = $"El destino no puede superar los {DatosDelViaje.LongitudMaximaOrigenDestino} caracteres."
-            });
+            errores.Add(new ErrorDeCampo("destino", $"El destino no puede superar los {DatosDelViaje.LongitudMaximaOrigenDestino} caracteres."));
+        }
+
+        if (DatosDelViaje.SonElMismoLugar(Origen, Destino))
+        {
+            errores.Add(new ErrorDeCampo("destino", "El origen y el destino no pueden ser el mismo lugar."));
         }
 
         if (string.IsNullOrWhiteSpace(LugarDeRecojo))
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "lugarDeRecojo",
-                Mensaje = "Escriba el lugar de recojo."
-            });
+            errores.Add(new ErrorDeCampo("lugarDeRecojo", "Escriba el lugar de recojo."));
         }
-        else if (LugarDeRecojo.Length > DatosDelViaje.LongitudMaximaLugarEmbarque)
+        else if (LugarDeRecojo.Length > DatosDelViaje.LongitudMaximaLugarDeRecojo)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "lugarDeRecojo",
-                Mensaje = $"El lugar de recojo no puede superar los {DatosDelViaje.LongitudMaximaLugarEmbarque} caracteres."
-            });
+            errores.Add(new ErrorDeCampo("lugarDeRecojo", $"El lugar de recojo no puede superar los {DatosDelViaje.LongitudMaximaLugarDeRecojo} caracteres."));
         }
     }
 
@@ -257,19 +211,20 @@ public sealed class Grupo
             new DatosDelViaje(
                 guardado.Origen,
                 guardado.Destino,
-                guardado.LugarDeRecojo,
                 guardado.FechaHoraSalida),
-            new Usuario(
+            guardado.LugarDeRecojo,
+            Usuario.Reconstruir(new UsuarioGuardado(
                 guardado.CreadoPorId,
                 guardado.CreadoPor,
                 guardado.CreadoPor,
                 string.Empty,
                 string.Empty,
+                false,
+                new RolGuardado(0, "Desconocido"),
+                new SedeGuardada(0, "Desconocida"),
                 EstadoCuenta.Activa,
                 0,
-                null,
-                new Rol(0, "Desconocido"),
-                new Sede(0, "Desconocida")),
+                null)),
             guardado.FechaRegistro,
             guardado.ClaveDeOperacion);
 

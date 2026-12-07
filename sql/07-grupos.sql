@@ -6,11 +6,11 @@ CREATE SEQUENCE IF NOT EXISTS grupo_codigo_seq START WITH 1;
 CREATE TABLE IF NOT EXISTS grupo (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     codigo varchar(20) NOT NULL UNIQUE,
-    telefono_contacto varchar(12) NOT NULL,
+    telefono_contacto varchar(12),
     precio_acordado numeric(8, 2) NOT NULL CHECK (precio_acordado > 0),
     origen varchar(50) NOT NULL,
     destino varchar(50) NOT NULL,
-    lugar_recojo varchar(50) NOT NULL,
+    lugar_recojo varchar(100) NOT NULL,
     fecha_hora_salida timestamptz NOT NULL,
     fecha_registro timestamptz NOT NULL DEFAULT now(),
     creado_por integer NOT NULL REFERENCES usuario (id),
@@ -20,6 +20,12 @@ CREATE TABLE IF NOT EXISTS grupo (
 
 CREATE INDEX IF NOT EXISTS ix_grupo_fecha_hora_salida
     ON grupo (fecha_hora_salida);
+
+ALTER TABLE grupo
+    ALTER COLUMN telefono_contacto DROP NOT NULL;
+
+ALTER TABLE grupo
+    ALTER COLUMN lugar_recojo TYPE varchar(100);
 
 ALTER TABLE unidad_salida
     ALTER COLUMN sentido DROP NOT NULL;

@@ -1,4 +1,3 @@
-using Kataleya.Aplicacion;
 using Kataleya.Aplicacion.Excepciones;
 using Kataleya.Aplicacion.Time;
 using Kataleya.Dominio.DataObjects;
@@ -20,16 +19,17 @@ public sealed class ServicioBitacora
         _contexto = contexto ?? throw new ArgumentNullException(nameof(contexto));
     }
 
-    public Task RegistrarAsync(RegistroDeBitacora registro)
+    public Task RegistrarAsync(MovimientoDeBitacora movimiento)
     {
-        ArgumentNullException.ThrowIfNull(registro);
+        ArgumentNullException.ThrowIfNull(movimiento);
 
-        if (registro.ClaveDeOperacion is null && _contexto.ClaveDeOperacion is not null)
-        {
-            registro.FijarClaveDeOperacion(_contexto.ClaveDeOperacion);
-        }
+        var usuario = _contexto.Usuario
+            ?? throw new InvalidOperationException("No hay un usuario autenticado.");
 
-        return _repositorio.AgregarAsync(registro);
+        return _repositorio.AgregarAsync(new RegistroDeBitacora(
+            movimiento,
+            usuario,
+            _contexto.ClaveDeOperacion));
     }
 
     public Task<bool> ExisteAsync(Guid clave) =>

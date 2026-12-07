@@ -37,10 +37,9 @@ CREATE TABLE pasaje (
     tipo_documento varchar(20) NOT NULL
         CHECK (tipo_documento IN ('DNI', 'Pasaporte', 'CarneExtranjeria')),
     numero_documento varchar(20) NOT NULL,
-    celular varchar(12) NOT NULL,
+    celular varchar(12),
     origen varchar(50) NOT NULL,
     destino varchar(50) NOT NULL,
-    lugar_embarque varchar(50) NOT NULL,
     fecha_hora_salida timestamptz NOT NULL,
     fecha_venta timestamptz NOT NULL DEFAULT now(),
     importe numeric(8, 2) NOT NULL CHECK (importe > 0),
@@ -77,8 +76,8 @@ CREATE TABLE pago (
     monto numeric(8, 2) NOT NULL CHECK (monto > 0),
     medio_pago varchar(20) NOT NULL
         CHECK (medio_pago IN ('Efectivo', 'Tarjeta', 'Yape', 'Plin')),
-    tipo varchar(12) NOT NULL
-        CHECK (tipo IN ('Adelanto', 'Saldo', 'PagoTotal')),
+    tipo varchar(10) NOT NULL
+        CHECK (tipo IN ('Pago', 'Devolucion')),
     fecha_pago timestamptz NOT NULL DEFAULT now(),
     cobrador_id integer NOT NULL REFERENCES usuario (id),
     cobrador varchar(100) NOT NULL,

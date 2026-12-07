@@ -16,7 +16,7 @@ public sealed class BoletoDeViaje
             numero,
             fechaEmision,
             (emitidoPor ?? throw new ArgumentNullException(nameof(emitidoPor))).Id,
-            emitidoPor.Nombre)
+            emitidoPor.NombrePersona)
     {
     }
 

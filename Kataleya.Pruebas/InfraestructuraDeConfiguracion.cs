@@ -92,6 +92,8 @@ internal sealed class RepositorioParametrosFalso : IRepositorioParametros
 
     public List<TipoDeVehiculo> Tipos { get; } = [];
 
+    public List<Destino> Destinos { get; } = [];
+
     public void Sembrar(string nombre, string valor)
     {
         _parametros[nombre] = new ParametroDelNegocio(nombre, valor);
@@ -109,6 +111,10 @@ internal sealed class RepositorioParametrosFalso : IRepositorioParametros
 
     public Task<TipoDeVehiculo?> BuscarTipoDeVehiculoAsync(short id) =>
         Task.FromResult(Tipos.FirstOrDefault(tipo => tipo.Id == id));
+
+    public Task<IReadOnlyList<Destino>> ListarDestinosAsync() =>
+        Task.FromResult<IReadOnlyList<Destino>>(
+            Destinos.OrderBy(destino => destino.Orden).ToList());
 
     public Task GuardarAsync(ParametroDelNegocio parametro)
     {
@@ -264,7 +270,6 @@ internal sealed class RepositorioPasajesFalso : IRepositorioPasajes
             pasaje.Celular,
             pasaje.Origen,
             pasaje.Destino,
-            pasaje.LugarEmbarque,
             pasaje.FechaHoraSalida,
             pasaje.FechaVenta,
             pasaje.Importe,
@@ -331,6 +336,23 @@ internal sealed class RepositorioUnidadesSalidaFalso : IRepositorioUnidadesSalid
         var id = Unidades.Count == 0 ? 1L : Unidades.Max(u => u.Id) + 1;
         Unidades.Add(Clonar(unidad, id));
         return Task.FromResult(id);
+    }
+
+    public Task ActualizarAsync(UnidadDeSalida unidad)
+    {
+        var indice = Unidades.FindIndex(u => u.Id == unidad.Id);
+        if (indice >= 0)
+        {
+            Unidades[indice] = Clonar(unidad, unidad.Id);
+        }
+
+        return Task.CompletedTask;
+    }
+
+    public Task EliminarAsync(long id)
+    {
+        Unidades.RemoveAll(u => u.Id == id);
+        return Task.CompletedTask;
     }
 
     public Task<int> ContarAsientosOcupadosAsync(long unidadDeSalidaId) =>
@@ -447,6 +469,20 @@ internal sealed class RepositorioGruposFalso : IRepositorioGrupos
     public Task<Grupo?> BuscarPorClaveDeOperacionAsync(Guid clave) =>
         Task.FromResult(Grupos.FirstOrDefault(g => g.ClaveDeOperacion == clave));
 
+    public Task<Grupo?> BuscarAsync(long id) =>
+        Task.FromResult(Grupos.FirstOrDefault(g => g.Id == id));
+
+    public Task ActualizarAsync(Grupo grupo)
+    {
+        var indice = Grupos.FindIndex(g => g.Id == grupo.Id);
+        if (indice >= 0)
+        {
+            Grupos[indice] = Clonar(grupo, grupo.Id);
+        }
+
+        return Task.CompletedTask;
+    }
+
     private static Grupo Clonar(Grupo grupo, long id) =>
         Grupo.Reconstruir(new GrupoGuardado(
             id,
@@ -546,26 +582,47 @@ internal sealed class EscenarioDeConfiguracion
         GruposRepositorio = new RepositorioGruposFalso();
         BoletosRepositorio = new RepositorioBoletosFalso();
 
-        Administradora = new Usuario(
+        Administradora = Usuario.Reconstruir(new UsuarioGuardado(
             1,
             "Administradora",
             "admin",
             string.Empty,
             string.Empty,
+            true,
+            new RolGuardado(1, "Administrador"),
+            new SedeGuardada(1, "Central"),
             EstadoCuenta.Activa,
             0,
-            null,
-            new Rol(1, "Administrador"),
-            new Sede(1, "Central"));
+            null));
         Administradora.FijarContrasena("Admin1234");
 
-        Contexto.IdUsuario = Administradora.Id;
         Contexto.Usuario = Administradora;
 
         ParametrosRepositorio.Tipos.Add(TipoDeVehiculo.Reconstruir(
-            new TipoDeVehiculoGuardado(1, "Auto", 4)));
+            new TipoDeVehiculoGuardado(1, "Auto de 4", 4)));
         ParametrosRepositorio.Tipos.Add(TipoDeVehiculo.Reconstruir(
-            new TipoDeVehiculoGuardado(2, "Combi", 20)));
+            new TipoDeVehiculoGuardado(2, "Combi de 20", 20)));
+
+        var destinos = new[]
+        {
+            "Huancayo",
+            "Ica",
+            "Cañete",
+            "Paracas",
+            "Chincha",
+            "Barrio Chino",
+            "Pisco",
+            "Expansión"
+        };
+
+        for (var indice = 0; indice < destinos.Length; indice++)
+        {
+            ParametrosRepositorio.Destinos.Add(Destino.Reconstruir(
+                new DestinoGuardado(
+                    (short)(indice + 1),
+                    destinos[indice],
+                    (short)(indice + 1))));
+        }
 
         UnidadesSalidaRepositorio.Tipos = ParametrosRepositorio;
         UnidadesSalidaRepositorio.Pasajes = PasajesRepositorio;
@@ -603,6 +660,7 @@ internal sealed class EscenarioDeConfiguracion
             GruposRepositorio,
             PagosRepositorio,
             BoletosRepositorio,
+            new ServicioBoletos(BoletosRepositorio, Reloj, Contexto),
             TarifasRepositorio,
             ParametrosRepositorio,
             Parametros,
@@ -624,6 +682,7 @@ internal sealed class EscenarioDeConfiguracion
             PasajesRepositorio,
             PagosRepositorio,
             UnidadesSalidaRepositorio,
+            GruposRepositorio,
             ParametrosRepositorio,
             Parametros,
             Hidratador,
@@ -683,7 +742,6 @@ internal sealed class EscenarioDeConfiguracion
     {
         ArgumentNullException.ThrowIfNull(usuario);
         Contexto.Usuario = usuario;
-        Contexto.IdUsuario = usuario.Id;
     }
 
     public UnidadDeSalida SembrarUnidad(

@@ -5,7 +5,6 @@ namespace Kataleya.Dominio.DataObjects;
 public sealed record SolicitudDeModificacionDePasaje(
     long? UnidadDeSalidaId = null,
     int? NumeroAsiento = null,
-    string? LugarEmbarque = null,
     string? NombrePasajero = null,
     TipoDocumento? TipoDocumento = null,
     string? NumeroDocumento = null,
@@ -13,5 +12,4 @@ public sealed record SolicitudDeModificacionDePasaje(
     bool? EsMenor = null,
     string? NombrePadreMadre = null,
     string? MotivoMenor = null,
-    decimal? MontoAdicional = null,
-    MedioPago? MedioDePago = null);
+    IReadOnlyList<PagoSolicitado>? PagosAdicionales = null);

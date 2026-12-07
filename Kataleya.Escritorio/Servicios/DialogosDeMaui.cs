@@ -1,4 +1,5 @@
 using Kataleya.Contratos.Cuentas;
+using Kataleya.Dominio.DataObjects;
 using Kataleya.Escritorio.Features.GestionDeUsuarios.CrearCuenta;
 using Kataleya.Escritorio.Features.GestionDeUsuarios.RestablecerContrasena;
 using Microsoft.Extensions.DependencyInjection;

@@ -18,4 +18,4 @@ ALTER TABLE pago
 
 ALTER TABLE pago
     ADD CONSTRAINT pago_tipo_check
-    CHECK (tipo IN ('Adelanto', 'Saldo', 'PagoTotal', 'Adicional', 'Devolucion'));
+    CHECK (tipo IN ('Pago', 'Devolucion'));
