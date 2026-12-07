@@ -12,4 +12,8 @@ public interface IRepositorioBitacora
         DateTime desdeUtc,
         DateTime hastaUtcExclusivo,
         int? usuarioId);
+
+    Task<IReadOnlyList<RegistroDeBitacora>> ListarHistoriaDeAsync(IReadOnlyCollection<long> pasajeIds);
+
+    Task EliminarHistoriaDeAsync(IReadOnlyCollection<long> pasajeIds);
 }

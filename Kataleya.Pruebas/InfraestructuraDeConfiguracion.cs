@@ -258,6 +258,27 @@ internal sealed class RepositorioPasajesFalso : IRepositorioPasajes
             .ThenBy(pasaje => pasaje.Id)
             .ToList());
 
+    public Task<IReadOnlyList<Pasaje>> ListarDelAnioAsync(
+        DateTime desdeUtc,
+        DateTime hastaUtcExclusivo) =>
+        Task.FromResult<IReadOnlyList<Pasaje>>(Pasajes
+            .Where(pasaje =>
+                pasaje.FechaHoraSalida >= desdeUtc &&
+                pasaje.FechaHoraSalida < hastaUtcExclusivo)
+            .OrderBy(pasaje => pasaje.FechaHoraSalida)
+            .ThenBy(pasaje => pasaje.Id)
+            .ToList());
+
+    public Task<int> EliminarDelAnioAsync(
+        DateTime desdeUtc,
+        DateTime hastaUtcExclusivo)
+    {
+        var eliminados = Pasajes.RemoveAll(pasaje =>
+            pasaje.FechaHoraSalida >= desdeUtc &&
+            pasaje.FechaHoraSalida < hastaUtcExclusivo);
+        return Task.FromResult(eliminados);
+    }
+
     private static Pasaje Clonar(Pasaje pasaje, long id, EstadoPasaje estado) =>
         Pasaje.Reconstruir(new PasajeGuardado(
             id,
@@ -565,6 +586,17 @@ internal sealed class RepositorioBoletosFalso : IRepositorioBoletos
         Task.FromResult(Boletos.FirstOrDefault(b =>
             string.Equals(b.Numero.Serie, serie, StringComparison.OrdinalIgnoreCase) &&
             b.Numero.Correlativo == correlativo));
+
+    public Task ActualizarAsync(BoletoDeViaje boleto)
+    {
+        var indice = Boletos.FindIndex(b => b.Id == boleto.Id);
+        if (indice >= 0)
+        {
+            Boletos[indice] = boleto;
+        }
+
+        return Task.CompletedTask;
+    }
 }
 
 internal sealed class EscenarioDeConfiguracion
@@ -654,13 +686,14 @@ internal sealed class EscenarioDeConfiguracion
             unidad,
             Reloj,
             Contexto);
+        Boletos = new ServicioBoletos(BoletosRepositorio, servicioBitacora, unidad, Reloj, Contexto);
         Ventas = new ServicioReservasYVentas(
             PasajesRepositorio,
             UnidadesSalidaRepositorio,
             GruposRepositorio,
             PagosRepositorio,
             BoletosRepositorio,
-            new ServicioBoletos(BoletosRepositorio, Reloj, Contexto),
+            Boletos,
             TarifasRepositorio,
             ParametrosRepositorio,
             Parametros,
@@ -729,6 +762,8 @@ internal sealed class EscenarioDeConfiguracion
     public ServicioConsultas Consultas { get; }
 
     public ServicioAsientos Asientos { get; }
+
+    public ServicioBoletos Boletos { get; }
 
     public ServicioReservasYVentas Ventas { get; }
 

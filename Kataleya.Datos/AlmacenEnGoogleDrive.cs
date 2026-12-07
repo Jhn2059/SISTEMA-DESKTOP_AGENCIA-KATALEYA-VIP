@@ -17,6 +17,8 @@ public sealed class OpcionesDeGoogleDrive
     public string TokenDeActualizacion { get; set; } = string.Empty;
 
     public string CarpetaId { get; set; } = string.Empty;
+
+    public string CarpetaReportesId { get; set; } = string.Empty;
 }
 
 // Sube la copia a la carpeta de Google Drive de la empresa con su permiso (OAuth, token de actualización)
@@ -40,21 +42,52 @@ public sealed class AlmacenEnGoogleDrive : IAlmacenDeCopias
         !string.IsNullOrWhiteSpace(_opciones.TokenDeActualizacion) &&
         !string.IsNullOrWhiteSpace(_opciones.CarpetaId);
 
-    public async Task SubirAsync(CopiaCifrada copia)
+    public Task SubirAsync(CopiaCifrada copia)
     {
         ArgumentNullException.ThrowIfNull(copia);
+        return SubirArchivoAsync(
+            _opciones.CarpetaId,
+            copia.NombreArchivo,
+            copia.Contenido,
+            "application/octet-stream",
+            "subir la copia");
+    }
 
+    public async Task<string> SubirReporteAnualAsync(ArchivoProtegido pdf)
+    {
+        ArgumentNullException.ThrowIfNull(pdf);
+        var carpeta = string.IsNullOrWhiteSpace(_opciones.CarpetaReportesId)
+            ? _opciones.CarpetaId
+            : _opciones.CarpetaReportesId;
+
+        await SubirArchivoAsync(
+            carpeta,
+            pdf.NombreArchivo,
+            pdf.Contenido,
+            "application/pdf",
+            "subir el reporte anual");
+
+        return pdf.NombreArchivo;
+    }
+
+    private async Task SubirArchivoAsync(
+        string carpetaId,
+        string nombreArchivo,
+        byte[] contenido,
+        string contentType,
+        string accion)
+    {
         var token = await ObtenerTokenAsync();
 
         using var inicio = new HttpRequestMessage(
             HttpMethod.Post,
             "https://www.googleapis.com/upload/drive/v3/files?uploadType=resumable&fields=id")
         {
-            Content = JsonContent.Create(new { name = copia.NombreArchivo, parents = new[] { _opciones.CarpetaId } })
+            Content = JsonContent.Create(new { name = nombreArchivo, parents = new[] { carpetaId } })
         };
         inicio.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
-        inicio.Headers.Add("X-Upload-Content-Type", "application/octet-stream");
-        inicio.Headers.Add("X-Upload-Content-Length", copia.Contenido.Length.ToString());
+        inicio.Headers.Add("X-Upload-Content-Type", contentType);
+        inicio.Headers.Add("X-Upload-Content-Length", contenido.Length.ToString());
 
         using var respuestaDeInicio = await _http.SendAsync(inicio);
         await AsegurarExitoAsync(respuestaDeInicio, "iniciar la subida");
@@ -64,13 +97,13 @@ public sealed class AlmacenEnGoogleDrive : IAlmacenDeCopias
 
         using var subida = new HttpRequestMessage(HttpMethod.Put, destino)
         {
-            Content = new ByteArrayContent(copia.Contenido)
+            Content = new ByteArrayContent(contenido)
         };
-        subida.Content.Headers.ContentType = new MediaTypeHeaderValue("application/octet-stream");
+        subida.Content.Headers.ContentType = new MediaTypeHeaderValue(contentType);
         subida.Headers.Authorization = new AuthenticationHeaderValue("Bearer", token);
 
         using var respuesta = await _http.SendAsync(subida);
-        await AsegurarExitoAsync(respuesta, "subir la copia");
+        await AsegurarExitoAsync(respuesta, accion);
     }
 
     public async Task BorrarLasViejasAsync(int conservar)

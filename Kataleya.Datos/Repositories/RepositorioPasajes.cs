@@ -436,6 +436,70 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
             lector.IsDBNull(13) ? null : lector.GetFieldValue<DateTime>(13));
     }
 
+    public async Task<IReadOnlyList<Pasaje>> ListarDelAnioAsync(
+        DateTime desdeUtc,
+        DateTime hastaUtcExclusivo)
+    {
+        var conexion = await _contexto.ObtenerConexionAsync();
+        await using var comando = new NpgsqlCommand(
+            $"""
+            SELECT {Columnas}
+            FROM pasaje p
+            WHERE p.fecha_hora_salida >= @desde
+              AND p.fecha_hora_salida < @hasta
+            ORDER BY p.fecha_hora_salida ASC, p.id ASC
+            """,
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+        comando.Parameters.Add("desde", NpgsqlDbType.TimestampTz).Value = desdeUtc;
+        comando.Parameters.Add("hasta", NpgsqlDbType.TimestampTz).Value = hastaUtcExclusivo;
+
+        var lista = new List<Pasaje>();
+        await using var lector = await comando.ExecuteReaderAsync();
+        while (await lector.ReadAsync())
+        {
+            lista.Add(Mapear(lector));
+        }
+
+        return lista;
+    }
+
+    public async Task<int> EliminarDelAnioAsync(
+        DateTime desdeUtc,
+        DateTime hastaUtcExclusivo)
+    {
+        var conexion = await _contexto.ObtenerConexionAsync();
+        await using var comando = new NpgsqlCommand(
+            """
+            WITH objetivos AS (
+                SELECT id
+                FROM pasaje
+                WHERE fecha_hora_salida >= @desde
+                  AND fecha_hora_salida < @hasta
+            ),
+            boletos_eliminados AS (
+                DELETE FROM boleto
+                WHERE pasaje_id IN (SELECT id FROM objetivos)
+            ),
+            pagos_eliminados AS (
+                DELETE FROM pago
+                WHERE pasaje_id IN (SELECT id FROM objetivos)
+            )
+            DELETE FROM pasaje
+            WHERE id IN (SELECT id FROM objetivos)
+            """,
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+        comando.Parameters.Add("desde", NpgsqlDbType.TimestampTz).Value = desdeUtc;
+        comando.Parameters.Add("hasta", NpgsqlDbType.TimestampTz).Value = hastaUtcExclusivo;
+
+        return await comando.ExecuteNonQueryAsync();
+    }
+
     private static Pasaje Mapear(NpgsqlDataReader lector) =>
         Pasaje.Reconstruir(new PasajeGuardado(
             lector.GetInt64(0),

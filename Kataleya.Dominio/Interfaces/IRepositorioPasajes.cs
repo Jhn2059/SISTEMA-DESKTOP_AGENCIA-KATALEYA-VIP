@@ -33,4 +33,12 @@ public interface IRepositorioPasajes
         int? emisorId);
 
     Task<IReadOnlyList<PasajeDeCuadre>> ListarPendientesDeSaldoAsync(int? emisorId);
+
+    Task<IReadOnlyList<Pasaje>> ListarDelAnioAsync(
+        DateTime desdeUtc,
+        DateTime hastaUtcExclusivo);
+
+    Task<int> EliminarDelAnioAsync(
+        DateTime desdeUtc,
+        DateTime hastaUtcExclusivo);
 }

@@ -13,4 +13,6 @@ public sealed class DatosDeBoleto
     public string EmitidoPor { get; set; } = string.Empty;
 
     public string? Grupo { get; set; }
+
+    public DateTime? FechaHoraImpresion { get; set; }
 }

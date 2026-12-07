@@ -445,6 +445,14 @@ public sealed class ClienteApi
             "Cobrar saldo del pasaje",
             idempotente: true);
 
+    public Task<ResultadoDeLaApi> RegistrarImpresionAsync(string serie, int numero) =>
+        EnviarSinDatosAsync(
+            HttpMethod.Post,
+            $"boletos/{Uri.EscapeDataString(serie)}-{numero}/impresiones",
+            null,
+            "Registrar impresión de boleto",
+            idempotente: true);
+
     public Task<ResultadoDeLaApi<DatosDePasaje>> ObtenerDetalleAsync(long idPasaje) =>
         EnviarAsync<DatosDePasaje>(
             HttpMethod.Get,
@@ -497,6 +505,16 @@ public sealed class ClienteApi
             $"bitacora?desde={desde.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}&hasta={hasta.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}",
             null,
             "Consultar bitácora");
+
+    public Task<ResultadoDeLaApi<DatosDelReporteAnual>> GenerarReporteAnualAsync(
+        int anio,
+        string contrasenaPdf) =>
+        EnviarAsync<DatosDelReporteAnual>(
+            HttpMethod.Post,
+            $"reportes-anuales/{anio}",
+            new SolicitudDeReporteAnual(contrasenaPdf),
+            "Generar reporte anual y depurar",
+            idempotente: true);
 
     public void CerrarSesion()
     {
@@ -695,6 +713,7 @@ public sealed class ClienteApi
         {
             CodigoDeError = problema?.Code,
             Errores = errores,
+            AsientoOcupado = problema?.AsientoOcupado,
             SesionExpirada = respuesta.StatusCode == HttpStatusCode.Unauthorized,
             SinPermiso = respuesta.StatusCode == HttpStatusCode.Forbidden
         };
@@ -749,5 +768,7 @@ public sealed class ClienteApi
         public string? Code { get; set; }
 
         public Dictionary<string, string[]>? Errors { get; set; }
+
+        public AsientoOcupado? AsientoOcupado { get; set; }
     }
 }

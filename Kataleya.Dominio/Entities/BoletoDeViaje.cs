@@ -26,7 +26,8 @@ public sealed class BoletoDeViaje
         NumeroDeBoleto numero,
         DateTime fechaEmision,
         int emitidoPorId,
-        string emitidoPor)
+        string emitidoPor,
+        DateTime? fechaHoraImpresion = null)
     {
         ArgumentNullException.ThrowIfNull(numero);
         ArgumentException.ThrowIfNullOrWhiteSpace(emitidoPor);
@@ -37,6 +38,7 @@ public sealed class BoletoDeViaje
         FechaEmision = fechaEmision;
         EmitidoPorId = emitidoPorId;
         EmitidoPor = emitidoPor;
+        FechaHoraImpresion = fechaHoraImpresion;
     }
 
     public long Id { get; }
@@ -51,6 +53,10 @@ public sealed class BoletoDeViaje
 
     public string EmitidoPor { get; }
 
+    public DateTime? FechaHoraImpresion { get; private set; }
+
+    public void AnotarPrimeraImpresion(DateTime ahora) => FechaHoraImpresion ??= ahora;
+
     public static BoletoDeViaje Reconstruir(BoletoGuardado guardado)
     {
         ArgumentNullException.ThrowIfNull(guardado);
@@ -61,6 +67,7 @@ public sealed class BoletoDeViaje
             new NumeroDeBoleto(guardado.Serie, guardado.Correlativo),
             guardado.FechaEmision,
             guardado.EmitidoPorId,
-            guardado.EmitidoPor);
+            guardado.EmitidoPor,
+            guardado.FechaHoraImpresion);
     }
 }

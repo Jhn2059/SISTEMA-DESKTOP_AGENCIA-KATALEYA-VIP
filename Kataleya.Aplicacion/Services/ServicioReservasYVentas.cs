@@ -1,6 +1,7 @@
 using System.Text.Json;
 using Kataleya.Aplicacion.Excepciones;
 using Kataleya.Aplicacion.Time;
+using Kataleya.Contratos;
 using Kataleya.Dominio.DataObjects;
 using Kataleya.Dominio.Entities;
 using Kataleya.Dominio.Enums;
@@ -193,13 +194,18 @@ public sealed class ServicioReservasYVentas
 
         ValidarPagosDelDiferido(pagos, importe);
 
-        if (await _pasajes.AsientoEstaOcupadoAsync(
-                unidad.Id,
-                solicitud.NumeroAsiento))
+        var ocupante = await _pasajes.BuscarPorAsientoAsync(
+            unidad.Id,
+            solicitud.NumeroAsiento);
+        if (ocupante is not null)
         {
-            throw new ReglaDeNegocioException(
+            var codigoOcupante = $"P-{ocupante.Id:D4}";
+            throw new AsientoOcupadoException(
                 "El asiento ya está ocupado por otro pasaje de esa salida. Elija otro asiento; el número del talonario se conserva.",
-                "numeroAsiento");
+                new AsientoOcupado(
+                    solicitud.NumeroAsiento,
+                    codigoOcupante,
+                    ZonaHorariaLima.AHoraLocal(ocupante.FechaVenta)));
         }
 
         await _unidadDeTrabajo.EjecutarEnTransaccionAsync(async () =>

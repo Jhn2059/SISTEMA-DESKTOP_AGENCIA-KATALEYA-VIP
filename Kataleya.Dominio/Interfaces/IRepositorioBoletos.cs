@@ -22,4 +22,6 @@ public interface IRepositorioBoletos
     Task<BoletoDeViaje?> BuscarPorPasajeAsync(long pasajeId);
 
     Task<BoletoDeViaje?> BuscarPorNumeroAsync(string serie, int correlativo);
+
+    Task ActualizarAsync(BoletoDeViaje boleto);
 }
