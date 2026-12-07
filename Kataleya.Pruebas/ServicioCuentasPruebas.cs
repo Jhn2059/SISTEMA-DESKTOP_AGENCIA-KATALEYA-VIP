@@ -351,6 +351,23 @@ public sealed class ServicioCuentasPruebas
     }
 
     [Fact]
+    public async Task El_tema_es_de_cada_cuenta_y_vuelve_al_iniciar_sesion()
+    {
+        var escenario = new Escenario();
+        var cuenta = await escenario.Cuentas.CrearCuentaAsync(Solicitud("vendedor1"));
+
+        escenario.Contexto.Usuario = cuenta;
+        await escenario.Cuentas.ElegirTemaAsync(Tema.Oscuro);
+        await escenario.Cuentas.ElegirTemaAsync(Tema.Claro);
+
+        var inicioVendedor = await escenario.Sesion.IniciarSesionAsync("vendedor1", "Clave1234");
+        var inicioAdmin = await escenario.Sesion.IniciarSesionAsync("admin", "Admin1234");
+
+        Assert.Equal(Tema.Claro, inicioVendedor.Cuenta!.Tema);
+        Assert.Null(inicioAdmin.Cuenta!.Tema);
+    }
+
+    [Fact]
     public async Task Servicio_catalogos_lista_roles_y_sedes()
     {
         var escenario = new Escenario();

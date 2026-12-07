@@ -1,5 +1,8 @@
 using System.Globalization;
+using System.Security.Cryptography;
+using System.Text;
 using System.Text.Json.Serialization;
+using Kataleya.Api.Copia;
 using Kataleya.Api.Session;
 using Kataleya.Aplicacion;
 using Kataleya.Aplicacion.Excepciones;
@@ -38,6 +41,14 @@ if (string.IsNullOrWhiteSpace(opcionesDeSesion.ClaveSecreta) || opcionesDeSesion
         "Configure 'Sesion:ClaveSecreta' con al menos 32 caracteres.");
 }
 
+var opcionesDeCopia = builder.Configuration
+    .GetSection(OpcionesDeCopia.Seccion)
+    .Get<OpcionesDeCopia>() ?? new OpcionesDeCopia();
+
+var opcionesDeGoogleDrive = builder.Configuration
+    .GetSection(OpcionesDeGoogleDrive.Seccion)
+    .Get<OpcionesDeGoogleDrive>() ?? new OpcionesDeGoogleDrive();
+
 builder.Services.ConfigureHttpJsonOptions(opciones =>
     opciones.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
@@ -48,6 +59,7 @@ builder.Services.AddScoped<ContextoDeBaseDeDatos>();
 builder.Services.AddScoped<ContextoDeOperacion>();
 builder.Services.AddScoped<IRepositorioUsuarios, RepositorioUsuarios>();
 builder.Services.AddScoped<IRepositorioCatalogos, RepositorioCatalogos>();
+builder.Services.AddScoped<IRepositorioPreferencias, RepositorioPreferencias>();
 builder.Services.AddScoped<IRepositorioBitacora, RepositorioBitacora>();
 builder.Services.AddScoped<IRepositorioTarifas, RepositorioTarifas>();
 builder.Services.AddScoped<IRepositorioParametros, RepositorioParametros>();
@@ -56,6 +68,12 @@ builder.Services.AddScoped<IRepositorioUnidadesSalida, RepositorioUnidadesSalida
 builder.Services.AddScoped<IRepositorioGrupos, RepositorioGrupos>();
 builder.Services.AddScoped<IRepositorioPagos, RepositorioPagos>();
 builder.Services.AddScoped<IRepositorioBoletos, RepositorioBoletos>();
+builder.Services.AddScoped<IRepositorioCopias, RepositorioCopias>();
+builder.Services.AddScoped<ICopiaDeLaBase>(servicios => new CopiaDeLaBase(
+    servicios.GetRequiredService<FuenteDeDatos>(),
+    opcionesDeCopia.ClaveDeCifrado));
+builder.Services.AddHttpClient<IAlmacenDeCopias, AlmacenEnGoogleDrive>((http, _) =>
+    new AlmacenEnGoogleDrive(http, opcionesDeGoogleDrive));
 builder.Services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
 builder.Services.AddScoped<ServicioBitacora>();
 builder.Services.AddScoped<ServicioSesion>();
@@ -71,6 +89,9 @@ builder.Services.AddScoped<ServicioReservasYVentas>();
 builder.Services.AddScoped<ServicioCobros>();
 builder.Services.AddScoped<ServicioGestionDePasajes>();
 builder.Services.AddScoped<ServicioCuadre>();
+builder.Services.AddScoped<ServicioCopiaDeDatos>();
+builder.Services.AddSingleton<EjecutorDeCopias>();
+builder.Services.AddHostedService(servicios => servicios.GetRequiredService<EjecutorDeCopias>());
 builder.Services.AddOptions<OpcionesDeSesion>()
     .Bind(builder.Configuration.GetSection(OpcionesDeSesion.Seccion));
 builder.Services.AddSingleton<ServicioDeLlaves>();
@@ -270,6 +291,24 @@ cuentas.MapPut("/{id:int}/contrasena", async (
     }
 
     await servicio.RestablecerContrasenaAsync(usuario, solicitud.ContrasenaNueva);
+    return Results.NoContent();
+});
+
+// El tema lo elige cada cuenta para sí misma, también el Encargado de ventas (CDU-20).
+app.MapPut("/cuentas/{id:int}/tema", async (
+    int id,
+    SolicitudDeTema solicitud,
+    ContextoDeOperacion contexto,
+    ServicioCuentas servicio) =>
+{
+    if (id != contexto.Usuario.Id)
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status403Forbidden,
+            title: "No tiene permiso para usar esta función.");
+    }
+
+    await servicio.ElegirTemaAsync(solicitud.Tema);
     return Results.NoContent();
 });
 
@@ -709,6 +748,29 @@ bitacora.MapGet("", async (
         new ConsultaDeBitacora(fechaDesde, fechaHasta));
     return Results.Ok(resultado.Select(MapearRegistroDeBitacora).ToList());
 });
+
+// La llama el programador de tareas de Supabase con su clave, sin sesión (CDU-22).
+app.MapPost("/copia-de-datos/semanal", (HttpContext contexto, EjecutorDeCopias ejecutor) =>
+{
+    var clave = contexto.Request.Headers["X-Clave-Programador"].ToString();
+
+    if (string.IsNullOrEmpty(opcionesDeCopia.ClaveDelProgramador) ||
+        !CryptographicOperations.FixedTimeEquals(
+            Encoding.UTF8.GetBytes(clave),
+            Encoding.UTF8.GetBytes(opcionesDeCopia.ClaveDelProgramador)))
+    {
+        return Results.Problem(
+            statusCode: StatusCodes.Status401Unauthorized,
+            title: "La clave del programador de tareas no es válida.");
+    }
+
+    ejecutor.Pedir();
+    return Results.Accepted();
+});
+
+app.MapGet("/copia-de-datos/estado", async (ServicioCopiaDeDatos servicio) =>
+    Results.Ok(await servicio.ObtenerEstadoAsync()))
+    .AddEndpointFilter<FiltroDeAdministrador>();
 
 app.Run();
 
