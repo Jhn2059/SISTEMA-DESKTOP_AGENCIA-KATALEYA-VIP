@@ -19,6 +19,7 @@ public sealed class RegistroDeBitacora
         ValorNuevo = movimiento.ValorNuevo;
         ClaveDeOperacion = claveDeOperacion;
         PasajeId = movimiento.IdPasaje;
+        CuentaAfectadaId = movimiento.IdCuentaAfectada;
     }
 
     private RegistroDeBitacora()
@@ -38,7 +39,9 @@ public sealed class RegistroDeBitacora
             ValorAnterior = guardado.ValorAnterior,
             ValorNuevo = guardado.ValorNuevo,
             ClaveDeOperacion = guardado.ClaveDeOperacion,
-            PasajeId = guardado.PasajeId
+            PasajeId = guardado.PasajeId,
+            CuentaAfectadaId = guardado.CuentaAfectadaId,
+            CuentaAfectada = guardado.CuentaAfectada
         };
     }
 
@@ -57,4 +60,8 @@ public sealed class RegistroDeBitacora
     public Guid? ClaveDeOperacion { get; private set; }
 
     public long? PasajeId { get; private set; }
+
+    public int? CuentaAfectadaId { get; private set; }
+
+    public string? CuentaAfectada { get; private set; }
 }

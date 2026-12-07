@@ -234,6 +234,7 @@ public sealed class ServicioCobros
             OperacionCobrarSaldo,
             pasaje.Id,
             null,
+            null,
             JsonSerializer.Serialize(new
             {
                 pasaje = guardado,

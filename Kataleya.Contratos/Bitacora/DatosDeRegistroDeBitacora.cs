@@ -14,6 +14,8 @@ public sealed class DatosDeRegistroDeBitacora
 
     public long? PasajeId { get; set; }
 
+    public string? CuentaAfectada { get; set; }
+
     public string? ValorAnterior { get; set; }
 
     public string? ValorNuevo { get; set; }

@@ -191,6 +191,27 @@ cuentas.MapPost("", async (SolicitudDeCuenta solicitud, ServicioCuentas servicio
     return Results.Ok(MapearCuenta(usuario));
 });
 
+cuentas.MapPut("/{id:int}", async (
+    int id,
+    CambiosDeCuenta cambios,
+    ServicioCuentas servicio) =>
+{
+    var errores = ValidarCambiosDeCuenta(cambios);
+    if (errores.Count > 0)
+    {
+        return Results.ValidationProblem(errores);
+    }
+
+    var usuario = await servicio.ObtenerAsync(id);
+    if (usuario is null)
+    {
+        return NoEncontrada();
+    }
+
+    var actualizado = await servicio.EditarCuentaAsync(usuario, cambios);
+    return Results.Ok(MapearCuenta(actualizado));
+});
+
 cuentas.MapPost("/{id:int}/desactivacion", async (int id, ServicioCuentas servicio) =>
 {
     var usuario = await servicio.ObtenerAsync(id);
@@ -769,6 +790,7 @@ static DatosDeRegistroDeBitacora MapearRegistroDeBitacora(
     Usuario = registro.Usuario.NombrePersona,
     Operacion = registro.Operacion,
     PasajeId = registro.PasajeId,
+    CuentaAfectada = registro.CuentaAfectada,
     ValorAnterior = registro.ValorAnterior,
     ValorNuevo = registro.ValorNuevo,
     ClaveDeOperacion = registro.ClaveDeOperacion
@@ -986,6 +1008,28 @@ static Dictionary<string, string[]> ValidarCuenta(SolicitudDeCuenta solicitud)
     if (solicitud.IdSede <= 0)
     {
         errores["idSede"] = ["Elija una sede."];
+    }
+
+    return errores;
+}
+
+static Dictionary<string, string[]> ValidarCambiosDeCuenta(CambiosDeCuenta cambios)
+{
+    var errores = new Dictionary<string, string[]>();
+
+    if (string.IsNullOrWhiteSpace(cambios.NombrePersona))
+    {
+        errores["nombre"] = ["Escriba el nombre."];
+    }
+    else if (cambios.NombrePersona.Trim().Length > Usuario.LongitudMaximaDelNombre)
+    {
+        errores["nombre"] =
+            [$"El nombre no puede superar los {Usuario.LongitudMaximaDelNombre} caracteres."];
+    }
+
+    if (cambios.IdRol <= 0)
+    {
+        errores["idRol"] = ["Elija un rol."];
     }
 
     return errores;

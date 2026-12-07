@@ -900,6 +900,7 @@ public sealed class ServicioReservasYVentas
             OperacionGrupo,
             null,
             null,
+            null,
             JsonSerializer.Serialize(new
             {
                 grupo = guardado,
@@ -976,6 +977,7 @@ public sealed class ServicioReservasYVentas
             operacion,
             pasaje.Id,
             null,
+            null,
             JsonSerializer.Serialize(new
             {
                 pasaje = guardado,
@@ -1026,6 +1028,7 @@ public sealed class ServicioReservasYVentas
         await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
             OperacionDiferido,
             pasaje.Id,
+            null,
             null,
             JsonSerializer.Serialize(new
             {

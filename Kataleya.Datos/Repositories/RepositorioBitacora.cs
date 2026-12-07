@@ -22,11 +22,11 @@ public sealed class RepositorioBitacora : IRepositorioBitacora
         await using var comando = new NpgsqlCommand(
             """
             INSERT INTO registro_bitacora
-                (usuario_id, operacion, valor_anterior, valor_nuevo,
-                 clave_de_operacion, pasaje_id)
+                (usuario_id, operacion, cuenta_afectada_id, valor_anterior,
+                 valor_nuevo, clave_de_operacion, pasaje_id)
             VALUES
-                (@usuario_id, @operacion, @valor_anterior, @valor_nuevo,
-                 @clave_de_operacion, @pasaje_id)
+                (@usuario_id, @operacion, @cuenta_afectada_id, @valor_anterior,
+                 @valor_nuevo, @clave_de_operacion, @pasaje_id)
             """,
             conexion)
         {
@@ -35,6 +35,8 @@ public sealed class RepositorioBitacora : IRepositorioBitacora
 
         comando.Parameters.Add("usuario_id", NpgsqlDbType.Integer).Value = registro.Usuario.Id;
         comando.Parameters.Add("operacion", NpgsqlDbType.Varchar).Value = registro.Operacion;
+        comando.Parameters.Add("cuenta_afectada_id", NpgsqlDbType.Integer).Value =
+            registro.CuentaAfectadaId is null ? DBNull.Value : registro.CuentaAfectadaId.Value;
         comando.Parameters.Add("valor_anterior", NpgsqlDbType.Jsonb).Value =
             registro.ValorAnterior is null ? DBNull.Value : registro.ValorAnterior;
         comando.Parameters.Add("valor_nuevo", NpgsqlDbType.Jsonb).Value =
@@ -89,11 +91,14 @@ public sealed class RepositorioBitacora : IRepositorioBitacora
                    r.id,
                    r.nombre,
                    s.id,
-                   s.nombre
+                   s.nombre,
+                   b.cuenta_afectada_id,
+                   ca.nombre_persona
             FROM registro_bitacora b
             INNER JOIN usuario u ON u.id = b.usuario_id
             INNER JOIN rol r ON r.id = u.rol_id
             INNER JOIN sede s ON s.id = u.sede_id
+            LEFT JOIN usuario ca ON ca.id = b.cuenta_afectada_id
             WHERE b.fecha_hora >= @desde
               AND b.fecha_hora < @hasta
               AND (@usuario_id IS NULL OR b.usuario_id = @usuario_id)
@@ -143,6 +148,8 @@ public sealed class RepositorioBitacora : IRepositorioBitacora
             lector.IsDBNull(3) ? null : lector.GetString(3),
             lector.IsDBNull(4) ? null : lector.GetString(4),
             lector.IsDBNull(5) ? null : lector.GetGuid(5),
-            lector.IsDBNull(6) ? null : lector.GetInt64(6)));
+            lector.IsDBNull(6) ? null : lector.GetInt64(6),
+            lector.IsDBNull(20) ? null : lector.GetInt32(20),
+            lector.IsDBNull(21) ? null : lector.GetString(21)));
     }
 }

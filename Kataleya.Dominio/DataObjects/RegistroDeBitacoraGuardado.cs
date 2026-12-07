@@ -10,4 +10,6 @@ public sealed record RegistroDeBitacoraGuardado(
     string? ValorAnterior,
     string? ValorNuevo,
     Guid? ClaveDeOperacion,
-    long? PasajeId);
+    long? PasajeId,
+    int? CuentaAfectadaId,
+    string? CuentaAfectada);

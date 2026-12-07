@@ -302,6 +302,7 @@ public sealed class ServicioParametros
         await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
             operacion,
             null,
+            null,
             anterior,
             nuevo));
 

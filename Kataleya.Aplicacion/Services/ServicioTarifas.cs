@@ -273,6 +273,7 @@ public sealed class ServicioTarifas
         await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
             operacion,
             null,
+            null,
             anterior,
             nuevo));
 

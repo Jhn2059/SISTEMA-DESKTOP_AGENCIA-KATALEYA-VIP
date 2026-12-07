@@ -912,6 +912,7 @@ public sealed class ServicioGestionDePasajes
         await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
             operacion,
             pasajeId,
+            null,
             valorAnterior,
             valorNuevo));
     }
@@ -922,6 +923,7 @@ public sealed class ServicioGestionDePasajes
     {
         await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
             OperacionModificarGrupo,
+            null,
             null,
             JsonSerializer.Serialize(CrearGuardadoDeGrupo(anterior)),
             JsonSerializer.Serialize(CrearGuardadoDeGrupo(actualizado))));

@@ -89,7 +89,7 @@ public sealed class ServicioBitacoraPruebas
         escenario.Contexto.ClaveDeOperacion = clave;
 
         await escenario.BitacoraServicio.RegistrarAsync(
-            new MovimientoDeBitacora("Abrir unidad de salida", null, null, "{}"));
+            new MovimientoDeBitacora("Abrir unidad de salida", null, null, null, "{}"));
 
         var registro = Assert.Single(escenario.Bitacora.Registros);
         Assert.Equal(escenario.Administradora.Id, registro.Usuario.Id);
@@ -114,7 +114,9 @@ public sealed class ServicioBitacoraPruebas
                 valorAnterior,
                 valorNuevo,
                 null,
-                pasajeId)));
+                pasajeId,
+                null,
+                null)));
 
     private static Usuario CrearEncargado()
     {
