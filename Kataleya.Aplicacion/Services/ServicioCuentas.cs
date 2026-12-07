@@ -11,6 +11,7 @@ namespace Kataleya.Aplicacion.Services;
 public sealed class ServicioCuentas
 {
     private const string OperacionCrear = "Crear cuenta";
+    private const string OperacionEditar = "Editar cuenta";
     private const string OperacionDesactivar = "Desactivar cuenta";
     private const string OperacionReactivar = "Reactivar cuenta";
     private const string OperacionDesbloquear = "Desbloquear cuenta";
@@ -108,16 +109,71 @@ public sealed class ServicioCuentas
         {
             await _usuarios.AgregarAsync(usuario);
             creada = await _usuarios.BuscarPorNombreUsuarioAsync(nombreUsuario);
+            var cuenta = creada ?? usuario;
 
             await RegistrarBitacoraAsync(
                 OperacionCrear,
+                cuenta.Id,
                 null,
-                Serializar(creada ?? usuario));
+                Serializar(cuenta));
         });
 
         return creada
             ?? await _usuarios.BuscarPorNombreUsuarioAsync(nombreUsuario)
             ?? throw new InvalidOperationException("No se encontró la cuenta recién creada.");
+    }
+
+    public async Task<Usuario> EditarCuentaAsync(
+        Usuario usuario,
+        CambiosDeCuenta cambios)
+    {
+        ArgumentNullException.ThrowIfNull(usuario);
+        ArgumentNullException.ThrowIfNull(cambios);
+
+        var nombre = cambios.NombrePersona?.Trim() ?? string.Empty;
+
+        if (string.IsNullOrWhiteSpace(nombre))
+        {
+            throw new ReglaDeNegocioException("Escriba el nombre.", "nombre");
+        }
+
+        if (nombre.Length > Usuario.LongitudMaximaDelNombre)
+        {
+            throw new ReglaDeNegocioException(
+                $"El nombre no puede superar los {Usuario.LongitudMaximaDelNombre} caracteres.",
+                "nombre");
+        }
+
+        var rol = await _catalogos.BuscarRolAsync(cambios.IdRol)
+            ?? throw new ReglaDeNegocioException("Elija un rol válido.", "idRol");
+
+        if (usuario.EsCuentaPrincipal &&
+            !string.Equals(rol.Nombre, "Administrador", StringComparison.OrdinalIgnoreCase))
+        {
+            throw new ReglaDeNegocioException(
+                "La cuenta de la administradora conserva el rol Administrador.",
+                "idRol");
+        }
+
+        if (await YaSeRegistroAsync())
+        {
+            return await _usuarios.BuscarPorIdAsync(usuario.Id) ?? usuario;
+        }
+
+        var anterior = Serializar(usuario);
+        usuario.Editar(nombre, rol);
+
+        await _unidadDeTrabajo.EjecutarEnTransaccionAsync(async () =>
+        {
+            await _usuarios.ActualizarAsync(usuario);
+            await RegistrarBitacoraAsync(
+                OperacionEditar,
+                usuario.Id,
+                anterior,
+                Serializar(usuario));
+        });
+
+        return await _usuarios.BuscarPorIdAsync(usuario.Id) ?? usuario;
     }
 
     public async Task DesactivarAsync(Usuario usuario)
@@ -142,7 +198,11 @@ public sealed class ServicioCuentas
         await _unidadDeTrabajo.EjecutarEnTransaccionAsync(async () =>
         {
             await _usuarios.ActualizarAsync(usuario);
-            await RegistrarBitacoraAsync(OperacionDesactivar, anterior, Serializar(usuario));
+            await RegistrarBitacoraAsync(
+                OperacionDesactivar,
+                usuario.Id,
+                anterior,
+                Serializar(usuario));
         });
     }
 
@@ -166,7 +226,11 @@ public sealed class ServicioCuentas
         await _unidadDeTrabajo.EjecutarEnTransaccionAsync(async () =>
         {
             await _usuarios.ActualizarAsync(usuario);
-            await RegistrarBitacoraAsync(OperacionReactivar, anterior, Serializar(usuario));
+            await RegistrarBitacoraAsync(
+                OperacionReactivar,
+                usuario.Id,
+                anterior,
+                Serializar(usuario));
         });
     }
 
@@ -197,7 +261,11 @@ public sealed class ServicioCuentas
         await _unidadDeTrabajo.EjecutarEnTransaccionAsync(async () =>
         {
             await _usuarios.ActualizarAsync(usuario);
-            await RegistrarBitacoraAsync(OperacionDesbloquear, anterior, Serializar(usuario));
+            await RegistrarBitacoraAsync(
+                OperacionDesbloquear,
+                usuario.Id,
+                anterior,
+                Serializar(usuario));
         });
     }
 
@@ -225,6 +293,7 @@ public sealed class ServicioCuentas
             await _usuarios.ActualizarAsync(usuario);
             await RegistrarBitacoraAsync(
                 OperacionRestablecer,
+                usuario.Id,
                 null,
                 Serializar(usuario));
         });
@@ -236,11 +305,13 @@ public sealed class ServicioCuentas
 
     private Task RegistrarBitacoraAsync(
         string operacion,
+        int? cuentaAfectadaId,
         string? anterior,
         string? nuevo) =>
         _bitacora.RegistrarAsync(new MovimientoDeBitacora(
             operacion,
             null,
+            cuentaAfectadaId,
             anterior,
             nuevo));
 

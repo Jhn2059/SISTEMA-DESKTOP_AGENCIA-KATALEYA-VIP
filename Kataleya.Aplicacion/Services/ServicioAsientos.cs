@@ -165,6 +165,7 @@ public sealed class ServicioAsientos
             OperacionAbrirUnidad,
             null,
             null,
+            null,
             JsonSerializer.Serialize(guardado)));
     }
 }

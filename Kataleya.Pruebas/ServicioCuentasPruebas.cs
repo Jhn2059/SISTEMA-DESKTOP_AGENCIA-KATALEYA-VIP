@@ -23,6 +23,82 @@ public sealed class ServicioCuentasPruebas
         Assert.Single(escenario.Bitacora.Registros);
         Assert.Equal("Crear cuenta", escenario.Bitacora.Registros[0].Operacion);
         Assert.Equal("admin", escenario.Bitacora.Registros[0].Usuario.NombreUsuario);
+        Assert.Equal(cuenta.Id, escenario.Bitacora.Registros[0].CuentaAfectadaId);
+    }
+
+    [Fact]
+    public async Task Editar_cuenta_cambia_nombre_y_rol_y_guarda_bitacora()
+    {
+        var escenario = new Escenario();
+        var cuenta = await escenario.Cuentas.CrearCuentaAsync(Solicitud("vendedor1"));
+        var nombreUsuarioOriginal = cuenta.NombreUsuario;
+        var sedeOriginal = cuenta.Sede.Nombre;
+
+        var actualizada = await escenario.Cuentas.EditarCuentaAsync(
+            cuenta,
+            new CambiosDeCuenta("Vendedor Corregido", 1));
+
+        Assert.Equal("Vendedor Corregido", actualizada.NombrePersona);
+        Assert.Equal("Administrador", actualizada.Rol.Nombre);
+        Assert.Equal(nombreUsuarioOriginal, actualizada.NombreUsuario);
+        Assert.Equal(sedeOriginal, actualizada.Sede.Nombre);
+
+        var registro = escenario.Bitacora.Registros[^1];
+        Assert.Equal("Editar cuenta", registro.Operacion);
+        Assert.Equal(cuenta.Id, registro.CuentaAfectadaId);
+    }
+
+    [Fact]
+    public async Task Editar_cuenta_principal_con_otro_rol_falla()
+    {
+        var escenario = new Escenario();
+        var vendedor = await escenario.Cuentas.CrearCuentaAsync(Solicitud("vendedor1"));
+
+        var excepcion = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => escenario.Cuentas.EditarCuentaAsync(
+                escenario.Administradora,
+                new CambiosDeCuenta("Administradora", vendedor.Rol.Id)));
+
+        Assert.Equal("idRol", excepcion.Campo);
+        Assert.Equal("Administrador", escenario.Administradora.Rol.Nombre);
+        Assert.Equal("Administradora", escenario.Administradora.NombrePersona);
+    }
+
+    [Fact]
+    public async Task Editar_cuenta_principal_permite_corregir_el_nombre()
+    {
+        var escenario = new Escenario();
+
+        var actualizada = await escenario.Cuentas.EditarCuentaAsync(
+            escenario.Administradora,
+            new CambiosDeCuenta("Administradora Central", 1));
+
+        Assert.Equal("Administradora Central", actualizada.NombrePersona);
+        Assert.Equal("Administrador", actualizada.Rol.Nombre);
+        Assert.Equal(
+            escenario.Administradora.Id,
+            escenario.Bitacora.Registros[^1].CuentaAfectadaId);
+    }
+
+    [Fact]
+    public async Task Editar_cuenta_valida_nombre_y_rol()
+    {
+        var escenario = new Escenario();
+        var cuenta = await escenario.Cuentas.CrearCuentaAsync(Solicitud("vendedor1"));
+
+        var sinNombre = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => escenario.Cuentas.EditarCuentaAsync(
+                cuenta,
+                new CambiosDeCuenta("   ", 2)));
+
+        Assert.Equal("nombre", sinNombre.Campo);
+
+        var sinRol = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => escenario.Cuentas.EditarCuentaAsync(
+                cuenta,
+                new CambiosDeCuenta("Vendedor Uno", 99)));
+
+        Assert.Equal("idRol", sinRol.Campo);
     }
 
     [Fact]
@@ -101,6 +177,9 @@ public sealed class ServicioCuentasPruebas
         await escenario.Cuentas.ReactivarAsync(cuenta);
         Assert.Equal(EstadoCuenta.Activa, cuenta.Estado);
         Assert.Equal(3, escenario.Bitacora.Registros.Count);
+        Assert.All(
+            escenario.Bitacora.Registros,
+            registro => Assert.Equal(cuenta.Id, registro.CuentaAfectadaId));
     }
 
     [Fact]
@@ -121,6 +200,7 @@ public sealed class ServicioCuentasPruebas
         Assert.Equal(EstadoCuenta.Activa, cuenta.Estado);
         Assert.Equal(0, cuenta.CantidadDeIntentosFallidos);
         Assert.Null(cuenta.FinBloqueo);
+        Assert.Equal(cuenta.Id, escenario.Bitacora.Registros[^1].CuentaAfectadaId);
     }
 
     [Fact]
@@ -146,6 +226,7 @@ public sealed class ServicioCuentasPruebas
 
         Assert.False(cuenta.VerificarContrasena("Clave1234"));
         Assert.True(cuenta.VerificarContrasena("NuevaClave1"));
+        Assert.Equal(cuenta.Id, escenario.Bitacora.Registros[^1].CuentaAfectadaId);
 
         var inicio = await escenario.Sesion.IniciarSesionAsync("vendedor1", "NuevaClave1");
         Assert.NotNull(inicio.Cuenta);
@@ -217,6 +298,9 @@ public sealed class ServicioCuentasPruebas
         Assert.Contains(
             escenario.Bitacora.Registros,
             registro => registro.Operacion == "Iniciar sesión");
+        Assert.All(
+            escenario.Bitacora.Registros,
+            registro => Assert.Null(registro.CuentaAfectadaId));
     }
 
     [Fact]

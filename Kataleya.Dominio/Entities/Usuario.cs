@@ -79,6 +79,24 @@ public sealed class Usuario
 
     public bool PuedeDesactivarse() => !EsCuentaPrincipal;
 
+    public void Editar(string nombrePersona, Rol rol)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(nombrePersona);
+        ArgumentNullException.ThrowIfNull(rol);
+
+        var nombre = nombrePersona.Trim();
+
+        if (nombre.Length > LongitudMaximaDelNombre)
+        {
+            throw new ArgumentException(
+                $"El nombre no puede superar los {LongitudMaximaDelNombre} caracteres.",
+                nameof(nombrePersona));
+        }
+
+        NombrePersona = nombre;
+        Rol = rol;
+    }
+
     public void RegistrarIntentoFallido(DateTime ahora)
     {
         if (Estado == EstadoCuenta.Bloqueada && !EstaBloqueada(ahora))
