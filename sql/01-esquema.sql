@@ -24,6 +24,12 @@ CREATE TABLE IF NOT EXISTS usuario (
     es_cuenta_principal boolean NOT NULL DEFAULT false
 );
 
+CREATE TABLE IF NOT EXISTS preferencias (
+    usuario_id integer PRIMARY KEY REFERENCES usuario (id),
+    tema varchar(6) NOT NULL
+        CHECK (tema IN ('Claro', 'Oscuro'))
+);
+
 CREATE TABLE IF NOT EXISTS registro_bitacora (
     id bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
     usuario_id integer NOT NULL REFERENCES usuario (id),
@@ -41,3 +47,13 @@ CREATE INDEX IF NOT EXISTS ix_registro_bitacora_fecha_hora
 
 CREATE INDEX IF NOT EXISTS ix_registro_bitacora_usuario
     ON registro_bitacora (usuario_id);
+
+CREATE TABLE IF NOT EXISTS copia_respaldo (
+    id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
+    fecha_hora timestamptz NOT NULL DEFAULT now(),
+    correcta boolean NOT NULL,
+    nombre_archivo text
+);
+
+CREATE INDEX IF NOT EXISTS ix_copia_respaldo_fecha_hora
+    ON copia_respaldo (fecha_hora DESC);

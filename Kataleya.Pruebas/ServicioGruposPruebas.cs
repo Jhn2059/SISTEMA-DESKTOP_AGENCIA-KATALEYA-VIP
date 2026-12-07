@@ -318,6 +318,33 @@ public sealed class ServicioGruposPruebas
     }
 
     [Fact]
+    public async Task No_se_presento_se_marca_por_integrante_del_grupo()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var grupo = await escenario.Ventas.RegistrarGrupoAsync(Solicitud());
+        var responsable = grupo.Pasajes.First(pasaje => pasaje.EsResponsable);
+        var acompanante = grupo.Pasajes.First(pasaje => !pasaje.EsResponsable);
+        escenario.Reloj.Ahora = new DateTime(2026, 11, 2, 19, 0, 0, DateTimeKind.Utc);
+
+        var actualizado = await escenario.Gestion.MarcarNoSePresentoAsync(acompanante.Id);
+
+        Assert.Equal(EstadoPasaje.NoSePresento, actualizado.Estado);
+        Assert.Equal(
+            EstadoPasaje.Reservado,
+            escenario.PasajesRepositorio.Pasajes
+                .Single(pasaje => pasaje.Id == responsable.Id)
+                .Estado);
+        Assert.Equal(
+            EstadoPasaje.NoSePresento,
+            escenario.PasajesRepositorio.Pasajes
+                .Single(pasaje => pasaje.Id == acompanante.Id)
+                .Estado);
+        var registro = escenario.Bitacora.Registros[^1];
+        Assert.Equal("Marcar no se presentó", registro.Operacion);
+        Assert.Equal(acompanante.Id, registro.PasajeId);
+    }
+
+    [Fact]
     public async Task Modificar_grupo_rechaza_quitar_integrantes()
     {
         var escenario = new EscenarioDeConfiguracion();

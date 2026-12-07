@@ -427,13 +427,6 @@ public sealed class ServicioGestionDePasajes
             return pasaje;
         }
 
-        if (pasaje.GrupoId is not null || pasaje.EsDeGrupo)
-        {
-            throw new ReglaDeNegocioException(
-                "Los pasajes de un grupo se administran junto con el grupo.",
-                "pasajeId");
-        }
-
         if (pasaje.Estado == EstadoPasaje.Anulado)
         {
             throw new ReglaDeNegocioException(
