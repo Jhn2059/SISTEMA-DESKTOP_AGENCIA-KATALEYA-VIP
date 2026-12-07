@@ -18,5 +18,9 @@ public interface IRepositorioUnidadesSalida
 
     Task<long> RegistrarAsync(UnidadDeSalida unidad);
 
+    Task ActualizarAsync(UnidadDeSalida unidad);
+
+    Task EliminarAsync(long id);
+
     Task<int> ContarAsientosOcupadosAsync(long unidadDeSalidaId);
 }

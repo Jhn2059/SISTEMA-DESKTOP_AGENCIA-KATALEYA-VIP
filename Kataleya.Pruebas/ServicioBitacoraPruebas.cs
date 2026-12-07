@@ -81,6 +81,22 @@ public sealed class ServicioBitacoraPruebas
         Assert.Equal("desde", excepcion.Campo);
     }
 
+    [Fact]
+    public async Task Registrar_movimiento_toma_el_usuario_y_la_clave_de_la_sesion()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var clave = Guid.NewGuid();
+        escenario.Contexto.ClaveDeOperacion = clave;
+
+        await escenario.BitacoraServicio.RegistrarAsync(
+            new MovimientoDeBitacora("Abrir unidad de salida", null, null, "{}"));
+
+        var registro = Assert.Single(escenario.Bitacora.Registros);
+        Assert.Equal(escenario.Administradora.Id, registro.Usuario.Id);
+        Assert.Equal(clave, registro.ClaveDeOperacion);
+        Assert.Equal("Abrir unidad de salida", registro.Operacion);
+    }
+
     private static void Sembrar(
         EscenarioDeConfiguracion escenario,
         Usuario usuario,
@@ -89,28 +105,31 @@ public sealed class ServicioBitacoraPruebas
         DateTime fechaHora,
         string? valorAnterior = null,
         string? valorNuevo = null) =>
-        escenario.Bitacora.Registros.Add(new RegistroDeBitacora(
-            0,
-            fechaHora,
-            operacion,
-            usuario,
-            valorAnterior,
-            valorNuevo,
-            pasajeId: pasajeId));
+        escenario.Bitacora.Registros.Add(RegistroDeBitacora.Reconstruir(
+            new RegistroDeBitacoraGuardado(
+                0,
+                fechaHora,
+                operacion,
+                usuario,
+                valorAnterior,
+                valorNuevo,
+                null,
+                pasajeId)));
 
     private static Usuario CrearEncargado()
     {
-        var encargado = new Usuario(
+        var encargado = Usuario.Reconstruir(new UsuarioGuardado(
             2,
             "Encargado",
             "encargado",
             string.Empty,
             string.Empty,
+            false,
+            new RolGuardado(2, "Encargado de ventas"),
+            new SedeGuardada(1, "Central"),
             EstadoCuenta.Activa,
             0,
-            null,
-            new Rol(2, "Encargado de ventas"),
-            new Sede(1, "Central"));
+            null));
         encargado.FijarContrasena("Encargado1234");
         return encargado;
     }

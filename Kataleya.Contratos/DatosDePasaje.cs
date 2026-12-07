@@ -26,8 +26,6 @@ public sealed class DatosDePasaje
 
     public string Destino { get; set; } = string.Empty;
 
-    public string LugarEmbarque { get; set; } = string.Empty;
-
     public DateTime FechaHoraSalida { get; set; }
 
     public DateTime FechaVenta { get; set; }

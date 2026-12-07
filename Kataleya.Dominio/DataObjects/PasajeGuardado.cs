@@ -13,7 +13,6 @@ public sealed record PasajeGuardado(
     string? Celular,
     string Origen,
     string Destino,
-    string LugarEmbarque,
     DateTime FechaHoraSalida,
     DateTime FechaVenta,
     decimal Importe,

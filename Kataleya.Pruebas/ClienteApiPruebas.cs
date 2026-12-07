@@ -20,7 +20,7 @@ public sealed class ClienteApiPruebas
             [
               {
                 "id": 1,
-                "nombre": "Administrador",
+                "nombrePersona": "Administrador",
                 "nombreUsuario": "admin",
                 "rol": "Administrador",
                 "sede": "Huancayo",
@@ -95,7 +95,7 @@ public sealed class ClienteApiPruebas
                 """
                 {
                   "id": 2,
-                  "nombre": "Vendedor Uno",
+                  "nombrePersona": "Vendedor Uno",
                   "nombreUsuario": "vendedor1",
                   "rol": "Encargado de ventas",
                   "sede": "Huancayo",
@@ -170,7 +170,7 @@ public sealed class ClienteApiPruebas
                 """
                 {
                   "id": 2,
-                  "nombre": "Vendedor Uno",
+                  "nombrePersona": "Vendedor Uno",
                   "nombreUsuario": "vendedor1",
                   "rol": "Encargado de ventas",
                   "sede": "Huancayo",
@@ -235,8 +235,7 @@ public sealed class ClienteApiPruebas
                         "87654321",
                         false)
                 ],
-                300,
-                MedioPago.Efectivo));
+                [new PagoSolicitado(MedioPago.Efectivo, 300)]));
 
         Assert.True(resultado.Exito);
         Assert.Equal("G0001", resultado.Datos!.Codigo);
@@ -269,12 +268,10 @@ public sealed class ClienteApiPruebas
                 "987654321",
                 "Huancayo",
                 "Ica",
-                "Terminal principal",
                 false,
                 null,
                 null,
-                null,
-                null,
+                [new PagoSolicitado(MedioPago.Efectivo, 120)],
                 new NumeroDeBoleto("001", 152),
                 new DateTime(2026, 10, 30, 8, 0, 0, DateTimeKind.Utc)));
 
@@ -305,8 +302,7 @@ public sealed class ClienteApiPruebas
         var resultado = await CrearCliente(manejador).ModificarPasajeAsync(
             7,
             new SolicitudDeModificacionDePasaje(
-                NumeroAsiento: 3,
-                LugarEmbarque: "Nuevo terminal"));
+                NumeroAsiento: 3));
 
         Assert.True(resultado.Exito);
         Assert.True(resultado.Datos!.RequiereReimpresion);
@@ -490,14 +486,7 @@ public sealed class ClienteApiPruebas
     }
 
     private static SolicitudDeCuenta Solicitud(string nombreUsuario) =>
-        new()
-        {
-            Nombre = "Vendedor Uno",
-            NombreUsuario = nombreUsuario,
-            ContrasenaInicial = "Clave1234",
-            IdRol = 2,
-            IdSede = 1
-        };
+        new("Vendedor Uno", nombreUsuario, "Clave1234", 2, 1);
 
     private sealed class RegistroTecnicoFalso : IRegistroTecnico
     {

@@ -73,7 +73,7 @@ public sealed class ServicioPasajesPruebas
         Assert.Equal(50, pasaje.Pagado);
         Assert.Equal(70, pasaje.Saldo);
         Assert.Single(escenario.PagosRepositorio.Pagos);
-        Assert.Equal(TipoDePago.Adelanto, escenario.PagosRepositorio.Pagos[0].Tipo);
+        Assert.Equal(TipoDeMovimiento.Pago, escenario.PagosRepositorio.Pagos[0].Tipo);
     }
 
     [Fact]
@@ -83,7 +83,7 @@ public sealed class ServicioPasajesPruebas
         var unidad = await PrepararUnidadAsync(escenario);
 
         var primera = await escenario.Ventas.RegistrarVentaAsync(
-            Solicitud(unidad.Id, asiento: 1, monto: 150, medio: MedioPago.Efectivo));
+            Solicitud(unidad.Id, asiento: 1, monto: 120, medio: MedioPago.Efectivo));
         var segunda = await escenario.Ventas.RegistrarVentaAsync(
             Solicitud(unidad.Id, asiento: 2, monto: 120, medio: MedioPago.Yape));
 
@@ -107,7 +107,8 @@ public sealed class ServicioPasajesPruebas
             () => escenario.Ventas.RegistrarVentaAsync(
                 Solicitud(unidad.Id, monto: 100, medio: MedioPago.Efectivo)));
 
-        Assert.Equal("montoDelPago", excepcion.Campo);
+        Assert.Equal("pagos", excepcion.Campo);
+        Assert.Contains("Falta S/ 20.00", excepcion.Message);
         Assert.Empty(escenario.PasajesRepositorio.Pasajes);
     }
 
@@ -167,13 +168,13 @@ public sealed class ServicioPasajesPruebas
 
         var pasaje = await escenario.Cobros.RegistrarCobroDelSaldoAsync(
             reserva.Id,
-            new SolicitudDeCobro(100, MedioPago.Yape));
+            [new PagoSolicitado(MedioPago.Yape, 100)]);
 
         Assert.Equal(EstadoPasaje.Pagado, pasaje.Estado);
         Assert.Equal(120, pasaje.Pagado);
         Assert.Equal(0, pasaje.Saldo);
         Assert.NotNull(pasaje.Boleto);
-        Assert.Equal(TipoDePago.Saldo, escenario.PagosRepositorio.Pagos[^1].Tipo);
+        Assert.Equal(TipoDeMovimiento.Pago, escenario.PagosRepositorio.Pagos[^1].Tipo);
         Assert.Equal("Cobrar saldo del pasaje", escenario.Bitacora.Registros[^1].Operacion);
         Assert.Equal(pasaje.Id, escenario.Bitacora.Registros[^1].PasajeId);
     }
@@ -187,7 +188,7 @@ public sealed class ServicioPasajesPruebas
 
         var pasaje = await escenario.Cobros.RegistrarCobroDelSaldoAsync(
             reserva.Id,
-            new SolicitudDeCobro(50, MedioPago.Efectivo));
+            [new PagoSolicitado(MedioPago.Efectivo, 50)]);
 
         Assert.Equal(EstadoPasaje.ReservadoConAdelanto, pasaje.Estado);
         Assert.Equal(70, pasaje.Saldo);
@@ -204,10 +205,10 @@ public sealed class ServicioPasajesPruebas
         var excepcion = await Assert.ThrowsAsync<ReglaDeNegocioException>(
             () => escenario.Cobros.RegistrarCobroDelSaldoAsync(
                 reserva.Id,
-                new SolicitudDeCobro(121, MedioPago.Efectivo)));
+                [new PagoSolicitado(MedioPago.Efectivo, 121)]));
 
-        Assert.Equal("monto", excepcion.Campo);
-        Assert.Contains("supera el saldo", excepcion.Message);
+        Assert.Equal("pagos", excepcion.Campo);
+        Assert.Contains("mayor que el saldo", excepcion.Message);
     }
 
     [Fact]
@@ -305,6 +306,84 @@ public sealed class ServicioPasajesPruebas
     }
 
     [Fact]
+    public async Task Venta_con_efectivo_y_yape_registra_un_pago_por_medio()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var unidad = await PrepararUnidadAsync(escenario);
+
+        var pasaje = await escenario.Ventas.RegistrarVentaAsync(
+            Solicitud(unidad.Id, pagos:
+            [
+                new PagoSolicitado(MedioPago.Efectivo, 20),
+                new PagoSolicitado(MedioPago.Yape, 100)
+            ]));
+
+        Assert.Equal(EstadoPasaje.Pagado, pasaje.Estado);
+        Assert.Equal(120, pasaje.Pagado);
+        Assert.Equal(2, escenario.PagosRepositorio.Pagos.Count);
+        Assert.All(
+            escenario.PagosRepositorio.Pagos,
+            pago => Assert.Equal(TipoDeMovimiento.Pago, pago.Tipo));
+        Assert.NotNull(pasaje.Boleto);
+        Assert.Contains("efectivo", escenario.Bitacora.Registros[^1].ValorNuevo);
+        Assert.Contains("yape", escenario.Bitacora.Registros[^1].ValorNuevo);
+    }
+
+    [Fact]
+    public async Task Venta_rechaza_un_pago_mayor_al_importe()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var unidad = await PrepararUnidadAsync(escenario);
+
+        var excepcion = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => escenario.Ventas.RegistrarVentaAsync(
+                Solicitud(unidad.Id, pagos:
+                [
+                    new PagoSolicitado(MedioPago.Efectivo, 130)
+                ])));
+
+        Assert.Equal("PAG-01", excepcion.Codigo);
+        Assert.Contains("mayor que el importe", excepcion.Message);
+        Assert.Empty(escenario.PasajesRepositorio.Pasajes);
+    }
+
+    [Fact]
+    public async Task Venta_rechaza_el_mismo_medio_de_pago_dos_veces()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var unidad = await PrepararUnidadAsync(escenario);
+
+        var excepcion = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => escenario.Ventas.RegistrarVentaAsync(
+                Solicitud(unidad.Id, pagos:
+                [
+                    new PagoSolicitado(MedioPago.Efectivo, 60),
+                    new PagoSolicitado(MedioPago.Efectivo, 60)
+                ])));
+
+        Assert.Equal("pagos", excepcion.Campo);
+        Assert.Contains("una sola vez", excepcion.Message);
+        Assert.Empty(escenario.PasajesRepositorio.Pasajes);
+    }
+
+    [Fact]
+    public async Task Registro_diferido_exige_pagos_que_sumen_el_importe()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var unidad = await PrepararUnidadAsync(escenario);
+
+        var excepcion = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => escenario.Ventas.RegistrarDiferidoAsync(
+                SolicitudDiferida(
+                    unidad.Id,
+                    pagos: [new PagoSolicitado(MedioPago.Efectivo, 100)])));
+
+        Assert.Equal("pagos", excepcion.Campo);
+        Assert.Contains("Deben sumar S/ 120.00 y suman S/ 100.00.", excepcion.Message);
+        Assert.Empty(escenario.PasajesRepositorio.Pasajes);
+    }
+
+    [Fact]
     public async Task Registro_diferido_guarda_pagado_con_talonario_y_bitacora()
     {
         var escenario = new EscenarioDeConfiguracion();
@@ -321,7 +400,9 @@ public sealed class ServicioPasajesPruebas
         Assert.Equal("001-000152", pasaje.Boleto!.Numero.Texto);
         Assert.Equal(solicitud.FechaHoraEmisionTalonario, pasaje.Boleto.FechaEmision);
         Assert.Equal(escenario.Reloj.Ahora, pasaje.FechaVenta);
-        Assert.Empty(escenario.PagosRepositorio.Pagos);
+        var pago = Assert.Single(escenario.PagosRepositorio.Pagos);
+        Assert.Equal(TipoDeMovimiento.Pago, pago.Tipo);
+        Assert.Equal(120, pago.Monto);
 
         var registro = escenario.Bitacora.Registros[^1];
         Assert.Equal("Registrar pasaje diferido", registro.Operacion);
@@ -451,6 +532,74 @@ public sealed class ServicioPasajesPruebas
         Assert.NotNull(pasaje.Boleto);
     }
 
+    [Fact]
+    public async Task Asientos_propone_auto_de_4_cuando_no_hay_unidades()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        await escenario.Tarifas.FijarTarifaRegularAsync(Sentido.HuancayoIca, 120);
+
+        var unidades = await escenario.Asientos.ObtenerAsientosAsync(
+            Sentido.HuancayoIca,
+            new DateTime(2026, 10, 30, 6, 0, 0, DateTimeKind.Unspecified));
+
+        var unidad = Assert.Single(unidades);
+        Assert.Equal(0, unidad.Id);
+        Assert.Equal(1, unidad.Numero);
+        Assert.Equal((short)1, unidad.TipoVehiculoId);
+        Assert.Equal("Auto de 4", unidad.TipoVehiculoNombre);
+        Assert.Equal(4, unidad.CantidadAsientos);
+        Assert.Empty(escenario.UnidadesSalidaRepositorio.Unidades);
+    }
+
+    [Fact]
+    public async Task Reserva_sin_unidad_crea_la_unidad_1_auto_de_4()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        await escenario.Tarifas.FijarTarifaRegularAsync(Sentido.HuancayoIca, 120);
+
+        var pasaje = await escenario.Ventas.RegistrarReservaAsync(new SolicitudDePasaje(
+            null,
+            1,
+            "Pasajero de prueba",
+            TipoDocumento.DNI,
+            "12345678",
+            "987654321",
+            "Huancayo",
+            "Ica",
+            false,
+            null,
+            null,
+            null,
+            null,
+            FechaHoraSalida: new DateTime(
+                2026,
+                10,
+                30,
+                6,
+                0,
+                0,
+                DateTimeKind.Unspecified)));
+
+        var unidad = Assert.Single(escenario.UnidadesSalidaRepositorio.Unidades);
+        Assert.Equal(1, unidad.Numero);
+        Assert.Equal((short)1, unidad.TipoVehiculoId);
+        Assert.Equal(unidad.Id, pasaje.UnidadDeSalidaId);
+    }
+
+    [Fact]
+    public async Task Reserva_rechaza_origen_que_no_esta_en_la_lista_de_destinos()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var unidad = await PrepararUnidadAsync(escenario);
+
+        var excepcion = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => escenario.Ventas.RegistrarReservaAsync(
+                Solicitud(unidad.Id, origen: "Lima")));
+
+        Assert.Equal("origen", excepcion.Campo);
+        Assert.Empty(escenario.PasajesRepositorio.Pasajes);
+    }
+
     private static async Task<Kataleya.Dominio.Entities.UnidadDeSalida> PrepararUnidadAsync(
         EscenarioDeConfiguracion escenario)
     {
@@ -469,7 +618,8 @@ public sealed class ServicioPasajesPruebas
         string origen = "Huancayo",
         string destino = "Ica",
         string numeroDocumento = "12345678",
-        string celular = "987654321") =>
+        string celular = "987654321",
+        IReadOnlyList<PagoSolicitado>? pagos = null) =>
         new(
             unidadDeSalidaId,
             asiento,
@@ -479,19 +629,21 @@ public sealed class ServicioPasajesPruebas
             celular,
             origen,
             destino,
-            "Terminal principal",
             false,
             null,
             null,
-            monto,
-            medio);
+            pagos ??
+            (monto is null
+                ? null
+                : [new PagoSolicitado(medio ?? MedioPago.Efectivo, monto.Value)]));
 
     private static SolicitudDePasaje SolicitudDiferida(
         long unidadDeSalidaId,
         string serie = "001",
         int correlativo = 152,
         DateTime? fechaHoraEmision = null,
-        int asiento = 1) =>
+        int asiento = 1,
+        IReadOnlyList<PagoSolicitado>? pagos = null) =>
         new(
             unidadDeSalidaId,
             asiento,
@@ -501,12 +653,10 @@ public sealed class ServicioPasajesPruebas
             "987654321",
             "Huancayo",
             "Ica",
-            "Terminal principal",
             false,
             null,
             null,
-            null,
-            null,
+            pagos ?? [new PagoSolicitado(MedioPago.Efectivo, 120)],
             new NumeroDeBoleto(serie, correlativo),
             fechaHoraEmision ?? new DateTime(2026, 10, 30, 8, 0, 0, DateTimeKind.Utc));
 }

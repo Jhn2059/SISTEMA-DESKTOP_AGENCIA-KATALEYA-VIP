@@ -6,7 +6,7 @@ public sealed class DatosDeMovimientoDeCuadre
 {
     public long PagoId { get; set; }
 
-    public long PasajeId { get; set; }
+    public long? PasajeId { get; set; }
 
     public long? GrupoId { get; set; }
 

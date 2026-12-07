@@ -17,7 +17,7 @@ public sealed class RepositorioTarifas : IRepositorioTarifas
                t.desde,
                t.hasta,
                t.usuario_id,
-               u.nombre,
+               u.nombre_persona,
                t.sentido
         FROM tarifa t
         INNER JOIN usuario u ON u.id = t.usuario_id

@@ -1,0 +1,21 @@
+$kind: collection
+scripts:
+  - type: http:beforeRequest
+    code: |-
+      try {
+          const response = await pm.sendRequest({
+              url: "https://postman-echo.com/get",
+              method: "GET"
+          });
+
+          console.log(response.json());
+      } catch (err) {
+          console.error(err);
+      }
+    language: text/javascript
+auth:
+  - id: b0f2f5ad-a780-4915-ad1e-8ddec6178c6e
+    type: bearer
+    name: Bearer Token
+    credentials:
+      token: "{{token}}"

@@ -1,3 +1,4 @@
+using Kataleya.Dominio.DataObjects;
 using Kataleya.Dominio.Entities;
 using Kataleya.Dominio.Enums;
 using Kataleya.Dominio.Interfaces;
@@ -10,13 +11,14 @@ public sealed class RepositorioUsuarios : IRepositorioUsuarios
 {
     private const string SeleccionarUsuario = """
         SELECT u.id,
-               u.nombre,
+               u.nombre_persona,
                u.nombre_usuario,
                u.resumen_contrasena,
                u.sal,
                u.estado,
-               u.intentos_fallidos,
+               u.cantidad_intentos_fallidos,
                u.fin_bloqueo,
+               u.es_cuenta_principal,
                r.id,
                r.nombre,
                s.id,
@@ -105,27 +107,30 @@ public sealed class RepositorioUsuarios : IRepositorioUsuarios
         await using var comando = new NpgsqlCommand(
             """
             INSERT INTO usuario
-                (nombre, nombre_usuario, resumen_contrasena, sal, rol_id, sede_id,
-                 estado, intentos_fallidos, fin_bloqueo)
+                (nombre_persona, nombre_usuario, resumen_contrasena, sal, rol_id, sede_id,
+                 estado, cantidad_intentos_fallidos, fin_bloqueo, es_cuenta_principal)
             VALUES
-                (@nombre, @nombre_usuario, @resumen_contrasena, @sal, @rol_id, @sede_id,
-                 @estado, @intentos_fallidos, @fin_bloqueo)
+                (@nombre_persona, @nombre_usuario, @resumen_contrasena, @sal, @rol_id, @sede_id,
+                 @estado, @cantidad_intentos_fallidos, @fin_bloqueo, @es_cuenta_principal)
             """,
             conexion)
         {
             Transaction = _contexto.TransaccionActual
         };
 
-        comando.Parameters.Add("nombre", NpgsqlDbType.Varchar).Value = usuario.Nombre;
+        comando.Parameters.Add("nombre_persona", NpgsqlDbType.Varchar).Value = usuario.NombrePersona;
         comando.Parameters.Add("nombre_usuario", NpgsqlDbType.Varchar).Value = usuario.NombreUsuario;
         comando.Parameters.Add("resumen_contrasena", NpgsqlDbType.Text).Value = usuario.ResumenContrasena;
         comando.Parameters.Add("sal", NpgsqlDbType.Text).Value = usuario.Sal;
         comando.Parameters.Add("rol_id", NpgsqlDbType.Smallint).Value = usuario.Rol.Id;
         comando.Parameters.Add("sede_id", NpgsqlDbType.Smallint).Value = usuario.Sede.Id;
         comando.Parameters.Add("estado", NpgsqlDbType.Varchar).Value = usuario.Estado.ToString();
-        comando.Parameters.Add("intentos_fallidos", NpgsqlDbType.Smallint).Value = usuario.IntentosFallidos;
+        comando.Parameters.Add("cantidad_intentos_fallidos", NpgsqlDbType.Smallint).Value =
+            usuario.CantidadDeIntentosFallidos;
         comando.Parameters.Add("fin_bloqueo", NpgsqlDbType.TimestampTz).Value =
             usuario.FinBloqueo is null ? DBNull.Value : usuario.FinBloqueo.Value;
+        comando.Parameters.Add("es_cuenta_principal", NpgsqlDbType.Boolean).Value =
+            usuario.EsCuentaPrincipal;
 
         await comando.ExecuteNonQueryAsync();
     }
@@ -138,15 +143,16 @@ public sealed class RepositorioUsuarios : IRepositorioUsuarios
         await using var comando = new NpgsqlCommand(
             """
             UPDATE usuario
-            SET nombre = @nombre,
+            SET nombre_persona = @nombre_persona,
                 nombre_usuario = @nombre_usuario,
                 resumen_contrasena = @resumen_contrasena,
                 sal = @sal,
                 rol_id = @rol_id,
                 sede_id = @sede_id,
                 estado = @estado,
-                intentos_fallidos = @intentos_fallidos,
-                fin_bloqueo = @fin_bloqueo
+                cantidad_intentos_fallidos = @cantidad_intentos_fallidos,
+                fin_bloqueo = @fin_bloqueo,
+                es_cuenta_principal = @es_cuenta_principal
             WHERE id = @id
             """,
             conexion)
@@ -154,16 +160,19 @@ public sealed class RepositorioUsuarios : IRepositorioUsuarios
             Transaction = _contexto.TransaccionActual
         };
 
-        comando.Parameters.Add("nombre", NpgsqlDbType.Varchar).Value = usuario.Nombre;
+        comando.Parameters.Add("nombre_persona", NpgsqlDbType.Varchar).Value = usuario.NombrePersona;
         comando.Parameters.Add("nombre_usuario", NpgsqlDbType.Varchar).Value = usuario.NombreUsuario;
         comando.Parameters.Add("resumen_contrasena", NpgsqlDbType.Text).Value = usuario.ResumenContrasena;
         comando.Parameters.Add("sal", NpgsqlDbType.Text).Value = usuario.Sal;
         comando.Parameters.Add("rol_id", NpgsqlDbType.Smallint).Value = usuario.Rol.Id;
         comando.Parameters.Add("sede_id", NpgsqlDbType.Smallint).Value = usuario.Sede.Id;
         comando.Parameters.Add("estado", NpgsqlDbType.Varchar).Value = usuario.Estado.ToString();
-        comando.Parameters.Add("intentos_fallidos", NpgsqlDbType.Smallint).Value = usuario.IntentosFallidos;
+        comando.Parameters.Add("cantidad_intentos_fallidos", NpgsqlDbType.Smallint).Value =
+            usuario.CantidadDeIntentosFallidos;
         comando.Parameters.Add("fin_bloqueo", NpgsqlDbType.TimestampTz).Value =
             usuario.FinBloqueo is null ? DBNull.Value : usuario.FinBloqueo.Value;
+        comando.Parameters.Add("es_cuenta_principal", NpgsqlDbType.Boolean).Value =
+            usuario.EsCuentaPrincipal;
         comando.Parameters.Add("id", NpgsqlDbType.Integer).Value = usuario.Id;
 
         var filas = await comando.ExecuteNonQueryAsync();
@@ -176,19 +185,18 @@ public sealed class RepositorioUsuarios : IRepositorioUsuarios
     private static Usuario LeerUsuario(NpgsqlDataReader lector)
     {
         var finBloqueo = lector.IsDBNull(7) ? (DateTime?)null : lector.GetDateTime(7);
-        var rol = new Rol(lector.GetInt16(8), lector.GetString(9));
-        var sede = new Sede(lector.GetInt16(10), lector.GetString(11));
 
-        return new Usuario(
+        return Usuario.Reconstruir(new UsuarioGuardado(
             lector.GetInt32(0),
             lector.GetString(1),
             lector.GetString(2),
             lector.GetString(3),
             lector.GetString(4),
+            lector.GetBoolean(8),
+            new RolGuardado(lector.GetInt16(9), lector.GetString(10)),
+            new SedeGuardada(lector.GetInt16(11), lector.GetString(12)),
             Enum.Parse<EstadoCuenta>(lector.GetString(5)),
             lector.GetInt16(6),
-            finBloqueo,
-            rol,
-            sede);
+            finBloqueo));
     }
 }

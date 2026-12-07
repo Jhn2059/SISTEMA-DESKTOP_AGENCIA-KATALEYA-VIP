@@ -294,7 +294,7 @@ public sealed class ServicioConfiguracionPruebas
         var tipos = await escenario.Parametros.ObtenerTiposDeVehiculoAsync();
 
         Assert.Equal(2, tipos.Count);
-        Assert.Contains(tipos, tipo => tipo.Nombre == "Auto" && tipo.CantidadDeAsientos == 4);
+        Assert.Contains(tipos, tipo => tipo.Nombre == "Auto de 4" && tipo.CantidadDeAsientos == 4);
     }
 
     [Fact]
@@ -335,17 +335,18 @@ public sealed class ServicioConfiguracionPruebas
     [Fact]
     public void Tarifa_programada_valida_nombre_y_vigencia()
     {
-        var usuario = new Usuario(
+        var usuario = Usuario.Reconstruir(new UsuarioGuardado(
             1,
             "Administradora",
             "admin",
             string.Empty,
             string.Empty,
+            true,
+            new RolGuardado(1, "Administrador"),
+            new SedeGuardada(1, "Central"),
             EstadoCuenta.Activa,
             0,
-            null,
-            new Rol(1, "Administrador"),
-            new Sede(1, "Central"));
+            null));
         var tarifa = new TarifaProgramada(
             new SolicitudDeTarifa(
                 " ",

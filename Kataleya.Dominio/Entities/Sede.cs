@@ -1,3 +1,5 @@
+using Kataleya.Dominio.DataObjects;
+
 namespace Kataleya.Dominio.Entities;
 
 public sealed class Sede
@@ -12,4 +14,10 @@ public sealed class Sede
     public short Id { get; }
 
     public string Nombre { get; }
+
+    public static Sede Reconstruir(SedeGuardada guardado)
+    {
+        ArgumentNullException.ThrowIfNull(guardado);
+        return new Sede(guardado.Id, guardado.Nombre);
+    }
 }

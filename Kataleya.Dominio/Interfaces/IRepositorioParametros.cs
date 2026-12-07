@@ -13,4 +13,6 @@ public interface IRepositorioParametros
     Task<IReadOnlyList<TipoDeVehiculo>> ListarTiposDeVehiculoAsync();
 
     Task<TipoDeVehiculo?> BuscarTipoDeVehiculoAsync(short id);
+
+    Task<IReadOnlyList<Destino>> ListarDestinosAsync();
 }

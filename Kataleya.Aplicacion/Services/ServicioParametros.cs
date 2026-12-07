@@ -61,6 +61,20 @@ public sealed class ServicioParametros
     public Task<IReadOnlyList<TipoDeVehiculo>> ObtenerTiposDeVehiculoAsync() =>
         _parametros.ListarTiposDeVehiculoAsync();
 
+    public Task<IReadOnlyList<Destino>> ObtenerDestinosAsync() =>
+        _parametros.ListarDestinosAsync();
+
+    public async Task<TipoDeVehiculo> ObtenerTipoDeVehiculoPorDefectoAsync()
+    {
+        var tipos = await _parametros.ListarTiposDeVehiculoAsync();
+
+        return tipos.FirstOrDefault(tipo => tipo.CantidadDeAsientos == 4)
+            ?? tipos.FirstOrDefault()
+            ?? throw new ReglaDeNegocioException(
+                "No hay tipos de vehículo configurados.",
+                "tipoVehiculoId");
+    }
+
     public async Task<IReadOnlyList<TimeOnly>> ObtenerHorariosAsync() =>
         await ListarHorariosAsync();
 
@@ -285,11 +299,9 @@ public sealed class ServicioParametros
         string operacion,
         string? anterior,
         string? nuevo) =>
-        await _bitacora.RegistrarAsync(new RegistroDeBitacora(
-            0,
-            _reloj.Ahora,
+        await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
             operacion,
-            Actor,
+            null,
             anterior,
             nuevo));
 

@@ -9,4 +9,8 @@ public interface IRepositorioGrupos
     Task<long> RegistrarAsync(Grupo grupo);
 
     Task<Grupo?> BuscarPorClaveDeOperacionAsync(Guid clave);
+
+    Task<Grupo?> BuscarAsync(long id);
+
+    Task ActualizarAsync(Grupo grupo);
 }

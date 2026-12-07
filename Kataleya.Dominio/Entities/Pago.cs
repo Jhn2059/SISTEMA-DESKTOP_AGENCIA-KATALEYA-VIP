@@ -10,7 +10,7 @@ public sealed class Pago
         long? grupoId,
         decimal monto,
         MedioPago medioDePago,
-        TipoDePago tipo,
+        TipoDeMovimiento tipo,
         DateTime fechaPago,
         Usuario cobrador)
         : this(
@@ -22,7 +22,7 @@ public sealed class Pago
             tipo,
             fechaPago,
             (cobrador ?? throw new ArgumentNullException(nameof(cobrador))).Id,
-            cobrador.Nombre)
+            cobrador.NombrePersona)
     {
     }
 
@@ -32,7 +32,7 @@ public sealed class Pago
         long? grupoId,
         decimal monto,
         MedioPago medioDePago,
-        TipoDePago tipo,
+        TipoDeMovimiento tipo,
         DateTime fechaPago,
         int cobradorId,
         string cobrador)
@@ -60,7 +60,7 @@ public sealed class Pago
 
     public MedioPago MedioDePago { get; }
 
-    public TipoDePago Tipo { get; }
+    public TipoDeMovimiento Tipo { get; }
 
     public DateTime FechaPago { get; }
 
@@ -68,7 +68,7 @@ public sealed class Pago
 
     public string Cobrador { get; }
 
-    public bool EsDevolucion => Tipo == TipoDePago.Devolucion;
+    public bool EsDevolucion => Tipo == TipoDeMovimiento.Devolucion;
 
     public List<ErrorDeCampo> Validar()
     {
@@ -76,37 +76,21 @@ public sealed class Pago
 
         if (Monto <= 0)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "monto",
-                Mensaje = "Escriba un importe mayor que cero."
-            });
+            errores.Add(new ErrorDeCampo("monto", "Escriba un importe mayor que cero."));
         }
         else if (decimal.Round(Monto, 2) != Monto)
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "monto",
-                Mensaje = "El importe solo puede tener dos decimales."
-            });
+            errores.Add(new ErrorDeCampo("monto", "El importe solo puede tener dos decimales."));
         }
 
         if (MedioDePago is not (MedioPago.Efectivo or MedioPago.Yape))
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "medioDePago",
-                Mensaje = "Elija Efectivo o Yape."
-            });
+            errores.Add(new ErrorDeCampo("medioDePago", "Elija Efectivo o Yape."));
         }
 
         if ((PasajeId is null) == (GrupoId is null))
         {
-            errores.Add(new ErrorDeCampo
-            {
-                Campo = "pasaje",
-                Mensaje = "El pago debe estar asociado a un pasaje o a un grupo, no a ambos."
-            });
+            errores.Add(new ErrorDeCampo("pasaje", "El pago debe estar asociado a un pasaje o a un grupo, no a ambos."));
         }
 
         return errores;

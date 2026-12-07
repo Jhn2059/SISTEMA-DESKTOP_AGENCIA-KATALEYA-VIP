@@ -1,4 +1,5 @@
 using Kataleya.Contratos.Cuentas;
+using Kataleya.Dominio.DataObjects;
 
 namespace Kataleya.Escritorio.Servicios;
 

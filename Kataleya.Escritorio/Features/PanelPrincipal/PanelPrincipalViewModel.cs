@@ -16,7 +16,7 @@ public partial class PanelPrincipalViewModel : ObservableObject
         _navegacion = navegacion ?? throw new ArgumentNullException(nameof(navegacion));
     }
 
-    public string Nombre => _cliente.CuentaActual?.Nombre ?? string.Empty;
+    public string Nombre => _cliente.CuentaActual?.NombrePersona ?? string.Empty;
 
     public string Rol => _cliente.CuentaActual?.Rol ?? string.Empty;
 

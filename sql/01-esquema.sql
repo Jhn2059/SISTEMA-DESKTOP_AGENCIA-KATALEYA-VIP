@@ -10,7 +10,7 @@ CREATE TABLE IF NOT EXISTS sede (
 
 CREATE TABLE IF NOT EXISTS usuario (
     id integer GENERATED ALWAYS AS IDENTITY PRIMARY KEY,
-    nombre varchar(100) NOT NULL,
+    nombre_persona varchar(100) NOT NULL,
     nombre_usuario varchar(30) NOT NULL UNIQUE,
     resumen_contrasena text NOT NULL,
     sal text NOT NULL,
@@ -18,9 +18,10 @@ CREATE TABLE IF NOT EXISTS usuario (
     sede_id smallint NOT NULL REFERENCES sede (id),
     estado varchar(12) NOT NULL DEFAULT 'Activa'
         CHECK (estado IN ('Activa', 'Bloqueada', 'Desactivada')),
-    intentos_fallidos smallint NOT NULL DEFAULT 0
-        CHECK (intentos_fallidos >= 0),
-    fin_bloqueo timestamptz
+    cantidad_intentos_fallidos smallint NOT NULL DEFAULT 0
+        CHECK (cantidad_intentos_fallidos >= 0),
+    fin_bloqueo timestamptz,
+    es_cuenta_principal boolean NOT NULL DEFAULT false
 );
 
 CREATE TABLE IF NOT EXISTS registro_bitacora (
@@ -31,7 +32,8 @@ CREATE TABLE IF NOT EXISTS registro_bitacora (
     pasaje_id bigint,
     valor_anterior jsonb,
     valor_nuevo jsonb,
-    clave_de_operacion uuid UNIQUE
+    clave_de_operacion uuid UNIQUE,
+    cuenta_afectada_id integer REFERENCES usuario (id)
 );
 
 CREATE INDEX IF NOT EXISTS ix_registro_bitacora_fecha_hora

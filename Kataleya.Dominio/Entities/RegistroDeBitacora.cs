@@ -1,46 +1,60 @@
+using Kataleya.Dominio.DataObjects;
+
 namespace Kataleya.Dominio.Entities;
 
 public sealed class RegistroDeBitacora
 {
     public RegistroDeBitacora(
-        long id,
-        DateTime fechaHora,
-        string operacion,
+        MovimientoDeBitacora movimiento,
         Usuario usuario,
-        string? valorAnterior = null,
-        string? valorNuevo = null,
-        Guid? claveDeOperacion = null,
-        long? pasajeId = null)
+        Guid? claveDeOperacion)
     {
-        ArgumentException.ThrowIfNullOrWhiteSpace(operacion);
+        ArgumentNullException.ThrowIfNull(movimiento);
         ArgumentNullException.ThrowIfNull(usuario);
+        ArgumentException.ThrowIfNullOrWhiteSpace(movimiento.Operacion);
 
-        Id = id;
-        FechaHora = fechaHora;
-        Operacion = operacion;
+        Operacion = movimiento.Operacion;
         Usuario = usuario;
-        ValorAnterior = valorAnterior;
-        ValorNuevo = valorNuevo;
+        ValorAnterior = movimiento.ValorAnterior;
+        ValorNuevo = movimiento.ValorNuevo;
         ClaveDeOperacion = claveDeOperacion;
-        PasajeId = pasajeId;
+        PasajeId = movimiento.IdPasaje;
     }
 
-    public long Id { get; }
+    private RegistroDeBitacora()
+    {
+    }
 
-    public DateTime FechaHora { get; }
+    public static RegistroDeBitacora Reconstruir(RegistroDeBitacoraGuardado guardado)
+    {
+        ArgumentNullException.ThrowIfNull(guardado);
 
-    public string Operacion { get; }
+        return new RegistroDeBitacora
+        {
+            Id = guardado.Id,
+            FechaHora = guardado.FechaHora,
+            Operacion = guardado.Operacion,
+            Usuario = guardado.Usuario,
+            ValorAnterior = guardado.ValorAnterior,
+            ValorNuevo = guardado.ValorNuevo,
+            ClaveDeOperacion = guardado.ClaveDeOperacion,
+            PasajeId = guardado.PasajeId
+        };
+    }
 
-    public Usuario Usuario { get; }
+    public long Id { get; private set; }
 
-    public string? ValorAnterior { get; }
+    public DateTime FechaHora { get; private set; }
 
-    public string? ValorNuevo { get; }
+    public string Operacion { get; private set; } = string.Empty;
+
+    public Usuario Usuario { get; private set; } = null!;
+
+    public string? ValorAnterior { get; private set; }
+
+    public string? ValorNuevo { get; private set; }
 
     public Guid? ClaveDeOperacion { get; private set; }
 
-    public long? PasajeId { get; }
-
-    public void FijarClaveDeOperacion(Guid? clave) =>
-        ClaveDeOperacion = clave;
+    public long? PasajeId { get; private set; }
 }

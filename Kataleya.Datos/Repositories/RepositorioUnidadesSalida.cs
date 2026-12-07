@@ -34,7 +34,7 @@ public sealed class RepositorioUnidadesSalida : IRepositorioUnidadesSalida
                        ARRAY[]::int[]) AS asientos_ocupados,
                    u.fecha_hora_salida,
                    u.estado,
-                   usr.nombre
+                   usr.nombre_persona
             FROM unidad_salida u
             INNER JOIN usuario usr ON usr.id = u.abierta_por
             INNER JOIN tipo_vehiculo tv ON tv.id = u.tipo_vehiculo_id
@@ -45,7 +45,7 @@ public sealed class RepositorioUnidadesSalida : IRepositorioUnidadesSalida
               AND u.fecha_hora_salida = @fecha_hora_salida
             GROUP BY u.id, u.numero, u.grupo_id, u.sentido, u.tipo_vehiculo_id,
                      tv.nombre, tv.cantidad_asientos, u.fecha_hora_salida,
-                     u.estado, usr.nombre
+                     u.estado, usr.nombre_persona
             ORDER BY u.numero
             """,
             conexion)
@@ -83,7 +83,7 @@ public sealed class RepositorioUnidadesSalida : IRepositorioUnidadesSalida
         await using var comando = new NpgsqlCommand(
             """
             SELECT u.id, u.numero, u.grupo_id, u.sentido, u.tipo_vehiculo_id,
-                   u.fecha_hora_salida, u.estado, u.abierta_por, usr.nombre
+                   u.fecha_hora_salida, u.estado, u.abierta_por, usr.nombre_persona
             FROM unidad_salida u
             INNER JOIN usuario usr ON usr.id = u.abierta_por
             WHERE u.id = @id
@@ -115,7 +115,7 @@ public sealed class RepositorioUnidadesSalida : IRepositorioUnidadesSalida
         await using var comando = new NpgsqlCommand(
             """
             SELECT u.id, u.numero, u.grupo_id, u.sentido, u.tipo_vehiculo_id,
-                   u.fecha_hora_salida, u.estado, u.abierta_por, usr.nombre
+                   u.fecha_hora_salida, u.estado, u.abierta_por, usr.nombre_persona
             FROM unidad_salida u
             INNER JOIN usuario usr ON usr.id = u.abierta_por
             WHERE u.grupo_id = @grupo_id
@@ -199,6 +199,58 @@ public sealed class RepositorioUnidadesSalida : IRepositorioUnidadesSalida
 
         var idResultado = await comando.ExecuteScalarAsync();
         return idResultado is long id ? id : 0;
+    }
+
+    public async Task ActualizarAsync(UnidadDeSalida unidad)
+    {
+        ArgumentNullException.ThrowIfNull(unidad);
+
+        var conexion = await _contexto.ObtenerConexionAsync();
+        await using var comando = new NpgsqlCommand(
+            """
+            UPDATE unidad_salida
+            SET numero = @numero,
+                grupo_id = @grupo_id,
+                sentido = @sentido,
+                tipo_vehiculo_id = @tipo_vehiculo_id,
+                fecha_hora_salida = @fecha_hora_salida,
+                estado = @estado
+            WHERE id = @id
+            """,
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+        comando.Parameters.Add("numero", NpgsqlDbType.Smallint).Value = unidad.Numero;
+        comando.Parameters.Add("grupo_id", NpgsqlDbType.Bigint).Value =
+            (object?)unidad.GrupoId ?? DBNull.Value;
+        comando.Parameters.Add("sentido", NpgsqlDbType.Varchar).Value =
+            (object?)unidad.Sentido?.ToString() ?? DBNull.Value;
+        comando.Parameters.Add("tipo_vehiculo_id", NpgsqlDbType.Smallint).Value =
+            unidad.TipoVehiculoId;
+        comando.Parameters.Add("fecha_hora_salida", NpgsqlDbType.TimestampTz).Value =
+            unidad.FechaHoraSalida;
+        comando.Parameters.Add("estado", NpgsqlDbType.Varchar).Value = unidad.Estado.ToString();
+        comando.Parameters.Add("id", NpgsqlDbType.Bigint).Value = unidad.Id;
+
+        await comando.ExecuteNonQueryAsync();
+    }
+
+    public async Task EliminarAsync(long id)
+    {
+        var conexion = await _contexto.ObtenerConexionAsync();
+        await using var comando = new NpgsqlCommand(
+            """
+            DELETE FROM unidad_salida
+            WHERE id = @id
+            """,
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+        comando.Parameters.Add("id", NpgsqlDbType.Bigint).Value = id;
+
+        await comando.ExecuteNonQueryAsync();
     }
 
     public async Task<int> ContarAsientosOcupadosAsync(long unidadDeSalidaId)

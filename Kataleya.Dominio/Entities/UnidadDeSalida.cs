@@ -20,7 +20,7 @@ public sealed class UnidadDeSalida
             fechaHoraSalida,
             EstadoUnidadDeSalida.Programada,
             (abiertaPor ?? throw new ArgumentNullException(nameof(abiertaPor))).Id,
-            abiertaPor.Nombre)
+            abiertaPor.NombrePersona)
     {
     }
 
@@ -39,7 +39,7 @@ public sealed class UnidadDeSalida
             fechaHoraSalida,
             EstadoUnidadDeSalida.Programada,
             (abiertaPor ?? throw new ArgumentNullException(nameof(abiertaPor))).Id,
-            abiertaPor.Nombre)
+            abiertaPor.NombrePersona)
     {
     }
 

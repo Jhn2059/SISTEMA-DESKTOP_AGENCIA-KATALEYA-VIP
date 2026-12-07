@@ -7,7 +7,8 @@ VALUES ('Huancayo'), ('Ica')
 ON CONFLICT (nombre) DO NOTHING;
 
 INSERT INTO usuario
-    (nombre, nombre_usuario, resumen_contrasena, sal, rol_id, sede_id, estado, intentos_fallidos)
+    (nombre_persona, nombre_usuario, resumen_contrasena, sal, rol_id, sede_id, estado,
+     cantidad_intentos_fallidos, es_cuenta_principal)
 SELECT
     'Administrador',
     'admin',
@@ -16,7 +17,8 @@ SELECT
     r.id,
     s.id,
     'Activa',
-    0
+    0,
+    true
 FROM rol r
 CROSS JOIN sede s
 WHERE r.nombre = 'Administrador'
