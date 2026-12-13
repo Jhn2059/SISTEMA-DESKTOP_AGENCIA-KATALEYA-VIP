@@ -10,6 +10,9 @@ namespace Kataleya.Aplicacion.Services;
 public sealed class ServicioBoletos
 {
     private const string OperacionImpresion = "Imprimir boleto";
+    private const string OperacionReimpresion = "ReimpresionDeBoleto";
+    private const string OperacionFalla = "FallaDeImpresion";
+    private const int LargoMaximoDelMotivo = 200;
 
     private readonly IRepositorioBoletos _boletos;
     private readonly ServicioBitacora _bitacora;
@@ -87,5 +90,61 @@ public sealed class ServicioBoletos
                     boleto.FechaHoraImpresion
                 })));
         });
+    }
+
+    /// <summary>
+    /// Reimpresión (RF-05, IH-T05): el mismo boleto, con el mismo número; no consume numeración.
+    /// Solo se anota en la bitácora. «Imprimir con los integrantes» también se anota así.
+    /// </summary>
+    public async Task RegistrarReimpresionAsync(string serie, int correlativo, bool conIntegrantes = false)
+    {
+        var boleto = await BuscarAsync(serie, correlativo);
+
+        await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
+            OperacionReimpresion,
+            boleto.PasajeId,
+            null,
+            null,
+            // valor_nuevo es jsonb: el dato va como JSON, igual que en la primera impresión.
+            JsonSerializer.Serialize(new
+            {
+                Numero = boleto.Numero.Texto,
+                ConIntegrantes = conIntegrantes
+            })));
+    }
+
+    /// <summary>
+    /// La impresora de la laptop no imprimió (CDU-05 A2): se anota en la bitácora y el boleto
+    /// queda «por imprimir» (sin fecha de primera impresión).
+    /// </summary>
+    public async Task RegistrarFallaAsync(string serie, int correlativo, string? motivo)
+    {
+        var boleto = await BuscarAsync(serie, correlativo);
+        var texto = string.IsNullOrWhiteSpace(motivo) ? "La impresora no respondió." : motivo.Trim();
+        if (texto.Length > LargoMaximoDelMotivo)
+        {
+            texto = texto[..LargoMaximoDelMotivo];
+        }
+
+        await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
+            OperacionFalla,
+            boleto.PasajeId,
+            null,
+            null,
+            JsonSerializer.Serialize(new
+            {
+                Numero = boleto.Numero.Texto,
+                Motivo = texto
+            })));
+    }
+
+    private async Task<BoletoDeViaje> BuscarAsync(string serie, int correlativo)
+    {
+        ArgumentException.ThrowIfNullOrWhiteSpace(serie);
+
+        return await _boletos.BuscarPorNumeroAsync(serie.Trim(), correlativo)
+            ?? throw new ReglaDeNegocioException(
+                "No se encontró el boleto indicado.",
+                "boleto");
     }
 }

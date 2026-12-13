@@ -1,12 +1,20 @@
-﻿using Kataleya.Escritorio.UIHelpers;
+﻿using Kataleya.Escritorio.Servicios;
+using Kataleya.Escritorio.UIHelpers;
 using Microsoft.Maui.Graphics;
 
 namespace Kataleya.Escritorio.Features.Autenticacion.InicioDeSesion;
 
 public partial class InicioDeSesionPage : ContentPage
 {
-    private static readonly Color FondoBoton = Color.FromArgb("#F1F2F4");
-    private static readonly Color FondoBotonHover = Color.FromArgb("#FFFFFF");
+    private static Color FondoBoton => ColorDe("BotonPrimario", "#2563EB");
+
+    private static Color FondoBotonHover => ColorDe("BotonPrimarioHover", "#1D4ED8");
+
+    private static Color ColorDe(string clave, string respaldo)
+    {
+        var servicio = TemaServicio.Actual;
+        return servicio is null ? Color.FromArgb(respaldo) : servicio.ColorDe(clave);
+    }
 
     public InicioDeSesionPage(InicioDeSesionViewModel modelo)
     {

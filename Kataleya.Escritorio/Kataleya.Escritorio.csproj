@@ -22,6 +22,8 @@
   <ItemGroup>
     <MauiImage Include="Resources\Images\*" />
     <MauiFont Include="Resources\Fonts\*" />
+    <!-- Logo del boleto en blanco y negro, ya convertido a GS v 0 (320 puntos de ancho). -->
+    <EmbeddedResource Include="Resources\Boleto\logo_boleto.bin" LogicalName="Kataleya.Escritorio.Resources.Boleto.logo_boleto.bin" />
   </ItemGroup>
 
   <ItemGroup>

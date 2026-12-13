@@ -1,4 +1,4 @@
-﻿<?xml version="1.0" encoding="UTF-8" ?>
+<?xml version="1.0" encoding="UTF-8" ?>
 <ContentPage
     x:Class="Kataleya.Escritorio.Features.Autenticacion.InicioDeSesion.InicioDeSesionPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
@@ -9,200 +9,233 @@
     x:DataType="vm:InicioDeSesionViewModel"
     ui:CicloDeVidaDePagina.AlAparecer="{Binding LimpiarCommand}"
     Shell.NavBarIsVisible="False">
-    <Grid BackgroundColor="{StaticResource Fondo}">
-        <Image
-            Source="fondo_oscuro.png"
-            Aspect="AspectFill"
-            InputTransparent="True"
-            SemanticProperties.Description="" />
+    <Grid
+        BackgroundColor="{DynamicResource Fondo}"
+        ColumnDefinitions="540,*">
 
         <Grid
-            WidthRequest="640"
-            HeightRequest="433"
-            Margin="0,0,-30,24"
-            HorizontalOptions="End"
-            VerticalOptions="End"
-            IsClippedToBounds="True"
-            InputTransparent="True">
-            <Image
-                Source="camioneta.png"
-                WidthRequest="640"
-                HeightRequest="480"
-                Aspect="Fill"
-                Opacity="0.35"
-                TranslationY="-36.3"
-                VerticalOptions="Start"
-                InputTransparent="True" />
+            Grid.Column="0"
+            Padding="80,0,80,29"
+            BackgroundColor="{DynamicResource Superficie}"
+            RowDefinitions="*,Auto">
+
+            <VerticalStackLayout
+                x:Name="Formulario"
+                Margin="0,181,0,0"
+                Spacing="0"
+                VerticalOptions="Start">
+                <VerticalStackLayout.Triggers>
+                    <DataTrigger
+                        TargetType="VerticalStackLayout"
+                        Binding="{Binding MensajeDeError, Converter={StaticResource TextoNoVacio}}"
+                        Value="True">
+                        <Setter Property="Margin" Value="0,138,0,0" />
+                    </DataTrigger>
+                </VerticalStackLayout.Triggers>
+
+                <Label
+                    Text="Iniciar sesión"
+                    FontFamily="InterBold"
+                    FontSize="26"
+                    HeightRequest="34"
+                    LineHeight="1.2"
+                    TextColor="{DynamicResource Texto}"
+                    Margin="0,0,0,5" />
+
+                <Border
+                    HeightRequest="71"
+                    Padding="12,10"
+                    Margin="0,0,0,16"
+                    BackgroundColor="{DynamicResource AcentoFondo}"
+                    Stroke="{DynamicResource AcentoBorde}"
+                    StrokeThickness="1"
+                    StrokeShape="RoundRectangle 6"
+                    IsVisible="{Binding MensajeDeError, Converter={StaticResource TextoNoVacio}}">
+                    <Grid ColumnDefinitions="18,*" ColumnSpacing="10">
+                        <Path
+                            Grid.Column="0"
+                            WidthRequest="18"
+                            HeightRequest="18"
+                            Data="{StaticResource IconoAlerta}"
+                            Stroke="{DynamicResource Peligro}"
+                            StrokeThickness="1.75"
+                            Aspect="Uniform"
+                            VerticalOptions="Start" />
+                        <Label
+                            Grid.Column="1"
+                            Text="{Binding MensajeDeError}"
+                            TextColor="{DynamicResource PeligroTexto}"
+                            FontFamily="InterMedium"
+                            FontSize="13"
+                            LineHeight="1.35"
+                            LineBreakMode="WordWrap" />
+                    </Grid>
+                </Border>
+
+                <common:CampoDeTexto
+                    x:Name="CampoUsuario"
+                    Margin="0,43,0,0"
+                    Etiqueta="Usuario"
+                    Texto="{Binding NombreUsuario}"
+                    Placeholder="Escriba su usuario"
+                    Icono="{StaticResource IconoPersona}"
+                    LongitudMaxima="30"
+                    TipoDeRetorno="Next"
+                    Siguiente="{x:Reference CampoContrasena}"
+                    MensajeDeError="{Binding ErrorNombreUsuario}" />
+
+                <common:CampoDeTexto
+                    x:Name="CampoContrasena"
+                    Margin="0,16,0,0"
+                    Etiqueta="Contraseña"
+                    Texto="{Binding Contrasena}"
+                    Placeholder="Escriba su contraseña"
+                    Icono="{StaticResource IconoCandado}"
+                    EsContrasena="True"
+                    MuestraAvisoBloqMayus="True"
+                    LongitudMaxima="128"
+                    TipoDeRetorno="Done"
+                    MensajeDeError="{Binding ErrorContrasena}"
+                    ComandoAlCompletar="{Binding IngresarCommand}"
+                    EstaOcupado="{Binding EstaCargando}" />
+
+                <Border
+                    x:Name="BotonIngresar"
+                    HeightRequest="44"
+                    Margin="0,34,0,0"
+                    Padding="20,0"
+                    BackgroundColor="{DynamicResource BotonPrimario}"
+                    StrokeThickness="0"
+                    StrokeShape="RoundRectangle 6"
+                    IsEnabled="{Binding PuedeIngresar}"
+                    AutomationProperties.Name="Ingresar">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding IngresarCommand}" />
+                        <PointerGestureRecognizer
+                            PointerEntered="AlEntrarBoton"
+                            PointerExited="AlSalirBoton" />
+                    </Border.GestureRecognizers>
+                    <Border.Triggers>
+                        <DataTrigger
+                            TargetType="Border"
+                            Binding="{Binding PuedeIngresar}"
+                            Value="False">
+                            <Setter Property="Opacity" Value="0.65" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Grid>
+                        <HorizontalStackLayout
+                            x:Name="ContenidoBoton"
+                            Spacing="8"
+                            HorizontalOptions="Center"
+                            VerticalOptions="Center">
+                            <HorizontalStackLayout.Triggers>
+                                <DataTrigger
+                                    TargetType="HorizontalStackLayout"
+                                    Binding="{Binding EstaCargando}"
+                                    Value="True">
+                                    <Setter Property="Opacity" Value="0" />
+                                </DataTrigger>
+                            </HorizontalStackLayout.Triggers>
+                            <Path
+                                WidthRequest="20"
+                                HeightRequest="20"
+                                Data="{StaticResource IconoIngresar}"
+                                Stroke="{DynamicResource BotonPrimarioTexto}"
+                                StrokeThickness="1.75"
+                                Aspect="Uniform"
+                                VerticalOptions="Center" />
+                            <Label
+                                Text="Ingresar"
+                                TextColor="{DynamicResource BotonPrimarioTexto}"
+                                FontFamily="InterSemiBold"
+                                FontSize="16"
+                                VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+
+                        <ActivityIndicator
+                            WidthRequest="20"
+                            HeightRequest="20"
+                            Color="{DynamicResource BotonPrimarioTexto}"
+                            IsRunning="{Binding EstaCargando}"
+                            IsVisible="{Binding EstaCargando}"
+                            HorizontalOptions="Center"
+                            VerticalOptions="Center" />
+                    </Grid>
+                </Border>
+
+                <Label
+                    Text="Si olvidó su contraseña, pida al Administrador que la restablezca."
+                    FontFamily="InterRegular"
+                    FontSize="13"
+                    TextColor="{DynamicResource TextoSuave}"
+                    Margin="0,16,0,0"
+                    LineBreakMode="WordWrap" />
+            </VerticalStackLayout>
+
+            <Label
+                Grid.Row="1"
+                Text="Empresa Turismo VIP Kataleya SV E.I.R.L."
+                FontFamily="InterRegular"
+                FontSize="12"
+                TextColor="{DynamicResource TextoTenue}"
+                HorizontalTextAlignment="Center"
+                VerticalOptions="End" />
         </Grid>
 
-        <Border
-            WidthRequest="440"
-            Padding="40,32,40,36"
-            HorizontalOptions="Center"
-            VerticalOptions="Center"
-            BackgroundColor="{StaticResource Superficie}"
-            Stroke="{StaticResource Acento}"
-            StrokeThickness="1"
-            StrokeShape="RoundRectangle 14">
-            <Border.Shadow>
-                <Shadow
-                    Brush="#ED1C24"
-                    Offset="0,0"
-                    Radius="18"
-                    Opacity="0.35" />
-            </Border.Shadow>
+        <Grid Grid.Column="1" InputTransparent="True">
+            <Image
+                Source="{AppThemeBinding Light=fondo_claro.png, Dark=fondo_oscuro.png}"
+                Aspect="AspectFill"
+                Opacity="{AppThemeBinding Light=0.08, Dark=0.35}"
+                SemanticProperties.Description="" />
 
-            <VerticalStackLayout Spacing="0">
+            <Grid
+                WidthRequest="700"
+                HeightRequest="474"
+                HorizontalOptions="End"
+                VerticalOptions="End"
+                IsClippedToBounds="True">
                 <Image
-                    Source="logo_kataleya.png"
-                    WidthRequest="250"
-                    HeightRequest="146"
+                    Source="camioneta.png"
+                    WidthRequest="700"
+                    HeightRequest="525"
+                    Aspect="Fill"
+                    TranslationY="-40"
+                    VerticalOptions="Start" />
+            </Grid>
+
+            <VerticalStackLayout Padding="80,36,0,0" Spacing="0">
+                <Image
+                    Source="{AppThemeBinding Light=logo_kataleya_claro.png, Dark=logo_kataleya_oscuro.png}"
+                    WidthRequest="220"
+                    HeightRequest="129"
                     Aspect="AspectFit"
-                    HorizontalOptions="Center"
+                    HorizontalOptions="Start"
                     SemanticProperties.Description="Empresa Turismo VIP Kataleya S.V. E.I.R.L." />
 
                 <BoxView
                     WidthRequest="48"
                     HeightRequest="3"
-                    Margin="0,16,0,0"
-                    Color="{StaticResource Acento}"
-                    HorizontalOptions="Center" />
+                    Margin="0,21,0,0"
+                    Color="{DynamicResource Acento}"
+                    HorizontalOptions="Start" />
 
                 <Label
-                    Text="Sistema de la Agencia&#10;Kataleya VIP"
-                    FontFamily="InterSemiBold"
-                    FontSize="24"
+                    Text="Uniendo a las familias peruanas"
+                    FontFamily="InterBold"
+                    FontSize="38"
                     LineHeight="1.2"
-                    TextColor="{StaticResource Texto}"
-                    HorizontalTextAlignment="Center"
-                    Margin="0,16,0,0" />
+                    TextColor="{DynamicResource Texto}"
+                    Margin="0,17,0,0" />
 
-                <VerticalStackLayout
-                    Spacing="16"
-                    Margin="0,16,0,0">
-                    <Border
-                        MinimumHeightRequest="87"
-                        Padding="12,12,14,12"
-                        BackgroundColor="{StaticResource AcentoFondo}"
-                        Stroke="{StaticResource AcentoBorde}"
-                        StrokeThickness="1"
-                        StrokeShape="RoundRectangle 8"
-                        IsVisible="{Binding MensajeDeError, Converter={StaticResource TextoNoVacio}}">
-                        <Grid ColumnDefinitions="18,*" ColumnSpacing="10">
-                            <Path
-                                Grid.Column="0"
-                                WidthRequest="18"
-                                HeightRequest="18"
-                                Margin="0,1,0,0"
-                                HorizontalOptions="Start"
-                                VerticalOptions="Start"
-                                Data="{StaticResource IconoAlerta}"
-                                Stroke="{StaticResource Peligro}"
-                                StrokeThickness="1.75"
-                                Aspect="Uniform" />
-                            <Label
-                                Grid.Column="1"
-                                Text="{Binding MensajeDeError}"
-                                TextColor="{StaticResource PeligroTexto}"
-                                FontFamily="InterMedium"
-                                FontSize="13"
-                                LineHeight="1.55"
-                                LineBreakMode="WordWrap" />
-                        </Grid>
-                    </Border>
-
-                    <common:CampoDeTexto
-                        x:Name="CampoUsuario"
-                        Etiqueta="Usuario"
-                        Texto="{Binding NombreUsuario}"
-                        Placeholder="Escriba su usuario"
-                        Icono="{StaticResource IconoPersona}"
-                        LongitudMaxima="30"
-                        TipoDeRetorno="Next"
-                        Siguiente="{x:Reference CampoContrasena}"
-                        MensajeDeError="{Binding ErrorNombreUsuario}" />
-
-                    <common:CampoDeTexto
-                        x:Name="CampoContrasena"
-                        Etiqueta="Contraseña"
-                        Texto="{Binding Contrasena}"
-                        Placeholder="Escriba su contraseña"
-                        Icono="{StaticResource IconoCandado}"
-                        EsContrasena="True"
-                        MuestraAvisoBloqMayus="True"
-                        LongitudMaxima="128"
-                        TipoDeRetorno="Done"
-                        MensajeDeError="{Binding ErrorContrasena}"
-                        ComandoAlCompletar="{Binding IngresarCommand}"
-                        EstaOcupado="{Binding EstaCargando}" />
-
-                    <Border
-                        x:Name="BotonIngresar"
-                        HeightRequest="44"
-                        Margin="0,18,0,0"
-                        Padding="20,0"
-                        BackgroundColor="{StaticResource BotonClaro}"
-                        StrokeThickness="0"
-                        StrokeShape="RoundRectangle 6"
-                        IsEnabled="{Binding PuedeIngresar}"
-                        AutomationProperties.Name="Ingresar">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Command="{Binding IngresarCommand}" />
-                            <PointerGestureRecognizer
-                                PointerEntered="AlEntrarBoton"
-                                PointerExited="AlSalirBoton" />
-                        </Border.GestureRecognizers>
-                        <Border.Triggers>
-                            <DataTrigger
-                                TargetType="Border"
-                                Binding="{Binding PuedeIngresar}"
-                                Value="False">
-                                <Setter Property="Opacity" Value="0.65" />
-                            </DataTrigger>
-                        </Border.Triggers>
-                        <Grid>
-                            <HorizontalStackLayout
-                                x:Name="ContenidoBoton"
-                                Spacing="8"
-                                HorizontalOptions="Center"
-                                VerticalOptions="Center">
-                                <HorizontalStackLayout.Triggers>
-                                    <DataTrigger
-                                        TargetType="HorizontalStackLayout"
-                                        Binding="{Binding EstaCargando}"
-                                        Value="True">
-                                        <Setter Property="Opacity" Value="0" />
-                                    </DataTrigger>
-                                </HorizontalStackLayout.Triggers>
-                                <Path
-                                    WidthRequest="20"
-                                    HeightRequest="20"
-                                    Data="{StaticResource IconoIngresar}"
-                                    Stroke="{StaticResource BotonClaroTexto}"
-                                    StrokeThickness="1.75"
-                                    Aspect="Uniform"
-                                    VerticalOptions="Center" />
-                                <Label
-                                    Text="Ingresar"
-                                    TextColor="{StaticResource BotonClaroTexto}"
-                                    FontFamily="InterSemiBold"
-                                    FontSize="16"
-                                    VerticalOptions="Center" />
-                            </HorizontalStackLayout>
-
-                            <ActivityIndicator
-                                WidthRequest="20"
-                                HeightRequest="20"
-                                Color="{StaticResource BotonClaroTexto}"
-                                IsRunning="{Binding EstaCargando}"
-                                IsVisible="{Binding EstaCargando}"
-                                HorizontalOptions="Center"
-                                VerticalOptions="Center" />
-                        </Grid>
-                    </Border>
-                </VerticalStackLayout>
+                <Label
+                    Text="Reservas y venta de pasajes · Huancayo – Ica"
+                    FontFamily="InterRegular"
+                    FontSize="18"
+                    TextColor="{DynamicResource TextoSuave}"
+                    Margin="0,10,0,0" />
             </VerticalStackLayout>
-        </Border>
+        </Grid>
     </Grid>
 </ContentPage>
-

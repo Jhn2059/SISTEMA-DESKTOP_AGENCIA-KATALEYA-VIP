@@ -12,6 +12,7 @@ using Kataleya.Contratos.Cuadre;
 using Kataleya.Contratos.Cuentas;
 using Kataleya.Contratos.Session;
 using Kataleya.Dominio.DataObjects;
+using Kataleya.Dominio.Entities;
 using Kataleya.Dominio.Enums;
 using Kataleya.Dominio.Interfaces;
 
@@ -21,7 +22,7 @@ public sealed class ClienteApi
 {
     private static readonly JsonSerializerOptions Formato = new(JsonSerializerDefaults.Web)
     {
-        Converters = { new JsonStringEnumConverter() }
+        Converters = { new JsonStringEnumConverter(), new ConvertidorDeHoraDeLima() }
     };
 
     private const int ReintentosPredeterminados = 3;
@@ -33,6 +34,19 @@ public sealed class ClienteApi
     private readonly Dictionary<string, Guid> _clavesDeOperacion = [];
     private string? _llave;
     private DateTime? _venceLlave;
+
+    // IC-02, IS-02: inicio del corte en curso (UTC). La bitácora está en la base de datos y no se
+    // puede escribir sin conexión: el intervalo se informa con la primera respuesta correcta.
+    private DateTime? _inicioDelCorte;
+    private string _tipoDeCorte = "ServidorNoResponde";
+    private bool _informandoCorte;
+
+    // RNF-16: copia local de solo lectura de los pasajes del día. Vive solo en memoria y con la
+    // sesión abierta: al cerrar la sesión o la aplicación desaparece, y no queda en el disco
+    // ningún dato personal (RNF-06).
+    private readonly Dictionary<long, DatosDePasaje> _copiaDelDia = [];
+    private DateOnly _fechaDeLaCopia;
+    private DateTime? _horaDeLaCopia;
 
     public ClienteApi(
         HttpClient http,
@@ -68,7 +82,7 @@ public sealed class ClienteApi
     public bool SesionActiva =>
         _llave is not null &&
         _venceLlave is not null &&
-        _venceLlave > DateTime.UtcNow &&
+        _venceLlave > HoraDeLima.Ahora &&
         CuentaActual is not null;
 
     public bool EsAdministrador =>
@@ -116,12 +130,15 @@ public sealed class ClienteApi
                 _llave = resultado.Llave;
                 _venceLlave = resultado.VenceLlave;
                 CuentaActual = resultado.Cuenta;
+                await InformarCorteAsync();
+                await ConsultarPasajesAsync(new FiltroDePasajes(Hoy, null, null, null, null));
             }
 
             return resultado;
         }
         catch (TaskCanceledException)
         {
+            AnotarCorte(sinInternet: false);
             await RegistrarAsync(
                 "CON-02",
                 "Iniciar sesión",
@@ -132,6 +149,7 @@ public sealed class ClienteApi
             when (ex.HttpRequestError is HttpRequestError.ConnectionError or HttpRequestError.NameResolutionError)
         {
             var sinInternet = !NetworkInterface.GetIsNetworkAvailable();
+            AnotarCorte(sinInternet);
             await RegistrarAsync(
                 sinInternet ? "CON-01" : "CON-02",
                 "Iniciar sesión",
@@ -140,6 +158,7 @@ public sealed class ClienteApi
         }
         catch (HttpRequestException ex)
         {
+            AnotarCorte(sinInternet: false);
             await RegistrarAsync("CON-02", "Iniciar sesión", ex.GetType().Name);
             return Rechazo(MotivoDeRechazo.ServidorNoResponde);
         }
@@ -201,6 +220,17 @@ public sealed class ClienteApi
                 ContrasenaNueva = contrasenaNueva
             },
             "Restablecer contraseña",
+            idempotente: true);
+
+    public Task<ResultadoDeLaApi> GuardarTemaAsync(int idCuenta, Tema tema) =>
+        EnviarSinDatosAsync(
+            HttpMethod.Put,
+            $"cuentas/{idCuenta}/tema",
+            new SolicitudDeTema
+            {
+                Tema = tema
+            },
+            "Guardar tema",
             idempotente: true);
 
     public Task<ResultadoDeLaApi<List<DatosDeRol>>> ObtenerRolesAsync() =>
@@ -428,11 +458,78 @@ public sealed class ClienteApi
                 .Append(Uri.EscapeDataString(filtro.NumeroDocumento.Trim()));
         }
 
-        return EnviarAsync<List<DatosDePasaje>>(
+        return ConsultarConCopiaLocalAsync(filtro, ruta.ToString());
+    }
+
+    private async Task<ResultadoDeLaApi<List<DatosDePasaje>>> ConsultarConCopiaLocalAsync(
+        FiltroDePasajes filtro,
+        string ruta)
+    {
+        var resultado = await EnviarAsync<List<DatosDePasaje>>(
             HttpMethod.Get,
-            ruta.ToString(),
+            ruta,
             null,
             "Consultar pasajes");
+
+        var esLaListaDelDia = filtro.Fecha == Hoy &&
+            filtro.Hora is null && filtro.Sentido is null && filtro.Estado is null &&
+            string.IsNullOrWhiteSpace(filtro.NumeroDocumento);
+
+        if (esLaListaDelDia && resultado.Exito && resultado.Datos is not null)
+        {
+            _copiaDelDia.Clear();
+            foreach (var pasaje in resultado.Datos)
+            {
+                _copiaDelDia[pasaje.Id] = pasaje;
+            }
+
+            _fechaDeLaCopia = Hoy;
+            _horaDeLaCopia = DateTime.Now;
+            return resultado;
+        }
+
+        if (esLaListaDelDia && HayCopiaDelDia && resultado.CodigoDeError is "CON-01" or "CON-02")
+        {
+            return new ResultadoDeLaApi<List<DatosDePasaje>>
+            {
+                Datos = [.. _copiaDelDia.Values],
+                SolicitudExitosa = true,
+                DesdeCopiaLocal = _horaDeLaCopia
+            };
+        }
+
+        return resultado;
+    }
+
+    private static DateOnly Hoy => DateOnly.FromDateTime(DateTime.Now);
+
+    private bool HayCopiaDelDia =>
+        SesionActiva && _horaDeLaCopia is not null && _fechaDeLaCopia == Hoy;
+
+    // Lo que la Web API devuelve al registrar, cobrar, modificar o anular mantiene la copia al día.
+    private void ActualizarCopiaDelDia(object? datos)
+    {
+        if (_horaDeLaCopia is null || _fechaDeLaCopia != Hoy)
+        {
+            return;
+        }
+
+        IEnumerable<DatosDePasaje> pasajes = datos switch
+        {
+            DatosDePasaje pasaje => [pasaje],
+            DatosDeGrupo grupo => grupo.Pasajes,
+            _ => []
+        };
+
+        foreach (var pasaje in pasajes)
+        {
+            if (DateOnly.FromDateTime(pasaje.FechaHoraSalida.Kind == DateTimeKind.Utc
+                    ? pasaje.FechaHoraSalida.ToLocalTime()
+                    : pasaje.FechaHoraSalida) == Hoy)
+            {
+                _copiaDelDia[pasaje.Id] = pasaje;
+            }
+        }
     }
 
     public Task<ResultadoDeLaApi<DatosDePasaje>> RegistrarCobroDelSaldoAsync(
@@ -453,12 +550,44 @@ public sealed class ClienteApi
             "Registrar impresión de boleto",
             idempotente: true);
 
-    public Task<ResultadoDeLaApi<DatosDePasaje>> ObtenerDetalleAsync(long idPasaje) =>
-        EnviarAsync<DatosDePasaje>(
+    public Task<ResultadoDeLaApi> RegistrarReimpresionAsync(string serie, int numero, bool conIntegrantes = false) =>
+        EnviarSinDatosAsync(
+            HttpMethod.Post,
+            $"boletos/{Uri.EscapeDataString(serie)}-{numero}/reimpresiones?conIntegrantes={(conIntegrantes ? "true" : "false")}",
+            null,
+            "Registrar reimpresión de boleto",
+            idempotente: true);
+
+    public Task<ResultadoDeLaApi> RegistrarFallaDeImpresionAsync(string serie, int numero, string? motivo) =>
+        EnviarSinDatosAsync(
+            HttpMethod.Post,
+            $"boletos/{Uri.EscapeDataString(serie)}-{numero}/fallas",
+            new SolicitudDeFallaDeImpresion { Motivo = motivo },
+            "Registrar falla de impresión",
+            idempotente: true);
+
+    public async Task<ResultadoDeLaApi<DatosDePasaje>> ObtenerDetalleAsync(long idPasaje)
+    {
+        var resultado = await EnviarAsync<DatosDePasaje>(
             HttpMethod.Get,
             $"pasajes/{idPasaje}",
             null,
             "Consultar pasaje");
+
+        if (resultado.CodigoDeError is "CON-01" or "CON-02" &&
+            HayCopiaDelDia &&
+            _copiaDelDia.TryGetValue(idPasaje, out var copia))
+        {
+            return new ResultadoDeLaApi<DatosDePasaje>
+            {
+                Datos = copia,
+                SolicitudExitosa = true,
+                DesdeCopiaLocal = _horaDeLaCopia
+            };
+        }
+
+        return resultado;
+    }
 
     public Task<ResultadoDeLaApi<DatosDePasaje>> ModificarPasajeAsync(
         long idPasaje,
@@ -506,6 +635,13 @@ public sealed class ClienteApi
             null,
             "Consultar bitácora");
 
+    public Task<ResultadoDeLaApi<EstadoDelRespaldo>> ObtenerEstadoDeCopiaAsync() =>
+        EnviarAsync<EstadoDelRespaldo>(
+            HttpMethod.Get,
+            "copia-de-datos/estado",
+            null,
+            "Consultar estado de la copia de seguridad");
+
     public Task<ResultadoDeLaApi<DatosDelReporteAnual>> GenerarReporteAnualAsync(
         int anio,
         string contrasenaPdf) =>
@@ -522,6 +658,8 @@ public sealed class ClienteApi
         _venceLlave = null;
         CuentaActual = null;
         _clavesDeOperacion.Clear();
+        _copiaDelDia.Clear();
+        _horaDeLaCopia = null;
     }
 
     private async Task<ResultadoDeLaApi<T>> EnviarAsync<T>(
@@ -546,6 +684,8 @@ public sealed class ClienteApi
                     _clavesDeOperacion.Remove(huella);
                 }
 
+                await InformarCorteAsync();
+
                 var texto = await respuesta.Content.ReadAsStringAsync();
                 if (string.IsNullOrWhiteSpace(texto))
                 {
@@ -553,6 +693,7 @@ public sealed class ClienteApi
                 }
 
                 var datos = JsonSerializer.Deserialize<T>(texto, Formato);
+                ActualizarCopiaDelDia(datos);
                 return new ResultadoDeLaApi<T>
                 {
                     Datos = datos,
@@ -572,6 +713,7 @@ public sealed class ClienteApi
         }
         catch (TaskCanceledException)
         {
+            AnotarCorte(sinInternet: false);
             await RegistrarAsync(
                 "CON-02",
                 operacion,
@@ -582,6 +724,7 @@ public sealed class ClienteApi
             when (ex.HttpRequestError is HttpRequestError.ConnectionError or HttpRequestError.NameResolutionError)
         {
             var sinInternet = !NetworkInterface.GetIsNetworkAvailable();
+            AnotarCorte(sinInternet);
             await RegistrarAsync(
                 sinInternet ? "CON-01" : "CON-02",
                 operacion,
@@ -590,6 +733,7 @@ public sealed class ClienteApi
         }
         catch (HttpRequestException ex)
         {
+            AnotarCorte(sinInternet: false);
             await RegistrarAsync("CON-02", operacion, ex.GetType().Name);
             return Error<T>("CON-02");
         }
@@ -740,6 +884,47 @@ public sealed class ClienteApi
             : JsonSerializer.Serialize(contenido, Formato);
 
         return $"{metodo} {ruta} {cuerpo}";
+    }
+
+    private void AnotarCorte(bool sinInternet)
+    {
+        _inicioDelCorte ??= DateTime.UtcNow;
+        _tipoDeCorte = sinInternet ? "SinInternet" : "ServidorNoResponde";
+    }
+
+    // Se llama tras una respuesta correcta. Con la sesión abierta, deja el corte en la bitácora;
+    // si el aviso no llega por otro corte, se intenta con la siguiente respuesta correcta.
+    private async Task InformarCorteAsync()
+    {
+        if (_inicioDelCorte is not DateTime desde || _informandoCorte || !SesionActiva)
+        {
+            return;
+        }
+
+        _informandoCorte = true;
+        try
+        {
+            var resultado = await EnviarSinDatosAsync(
+                HttpMethod.Post,
+                "cortes-de-conexion",
+                new SolicitudDeCorteDeConexion
+                {
+                    Desde = desde,
+                    Hasta = DateTime.UtcNow,
+                    Tipo = _tipoDeCorte
+                },
+                "Registrar corte de conexión",
+                idempotente: true);
+
+            if (resultado.CodigoDeError is not ("CON-01" or "CON-02"))
+            {
+                _inicioDelCorte = null;
+            }
+        }
+        finally
+        {
+            _informandoCorte = false;
+        }
     }
 
     private static ResultadoDeLaApi<T> Error<T>(string codigo) =>

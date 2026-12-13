@@ -11,8 +11,11 @@
     <Color x:Key="SuperficieAlterna">#191D24</Color>
 
     <Color x:Key="Borde">#2A2F38</Color>
-    <Color x:Key="BordeControl">#646B78</Color>
+    <Color x:Key="BordeControl">#6C8CC4</Color>
     <Color x:Key="BordeControlHover">#8A909A</Color>
+    <Color x:Key="Campo">#1B2B47</Color>
+    <Color x:Key="CampoCompleto">#0D0F13</Color>
+    <Color x:Key="CampoCompletoBorde">#4CA874</Color>
 
     <Color x:Key="Texto">#F1F2F4</Color>
     <Color x:Key="TextoSuave">#A9AFB9</Color>
@@ -42,6 +45,23 @@
     <Color x:Key="BotonClaro">#F1F2F4</Color>
     <Color x:Key="BotonClaroHover">#FFFFFF</Color>
     <Color x:Key="BotonClaroTexto">#16181D</Color>
+    <Color x:Key="BotonPrimario">#2563EB</Color>
+    <Color x:Key="BotonPrimarioHover">#1D4ED8</Color>
+    <Color x:Key="BotonPrimarioTexto">#FFFFFF</Color>
+    <Color x:Key="MenuActivo">#172554</Color>
+    <Color x:Key="MenuActivoBarra">#4C8DFF</Color>
+    <Color x:Key="TarjetaReservas">#1A2230</Color>
+    <Color x:Key="TarjetaReservasTexto">#B6C6DC</Color>
+    <Color x:Key="TarjetaVentas">#0F2A1A</Color>
+    <Color x:Key="TarjetaVentasTexto">#86EFAC</Color>
+    <Color x:Key="TarjetaEfectivo">#15803D</Color>
+    <Color x:Key="TarjetaEfectivoTexto">#FFFFFF</Color>
+    <Color x:Key="TarjetaYape">#9117A0</Color>
+    <Color x:Key="TarjetaYapeTexto">#FFFFFF</Color>
+    <Color x:Key="TarjetaAdelantos">#2D1F08</Color>
+    <Color x:Key="TarjetaAdelantosTexto">#FCD38D</Color>
+    <Color x:Key="BarraOcupacion">#262B33</Color>
+    <Color x:Key="BarraOcupacionActiva">#8AA0BE</Color>
     <Color x:Key="BotonOscuro">#1A1E25</Color>
     <Color x:Key="BotonOscuroHover">#232935</Color>
 

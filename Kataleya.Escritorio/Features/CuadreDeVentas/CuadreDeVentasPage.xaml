@@ -1,0 +1,370 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentPage
+    x:Class="Kataleya.Escritorio.Features.CuadreDeVentas.CuadreDeVentasPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:layout="clr-namespace:Kataleya.Escritorio.Components.Layout"
+    xmlns:components="clr-namespace:Kataleya.Escritorio.Components.Layout"
+    xmlns:ui="clr-namespace:Kataleya.Escritorio.UIHelpers.Behaviors"
+    xmlns:vm="clr-namespace:Kataleya.Escritorio.Features.CuadreDeVentas"
+    x:DataType="vm:CuadreDeVentasViewModel"
+    ui:CicloDeVidaDePagina.AlAparecer="{Binding CargarCommand}"
+    Shell.NavBarIsVisible="False">
+    <Grid
+        x:Name="Raiz"
+        ColumnDefinitions="232,*"
+        RowDefinitions="64,*,32"
+        BackgroundColor="{DynamicResource Fondo}">
+
+        <components:BarraLateral
+            x:Name="Lateral"
+            Grid.RowSpan="3"
+            OpcionActiva="cuadre-ventas"
+            EsAdministrador="{Binding EsAdministrador}"
+            OpcionSeleccionada="AlTocarOpcion"
+            CierreDeSesionSolicitado="AlSolicitarCierreDeSesion" />
+
+        <components:BarraSuperior
+            x:Name="Superior"
+            Grid.Column="1"
+            MenuSolicitado="AlSolicitarMenu"
+            CuentaSolicitada="AlSolicitarMenuDeCuenta" />
+
+        <layout:BarraSinConexion Grid.Row="2" Grid.Column="1" />
+
+        <Label
+            Grid.Row="2"
+            Grid.Column="1"
+            Text="Empresa Turismo VIP Kataleya SV E.I.R.L.   |   Uniendo a las familias peruanas   |   Ica – Hyo. – viceversa"
+            FontSize="12"
+            TextColor="{DynamicResource TextoSuave}"
+            HorizontalOptions="Center"
+            VerticalOptions="Center" />
+
+        <Image
+            Grid.Column="1"
+            Grid.Row="1"
+            Grid.RowSpan="2"
+            Source="{AppThemeBinding Light=fondo_claro.png, Dark=fondo_oscuro.png}"
+            Aspect="AspectFill"
+            InputTransparent="True"
+            SemanticProperties.Description="" />
+
+        <Grid
+            Grid.Column="1"
+            Grid.Row="1"
+            Grid.RowSpan="2"
+            WidthRequest="430"
+            HeightRequest="291"
+            Margin="0,0,12,32"
+            HorizontalOptions="End"
+            VerticalOptions="End"
+            IsClippedToBounds="True"
+            Opacity="0.35"
+            InputTransparent="True">
+            <Image
+                Source="camioneta.png"
+                WidthRequest="430"
+                HeightRequest="322.5"
+                Aspect="Fill"
+                TranslationY="-24.4"
+                VerticalOptions="Start"
+                InputTransparent="True" />
+        </Grid>
+
+        <Grid
+            Grid.Column="1"
+            Grid.Row="1"
+            Padding="24,26,24,10"
+            RowDefinitions="Auto,Auto,Auto,Auto,Auto,Auto">
+
+            <Grid
+                ColumnDefinitions="Auto,*"
+                ColumnSpacing="14"
+                HeightRequest="27"
+                Margin="0,0,0,11">
+                <Label
+                    Text="Cuadre de ventas"
+                    Style="{StaticResource TituloDePagina}"
+                    VerticalOptions="Center" />
+                <Label
+                    Grid.Column="1"
+                    Text="Totales cobrados por emisor y por medio de pago"
+                    FontSize="14"
+                    TextColor="{DynamicResource TextoSuave}"
+                    VerticalOptions="Center" />
+            </Grid>
+
+            <Border
+                Grid.Row="1"
+                HeightRequest="92"
+                Padding="20,16"
+                BackgroundColor="{DynamicResource Superficie}"
+                Stroke="{DynamicResource Borde}"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 10">
+                <Grid ColumnDefinitions="150,12,150,12,180,12,160,12,*">
+                    <VerticalStackLayout Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Desde" Style="{StaticResource EtiquetaDeCampo}" />
+                        </Grid>
+                        <Border
+                            HeightRequest="36"
+                            BackgroundColor="{DynamicResource Superficie}"
+                            Stroke="{DynamicResource BordeControl}"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 6"
+                            Padding="8,0">
+                            <DatePicker
+                                Date="{Binding Desde}"
+                                Format="dd/MM/yyyy"
+                                DateSelected="AlCambiarFecha"
+                                HeightRequest="34" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Column="2" Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Hasta" Style="{StaticResource EtiquetaDeCampo}" />
+                        </Grid>
+                        <Border
+                            HeightRequest="36"
+                            BackgroundColor="{DynamicResource Superficie}"
+                            Stroke="{DynamicResource BordeControl}"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 6"
+                            Padding="8,0">
+                            <DatePicker
+                                Date="{Binding Hasta}"
+                                Format="dd/MM/yyyy"
+                                DateSelected="AlCambiarFecha"
+                                HeightRequest="34" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Column="4" Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Emisor" Style="{StaticResource EtiquetaDeCampo}" />
+                        </Grid>
+                        <Border
+                            HeightRequest="36"
+                            BackgroundColor="{DynamicResource Superficie}"
+                            Stroke="{DynamicResource BordeControl}"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 6"
+                            Padding="2,0">
+                            <Picker
+                                ItemsSource="{Binding Emisores}"
+                                ItemDisplayBinding="{Binding Nombre}"
+                                SelectedItem="{Binding EmisorSeleccionado}"
+                                HeightRequest="34" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Column="6" Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Sede" Style="{StaticResource EtiquetaDeCampo}" />
+                        </Grid>
+                        <Border
+                            HeightRequest="36"
+                            BackgroundColor="{DynamicResource Superficie}"
+                            Stroke="{DynamicResource BordeControl}"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 6"
+                            Padding="10,0">
+                            <Label
+                                Text="{Binding Sede}"
+                                FontSize="14"
+                                TextColor="{DynamicResource Texto}"
+                                VerticalOptions="Center" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <Border
+                        Grid.Column="8"
+                        Margin="0,24,0,0"
+                        HeightRequest="36"
+                        BackgroundColor="{DynamicResource BotonPrimario}"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 6"
+                        HorizontalOptions="End"
+                        WidthRequest="115">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding CargarCommand}" />
+                        </Border.GestureRecognizers>
+                        <HorizontalStackLayout
+                            Spacing="6"
+                            HorizontalOptions="Center"
+                            VerticalOptions="Center">
+                            <Path
+                                Data="{StaticResource IconoCalculadora}"
+                                WidthRequest="20"
+                                HeightRequest="20"
+                                Stroke="{DynamicResource BotonPrimarioTexto}" />
+                            <Label
+                                Text="Generar"
+                                FontFamily="InterSemiBold"
+                                FontSize="14"
+                                TextColor="{DynamicResource BotonPrimarioTexto}" />
+                        </HorizontalStackLayout>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <Border
+                Grid.Row="2"
+                HeightRequest="160"
+                Margin="0,16,0,0"
+                BackgroundColor="{DynamicResource Superficie}"
+                Stroke="{DynamicResource Borde}"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 10">
+                <Grid RowDefinitions="40,1,*">
+                    <Grid
+                        HeightRequest="40"
+                        ColumnDefinitions="98,76,112,112,162,162,122,122,*"
+                        Padding="12,0,12,0"
+                        BackgroundColor="{AppThemeBinding Light=#EEF0F3, Dark=#22262E}">
+                        <Label Grid.Column="0" Text="Emisor" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" />
+                        <Label Grid.Column="1" Text="Pasajes" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="Center" />
+                        <Label Grid.Column="2" Text="Efectivo" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" />
+                        <Label Grid.Column="3" Text="Yape" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" />
+                        <Label Grid.Column="4" Text="Adelantos por cobrar" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" />
+                        <Label Grid.Column="5" Text="Adelantos retenidos" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" />
+                        <Label Grid.Column="6" Text="Devoluciones" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" />
+                        <Label Grid.Column="7" Text="Anulados" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" />
+                        <Label Grid.Column="8" Text="Total neto" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" />
+                    </Grid>
+
+                    <BoxView Grid.Row="1" HeightRequest="1" Color="{DynamicResource Borde}" />
+
+                    <Border
+                        Grid.Row="2"
+                        Margin="12"
+                        Padding="12,9"
+                        VerticalOptions="Start"
+                        BackgroundColor="{DynamicResource InfoFondo}"
+                        Stroke="{DynamicResource InfoBorde}"
+                        StrokeThickness="1"
+                        StrokeShape="RoundRectangle 8"
+                        IsVisible="{Binding SinResultados}">
+                        <Label Text="No hubo cobros en el periodo." FontSize="13" TextColor="{DynamicResource Texto}" />
+                    </Border>
+
+                    <CollectionView
+                        Grid.Row="2"
+                        ItemsSource="{Binding Filas}"
+                        SelectionMode="None"
+                        ItemSizingStrategy="MeasureFirstItem"
+                        VerticalScrollBarVisibility="Default">
+                        <CollectionView.ItemsLayout>
+                            <LinearItemsLayout Orientation="Vertical" ItemSpacing="0" />
+                        </CollectionView.ItemsLayout>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FilaDeCuadre">
+                                <Border
+                                    HeightRequest="40"
+                                    BackgroundColor="{DynamicResource Superficie}"
+                                    Stroke="Transparent"
+                                    StrokeThickness="0"
+                                    Padding="0">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer
+                                            Tapped="AlSeleccionarFila"
+                                            CommandParameter="{Binding .}" />
+                                    </Border.GestureRecognizers>
+                                    <Border.Triggers>
+                                        <DataTrigger
+                                            TargetType="Border"
+                                            Binding="{Binding EsAlterna}"
+                                            Value="True">
+                                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#FAFAFB, Dark=#191D24}" />
+                                        </DataTrigger>
+                                        <DataTrigger
+                                            TargetType="Border"
+                                            Binding="{Binding EstaSeleccionada}"
+                                            Value="True">
+                                            <Setter Property="BackgroundColor" Value="{AppThemeBinding Light=#EAF1FE, Dark=#0E1D36}" />
+                                            <Setter Property="Stroke" Value="{DynamicResource SeleccionBorde}" />
+                                            <Setter Property="StrokeThickness" Value="1" />
+                                        </DataTrigger>
+                                    </Border.Triggers>
+                                    <Grid ColumnDefinitions="98,76,112,112,162,162,122,122,*" Padding="12,0,12,0">
+                                        <Label Grid.Column="0" Text="{Binding Emisor}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" Text="{Binding TextoPasajes}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="Center" />
+                                        <Label Grid.Column="2" Text="{Binding TextoEfectivo}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
+                                        <Label Grid.Column="3" Text="{Binding TextoYape}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
+                                        <Label Grid.Column="4" Text="{Binding TextoAdelantosPorCobrar}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
+                                        <Label Grid.Column="5" Text="{Binding TextoAdelantosRetenidos}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
+                                        <Label Grid.Column="6" Text="{Binding TextoDevoluciones}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
+                                        <Label Grid.Column="7" Text="{Binding TextoAnulados}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
+                                        <Label Grid.Column="8" Text="{Binding TextoTotalNeto}" FontFamily="InterSemiBold" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </Grid>
+            </Border>
+
+            <Label
+                Grid.Row="3"
+                Text="{Binding Generado}"
+                FontSize="12"
+                TextColor="{DynamicResource TextoSuave}"
+                Margin="0,14,0,0" />
+
+            <Button
+                Grid.Row="4"
+                Text="Ver detalle"
+                ImageSource="{AppThemeBinding Light=icono_documento_claro.png, Dark=icono_documento_oscuro.png}"
+                ContentLayout="Left,8"
+                WidthRequest="133"
+                HeightRequest="40"
+                Margin="0,19,0,0"
+                HorizontalOptions="Start"
+                FontFamily="InterSemiBold"
+                FontSize="14"
+                Command="{Binding VerDetalleCommand}"
+                IsEnabled="{Binding TieneSeleccion}"
+                BackgroundColor="{AppThemeBinding Light=#FFFFFF, Dark=#1A1E25}"
+                TextColor="{AppThemeBinding Light=#16181D, Dark=#F1F2F4}"
+                BorderColor="{DynamicResource BordeControl}"
+                BorderWidth="1"
+                CornerRadius="6"
+                Padding="16,0" />
+
+            <HorizontalStackLayout Grid.Row="5" Spacing="8" Margin="0,20,0,0">
+                <Path
+                    Data="{StaticResource IconoInfo}"
+                    WidthRequest="16"
+                    HeightRequest="16"
+                    Stroke="{DynamicResource TextoSuave}"
+                    VerticalOptions="Start" />
+                <Label
+                    Text="Los pasajes anulados no suman al total. Elija un emisor y pulse «Ver detalle» para ver los pasajes y pagos que lo componen."
+                    FontSize="12"
+                    TextColor="{DynamicResource TextoSuave}"
+                    LineBreakMode="WordWrap" />
+            </HorizontalStackLayout>
+        </Grid>
+
+        <Border
+            IsVisible="{Binding MensajeDeError, Converter={StaticResource TextoNoVacio}}"
+            Grid.Column="1"
+            Grid.Row="1"
+            Margin="24,8,24,0"
+            Padding="12,9"
+            VerticalOptions="Start"
+            BackgroundColor="{DynamicResource AcentoFondo}"
+            Stroke="{DynamicResource AcentoBorde}"
+            StrokeThickness="1"
+            StrokeShape="RoundRectangle 8">
+            <Label
+                Text="{Binding MensajeDeError}"
+                FontFamily="InterMedium"
+                FontSize="13"
+                TextColor="{DynamicResource Error}" />
+        </Border>
+    </Grid>
+</ContentPage>

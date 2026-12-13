@@ -46,7 +46,7 @@ public partial class CuentaEnLista : ObservableObject
                 return string.Empty;
             }
 
-            var hora = Cuenta.FinBloqueo!.Value.ToLocalTime();
+            var hora = Cuenta.FinBloqueo!.Value;
             return $"Se desbloquea sola a las {hora:HH:mm}";
         }
     }

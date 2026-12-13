@@ -10,6 +10,7 @@ public partial class InicioDeSesionViewModel : ObservableObject
 {
     private readonly ClienteApi _cliente;
     private readonly INavegacion _navegacion;
+    private readonly TemaServicio _tema;
 
     [ObservableProperty]
     private string nombreUsuario = string.Empty;
@@ -30,10 +31,14 @@ public partial class InicioDeSesionViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(PuedeIngresar))]
     private bool estaCargando;
 
-    public InicioDeSesionViewModel(ClienteApi cliente, INavegacion navegacion)
+    public InicioDeSesionViewModel(
+        ClienteApi cliente,
+        INavegacion navegacion,
+        TemaServicio tema)
     {
         _cliente = cliente ?? throw new ArgumentNullException(nameof(cliente));
         _navegacion = navegacion ?? throw new ArgumentNullException(nameof(navegacion));
+        _tema = tema ?? throw new ArgumentNullException(nameof(tema));
     }
 
     public bool PuedeIngresar => !EstaCargando;
@@ -82,7 +87,17 @@ public partial class InicioDeSesionViewModel : ObservableObject
 
             if (resultado.Cuenta is not null)
             {
-                await _navegacion.IrAlPanelAsync();
+                _tema.Aplicar(resultado.Cuenta.Tema);
+
+                if (_cliente.EsAdministrador)
+                {
+                    await _navegacion.IrAlPanelAsync();
+                }
+                else
+                {
+                    await _navegacion.IrARegistroDePasajeAsync();
+                }
+
                 return;
             }
 
@@ -98,18 +113,18 @@ public partial class InicioDeSesionViewModel : ObservableObject
         resultado.Rechazo switch
         {
             MotivoDeRechazo.DatosIncorrectos =>
-                "Usuario o contraseña incorrectos. Revise los datos y vuelva a intentarlo; después de 5 intentos fallidos, la cuenta se bloquea 3 minutos.",
+                "[SES-01] Usuario o contraseña incorrectos. Revise los datos y vuelva a intentarlo; después de 5 intentos fallidos, la cuenta se bloquea 3 minutos.",
             MotivoDeRechazo.CuentaBloqueada =>
-                $"La cuenta está bloqueada hasta las {HoraDe(resultado.FinBloqueo)} por 5 intentos fallidos. Espere a esa hora o pida a un Administrador que la desbloquee.",
+                $"[SES-02] La cuenta está bloqueada hasta las {HoraDe(resultado.FinBloqueo)} por 5 intentos fallidos. Espere a esa hora o pida a un Administrador que la desbloquee.",
             MotivoDeRechazo.CuentaDesactivada =>
-                "Esta cuenta está desactivada. Si debe usar el sistema, pida a un Administrador que la reactive.",
+                "[SES-03] Esta cuenta está desactivada. Si debe usar el sistema, pida a un Administrador que la reactive.",
             MotivoDeRechazo.SinInternet =>
-                "No hay conexión a internet, así que no se pudieron comprobar sus datos. Revise el wifi de la agencia; mientras tanto, emita con talonario y regístrelo después en «Registro diferido».",
+                "[CON-01] No hay conexión a internet, así que no se pudieron comprobar sus datos. Revise el wifi de la agencia; mientras tanto, emita con talonario y regístrelo después en «Registro diferido».",
             MotivoDeRechazo.ServidorNoResponde =>
-                "El servidor no responde, así que no se pudieron comprobar sus datos. Espere unos minutos y vuelva a intentarlo; si no vuelve, emita con talonario y avise al equipo de soporte.",
-            _ => "No se pudo iniciar sesión. Vuelva a intentarlo."
+                "[CON-02] El servidor no responde, así que no se pudieron comprobar sus datos. Espere unos minutos y vuelva a intentarlo; si no vuelve, emita con talonario y avise al equipo de soporte.",
+            _ => "[SES-01] No se pudo iniciar sesión. Vuelva a intentarlo."
         };
 
     private static string HoraDe(DateTime? fecha) =>
-        fecha?.ToLocalTime().ToString("HH:mm") ?? "la hora indicada";
+        fecha?.ToString("HH:mm") ?? "la hora indicada";
 }

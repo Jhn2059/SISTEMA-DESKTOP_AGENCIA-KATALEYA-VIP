@@ -1,0 +1,1322 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentPage
+    x:Class="Kataleya.Escritorio.Features.RegistroDePasaje.RegistroDePasajePage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:layout="clr-namespace:Kataleya.Escritorio.Components.Layout"
+    xmlns:components="clr-namespace:Kataleya.Escritorio.Components.Layout"
+    xmlns:ui="clr-namespace:Kataleya.Escritorio.UIHelpers.Behaviors"
+    xmlns:vm="clr-namespace:Kataleya.Escritorio.Features.RegistroDePasaje"
+    x:DataType="vm:RegistroDePasajeViewModel"
+    ui:CicloDeVidaDePagina.AlAparecer="{Binding CargarCommand}"
+    Shell.NavBarIsVisible="False">
+    <ContentPage.Resources>
+        <!-- Medidas y colores tomados del diseño IU-P03 (Penpot). -->
+        <Style x:Key="TarjetaDelRegistro" TargetType="Border">
+            <Setter Property="Padding" Value="20,16" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource Superficie}" />
+            <Setter Property="Stroke" Value="{DynamicResource Borde}" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 12" />
+        </Style>
+
+        <Style x:Key="TituloDeTarjeta" TargetType="Label">
+            <Setter Property="FontFamily" Value="InterSemiBold" />
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="TextColor" Value="{DynamicResource Texto}" />
+            <Setter Property="VerticalOptions" Value="Center" />
+        </Style>
+
+        <Style x:Key="EtiquetaDelRegistro" TargetType="Label">
+            <Setter Property="FontFamily" Value="InterMedium" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="TextColor" Value="{DynamicResource TextoSuave}" />
+        </Style>
+
+        <Style x:Key="ValorDelResumen" TargetType="Label">
+            <Setter Property="FontFamily" Value="InterRegular" />
+            <Setter Property="FontSize" Value="13" />
+            <Setter Property="TextColor" Value="{DynamicResource TextoSuave}" />
+        </Style>
+
+        <Style x:Key="CampoDelRegistro" TargetType="Border">
+            <Setter Property="HeightRequest" Value="36" />
+            <Setter Property="Padding" Value="12,0" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource Campo}" />
+            <Setter Property="Stroke" Value="{DynamicResource BordeControl}" />
+            <Setter Property="StrokeThickness" Value="1" />
+            <Setter Property="StrokeShape" Value="RoundRectangle 6" />
+        </Style>
+
+        <Style x:Key="CampoDelPasajero" TargetType="Border" BasedOn="{StaticResource CampoDelRegistro}">
+            <Style.Triggers>
+                <DataTrigger TargetType="Border" Binding="{Binding PasajeroCompleto}" Value="True">
+                    <Setter Property="BackgroundColor" Value="{DynamicResource CampoCompleto}" />
+                    <Setter Property="Stroke" Value="{DynamicResource CampoCompletoBorde}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="CampoDelAsiento" TargetType="Border" BasedOn="{StaticResource CampoDelRegistro}">
+            <Style.Triggers>
+                <DataTrigger TargetType="Border" Binding="{Binding ViajeCompleto}" Value="True">
+                    <Setter Property="BackgroundColor" Value="{DynamicResource CampoCompleto}" />
+                    <Setter Property="Stroke" Value="{DynamicResource CampoCompletoBorde}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="CampoDelCobro" TargetType="Border" BasedOn="{StaticResource CampoDelRegistro}">
+            <Style.Triggers>
+                <DataTrigger TargetType="Border" Binding="{Binding CobroCompleto}" Value="True">
+                    <Setter Property="BackgroundColor" Value="{DynamicResource CampoCompleto}" />
+                    <Setter Property="Stroke" Value="{DynamicResource CampoCompletoBorde}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="BotonDelRegistro" TargetType="Button">
+            <Setter Property="HeightRequest" Value="40" />
+            <Setter Property="Padding" Value="16,0" />
+            <Setter Property="CornerRadius" Value="8" />
+            <Setter Property="FontFamily" Value="InterSemiBold" />
+            <Setter Property="FontSize" Value="14" />
+            <Setter Property="BackgroundColor" Value="{DynamicResource Superficie}" />
+            <Setter Property="TextColor" Value="{DynamicResource Texto}" />
+            <Setter Property="BorderColor" Value="{DynamicResource BordeControl}" />
+            <Setter Property="BorderWidth" Value="1" />
+            <Style.Triggers>
+                <!-- Desactivado, como «Añadir integrante» con las unidades llenas. -->
+                <Trigger TargetType="Button" Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.45" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="BotonPrimarioDelRegistro" TargetType="Button" BasedOn="{StaticResource BotonDelRegistro}">
+            <Setter Property="BackgroundColor" Value="{DynamicResource BotonPrimario}" />
+            <Setter Property="TextColor" Value="{DynamicResource BotonPrimarioTexto}" />
+            <Setter Property="BorderWidth" Value="0" />
+        </Style>
+
+        <!-- Asiento del dibujo del vehículo: 62 × 62, respaldo abajo y marca arriba a la derecha. -->
+        <DataTemplate x:Key="PlantillaDeAsiento" x:DataType="vm:CeldaDeAsiento">
+            <Grid WidthRequest="62" HeightRequest="62">
+                <Border
+                    IsVisible="{Binding EsConductor}"
+                    BackgroundColor="#D1D5DB"
+                    Stroke="#9AA0A8"
+                    StrokeThickness="1.5"
+                    StrokeShape="RoundRectangle 8"
+                    SemanticProperties.Description="{Binding Descripcion}">
+                    <Grid>
+                        <Label
+                            Text="Cond."
+                            FontSize="11"
+                            TextColor="#4B5563"
+                            HorizontalOptions="Center"
+                            VerticalOptions="Center"
+                            Margin="0,0,0,4" />
+                        <BoxView
+                            WidthRequest="42"
+                            HeightRequest="6"
+                            CornerRadius="2"
+                            Color="#6B7280"
+                            Margin="0,0,0,4"
+                            HorizontalOptions="Center"
+                            VerticalOptions="End" />
+                    </Grid>
+                </Border>
+                <Border
+                    IsVisible="{Binding EsAsiento}"
+                    BackgroundColor="#FFFFFF"
+                    Stroke="#1F2329"
+                    StrokeThickness="1.5"
+                    StrokeShape="RoundRectangle 8"
+                    SemanticProperties.Description="{Binding Descripcion}">
+                    <Border.GestureRecognizers>
+                        <TapGestureRecognizer
+                            CommandParameter="{Binding .}"
+                            Tapped="AlTocarAsiento" />
+                    </Border.GestureRecognizers>
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding EstaOcupado}" Value="True">
+                            <Setter Property="BackgroundColor" Value="#EEF0F3" />
+                            <Setter Property="Stroke" Value="#D1D5DB" />
+                        </DataTrigger>
+                        <DataTrigger TargetType="Border" Binding="{Binding EstaSeleccionado}" Value="True">
+                            <Setter Property="BackgroundColor" Value="#2563EB" />
+                            <Setter Property="StrokeThickness" Value="0" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Grid>
+                        <Label
+                            Text="{Binding Texto}"
+                            FontFamily="InterSemiBold"
+                            FontSize="14"
+                            TextColor="#16181D"
+                            HorizontalOptions="Center"
+                            VerticalOptions="Center"
+                            Margin="0,0,0,4">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding EstaOcupado}" Value="True">
+                                    <Setter Property="TextColor" Value="#6B7280" />
+                                </DataTrigger>
+                                <DataTrigger TargetType="Label" Binding="{Binding EstaSeleccionado}" Value="True">
+                                    <Setter Property="TextColor" Value="#FFFFFF" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                        <BoxView
+                            WidthRequest="42"
+                            HeightRequest="6"
+                            CornerRadius="2"
+                            Color="#9AA0A8"
+                            Margin="0,0,0,4"
+                            HorizontalOptions="Center"
+                            VerticalOptions="End">
+                            <BoxView.Triggers>
+                                <DataTrigger TargetType="BoxView" Binding="{Binding EstaOcupado}" Value="True">
+                                    <Setter Property="Color" Value="#C4C8CE" />
+                                </DataTrigger>
+                                <DataTrigger TargetType="BoxView" Binding="{Binding EstaSeleccionado}" Value="True">
+                                    <Setter Property="Color" Value="#A6FFFFFF" />
+                                </DataTrigger>
+                            </BoxView.Triggers>
+                        </BoxView>
+                        <Path
+                            Data="{StaticResource IconoPersona}"
+                            WidthRequest="12"
+                            HeightRequest="12"
+                            StrokeThickness="1.5"
+                            Stroke="#6B7280"
+                            Margin="0,4,5,0"
+                            HorizontalOptions="End"
+                            VerticalOptions="Start"
+                            IsVisible="{Binding EstaOcupado}" />
+                        <Path
+                            Data="{StaticResource IconoCheck}"
+                            WidthRequest="11"
+                            HeightRequest="11"
+                            StrokeThickness="2"
+                            Stroke="#FFFFFF"
+                            Margin="0,5,5,0"
+                            HorizontalOptions="End"
+                            VerticalOptions="Start"
+                            IsVisible="{Binding EstaSeleccionado}" />
+                    </Grid>
+                </Border>
+            </Grid>
+        </DataTemplate>
+    </ContentPage.Resources>
+
+    <Grid
+        x:Name="Raiz"
+        ColumnDefinitions="232,*"
+        RowDefinitions="64,*,68,32"
+        BackgroundColor="{DynamicResource Fondo}">
+
+        <components:BarraLateral
+            x:Name="Lateral"
+            Grid.RowSpan="4"
+            OpcionActiva="registrar-pasaje"
+            EsAdministrador="{Binding EsAdministrador}"
+            OpcionSeleccionada="AlTocarOpcion"
+            CierreDeSesionSolicitado="AlSolicitarCierreDeSesion" />
+
+        <components:BarraSuperior
+            x:Name="Superior"
+            Grid.Column="1"
+            MenuSolicitado="AlSolicitarMenu"
+            CuentaSolicitada="AlSolicitarMenuDeCuenta" />
+
+        <Image
+            Grid.Column="1"
+            Grid.Row="1"
+            Grid.RowSpan="2"
+            Source="{AppThemeBinding Light=fondo_claro.png, Dark=fondo_oscuro.png}"
+            Aspect="AspectFill"
+            InputTransparent="True"
+            SemanticProperties.Description="" />
+        <Grid
+            Grid.Column="1"
+            Grid.Row="1"
+            Grid.RowSpan="2"
+            WidthRequest="430"
+            HeightRequest="291"
+            Margin="0,0,12,32"
+            HorizontalOptions="End"
+            VerticalOptions="End"
+            IsClippedToBounds="True"
+            Opacity="0.35"
+            InputTransparent="True">
+            <Image
+                Source="camioneta.png"
+                WidthRequest="430"
+                HeightRequest="322.5"
+                Aspect="Fill"
+                TranslationY="-24.4"
+                VerticalOptions="Start"
+                InputTransparent="True" />
+        </Grid>
+
+        <Grid
+            Grid.Column="1"
+            Grid.Row="1"
+            Padding="24,8,24,8"
+            RowDefinitions="44,*"
+            RowSpacing="8">
+
+            <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="20">
+                <Label
+                    Text="Registro de pasaje"
+                    Style="{StaticResource TituloDePagina}"
+                    FontSize="24"
+                    VerticalOptions="Center" />
+
+                <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">
+                    <Border
+                        WidthRequest="204"
+                        HeightRequest="44"
+                        Padding="16,0"
+                        BackgroundColor="{DynamicResource BotonPrimario}"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 8">
+                        <HorizontalStackLayout Spacing="10" VerticalOptions="Center">
+                            <Path
+                                Data="{StaticResource IconoPersona}"
+                                WidthRequest="20"
+                                HeightRequest="20"
+                                Stroke="{DynamicResource BotonPrimarioTexto}"
+                                VerticalOptions="Center" />
+                            <Label
+                                Text="Pasajero individual"
+                                FontFamily="InterSemiBold"
+                                FontSize="15"
+                                TextColor="{DynamicResource BotonPrimarioTexto}"
+                                VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                    </Border>
+                    <Button
+                        Text="Grupo o familia"
+                        ImageSource="{AppThemeBinding Light=icono_usuarios_claro.png, Dark=icono_usuarios_oscuro.png}"
+                        ContentLayout="Left,10"
+                        Command="{Binding IrAlRegistroDeGrupoCommand}"
+                        WidthRequest="204"
+                        HeightRequest="44"
+                        Padding="16,0"
+                        FontFamily="InterSemiBold"
+                        FontSize="15"
+                        CornerRadius="8"
+                        BackgroundColor="{DynamicResource Superficie}"
+                        TextColor="{DynamicResource Texto}"
+                        BorderColor="{DynamicResource BordeControl}"
+                        BorderWidth="1.5"
+                        VerticalOptions="Center" />
+                </HorizontalStackLayout>
+
+                <HorizontalStackLayout
+                    Grid.Column="2"
+                    Spacing="8"
+                    HorizontalOptions="End"
+                    VerticalOptions="Center">
+                    <Border
+                        WidthRequest="28"
+                        HeightRequest="28"
+                        BackgroundColor="{DynamicResource BotonPrimario}"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 14">
+                        <Border.Triggers>
+                            <DataTrigger TargetType="Border" Binding="{Binding EsPaso2}" Value="True">
+                                <Setter Property="BackgroundColor" Value="#15803D" />
+                            </DataTrigger>
+                        </Border.Triggers>
+                        <Grid>
+                            <Label
+                                Text="1"
+                                FontFamily="InterSemiBold"
+                                FontSize="14"
+                                TextColor="{DynamicResource BotonPrimarioTexto}"
+                                HorizontalTextAlignment="Center"
+                                VerticalTextAlignment="Center"
+                                IsVisible="{Binding EsPaso1}" />
+                            <Path
+                                Data="{StaticResource IconoCheck}"
+                                WidthRequest="12"
+                                HeightRequest="12"
+                                StrokeThickness="2"
+                                Stroke="#FFFFFF"
+                                HorizontalOptions="Center"
+                                VerticalOptions="Center"
+                                IsVisible="{Binding EsPaso2}" />
+                        </Grid>
+                    </Border>
+                    <Label
+                        Text="Pasajero y viaje"
+                        FontFamily="InterSemiBold"
+                        FontSize="14"
+                        TextColor="{DynamicResource Texto}"
+                        VerticalOptions="Center">
+                        <Label.Triggers>
+                            <DataTrigger TargetType="Label" Binding="{Binding EsPaso2}" Value="True">
+                                <Setter Property="FontFamily" Value="InterRegular" />
+                            </DataTrigger>
+                        </Label.Triggers>
+                    </Label>
+                    <BoxView
+                        Margin="18,0,2,0"
+                        WidthRequest="28"
+                        HeightRequest="2"
+                        Color="{DynamicResource BordeControl}"
+                        VerticalOptions="Center" />
+                    <Border
+                        WidthRequest="28"
+                        HeightRequest="28"
+                        BackgroundColor="Transparent"
+                        Stroke="{DynamicResource BordeControl}"
+                        StrokeThickness="1.5"
+                        StrokeShape="RoundRectangle 14">
+                        <Border.Triggers>
+                            <DataTrigger TargetType="Border" Binding="{Binding EsPaso2}" Value="True">
+                                <Setter Property="BackgroundColor" Value="{DynamicResource BotonPrimario}" />
+                                <Setter Property="StrokeThickness" Value="0" />
+                            </DataTrigger>
+                        </Border.Triggers>
+                        <Label
+                            Text="2"
+                            FontFamily="InterSemiBold"
+                            FontSize="14"
+                            TextColor="{DynamicResource TextoSuave}"
+                            HorizontalTextAlignment="Center"
+                            VerticalTextAlignment="Center">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding EsPaso2}" Value="True">
+                                    <Setter Property="TextColor" Value="{DynamicResource BotonPrimarioTexto}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                    </Border>
+                    <Label
+                        Text="Asiento"
+                        FontSize="14"
+                        TextColor="{DynamicResource TextoSuave}"
+                        VerticalOptions="Center">
+                        <Label.Triggers>
+                            <DataTrigger TargetType="Label" Binding="{Binding EsPaso2}" Value="True">
+                                <Setter Property="FontFamily" Value="InterSemiBold" />
+                                <Setter Property="TextColor" Value="{DynamicResource Texto}" />
+                            </DataTrigger>
+                        </Label.Triggers>
+                    </Label>
+                </HorizontalStackLayout>
+            </Grid>
+
+            <ScrollView Grid.Row="1" VerticalScrollBarVisibility="Never">
+                <Grid
+                    ColumnDefinitions="700*,16,370*"
+                    RowDefinitions="Auto,*">
+
+                    <VerticalStackLayout Grid.ColumnSpan="3">
+                        <Border
+                            IsVisible="{Binding MensajeDeError, Converter={StaticResource TextoNoVacio}}"
+                            Margin="0,0,0,8"
+                            Padding="12,9"
+                            BackgroundColor="{DynamicResource AcentoFondo}"
+                            Stroke="{DynamicResource AcentoBorde}"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 8">
+                            <Label
+                                Text="{Binding MensajeDeError}"
+                                FontFamily="InterMedium"
+                                FontSize="13"
+                                TextColor="{DynamicResource PeligroTexto}" />
+                        </Border>
+
+                    </VerticalStackLayout>
+
+                    <!-- Columna izquierda: paso 1 (Pasajero y Viaje) o paso 2 (Asiento) -->
+                    <Grid Grid.Row="1" RowDefinitions="Auto,*" RowSpacing="8">
+                        <Border
+                            IsVisible="{Binding EsPaso1}"
+                            MinimumHeightRequest="248"
+                            Style="{StaticResource TarjetaDelRegistro}">
+                            <Border.Triggers>
+                                <DataTrigger
+                                    TargetType="Border"
+                                    Binding="{Binding PasajeroCompleto}"
+                                    Value="True">
+                                    <Setter Property="BackgroundColor" Value="{DynamicResource ExitoFondo}" />
+                                    <Setter Property="Stroke" Value="{DynamicResource ExitoBorde}" />
+                                    <Setter Property="StrokeThickness" Value="1.5" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <VerticalStackLayout Spacing="0">
+                                <Grid ColumnDefinitions="*,Auto" HeightRequest="20">
+                                    <Label Text="Pasajero" Style="{StaticResource TituloDeTarjeta}" />
+                                    <HorizontalStackLayout
+                                        Grid.Column="1"
+                                        Spacing="4"
+                                        IsVisible="{Binding PasajeroCompleto}">
+                                        <Path
+                                            Data="{StaticResource IconoCheckCirculo}"
+                                            WidthRequest="18"
+                                            HeightRequest="18"
+                                            Stroke="{AppThemeBinding Light=#16A34A, Dark=#22C55E}"
+                                            VerticalOptions="Center" />
+                                        <Label
+                                            Text="Completo"
+                                            FontFamily="InterSemiBold"
+                                            FontSize="14"
+                                            TextColor="{DynamicResource Exito}"
+                                            VerticalOptions="Center" />
+                                    </HorizontalStackLayout>
+                                </Grid>
+
+                                <Grid
+                                    Margin="0,16,0,0"
+                                    ColumnDefinitions="300*,120*,216*"
+                                    ColumnSpacing="12">
+                                    <VerticalStackLayout Spacing="6">
+                                        <Label Style="{StaticResource EtiquetaDelRegistro}">
+                                            <Label.FormattedText>
+                                                <FormattedString>
+                                                    <Span Text="Nombre " />
+                                                    <Span Text="*" TextColor="{DynamicResource Peligro}" />
+                                                </FormattedString>
+                                            </Label.FormattedText>
+                                        </Label>
+                                        <Border Style="{StaticResource CampoDelPasajero}">
+                                            <Border.Triggers>
+                                                <DataTrigger
+                                                    TargetType="Border"
+                                                    Binding="{Binding ErrorNombre, Converter={StaticResource TextoNoVacio}}"
+                                                    Value="True">
+                                                    <Setter Property="Stroke" Value="{DynamicResource Peligro}" />
+                                                    <Setter Property="StrokeThickness" Value="1.5" />
+                                                </DataTrigger>
+                                            </Border.Triggers>
+                                            <Entry
+                                                Text="{Binding NombrePasajero}"
+                                                Placeholder="Nombre Apellido"
+                                                HeightRequest="36" />
+                                        </Border>
+                                        <HorizontalStackLayout
+                                            Spacing="6"
+                                            IsVisible="{Binding ErrorNombre, Converter={StaticResource TextoNoVacio}}">
+                                            <Path
+                                                Data="{StaticResource IconoAlerta}"
+                                                WidthRequest="14"
+                                                HeightRequest="14"
+                                                Stroke="{DynamicResource Peligro}"
+                                                VerticalOptions="Center" />
+                                            <Label Text="{Binding ErrorNombre}" Style="{StaticResource TextoDeError}" />
+                                        </HorizontalStackLayout>
+                                    </VerticalStackLayout>
+
+                                    <VerticalStackLayout Grid.Column="1" Spacing="6">
+                                        <Label Style="{StaticResource EtiquetaDelRegistro}">
+                                            <Label.FormattedText>
+                                                <FormattedString>
+                                                    <Span Text="Documento " />
+                                                    <Span Text="*" TextColor="{DynamicResource Peligro}" />
+                                                </FormattedString>
+                                            </Label.FormattedText>
+                                        </Label>
+                                        <Border Style="{StaticResource CampoDelPasajero}" Padding="4,0">
+                                            <Picker
+                                                ItemsSource="{Binding TiposDeDocumento}"
+                                                ItemDisplayBinding="{Binding Nombre}"
+                                                SelectedItem="{Binding TipoDocumentoSeleccionado}" />
+                                        </Border>
+                                    </VerticalStackLayout>
+
+                                    <VerticalStackLayout Grid.Column="2" Spacing="6">
+                                        <Label Style="{StaticResource EtiquetaDelRegistro}">
+                                            <Label.FormattedText>
+                                                <FormattedString>
+                                                    <Span Text="N.º de documento " />
+                                                    <Span Text="*" TextColor="{DynamicResource Peligro}" />
+                                                </FormattedString>
+                                            </Label.FormattedText>
+                                        </Label>
+                                        <Border Style="{StaticResource CampoDelPasajero}">
+                                            <Border.Triggers>
+                                                <DataTrigger
+                                                    TargetType="Border"
+                                                    Binding="{Binding ErrorDocumento, Converter={StaticResource TextoNoVacio}}"
+                                                    Value="True">
+                                                    <Setter Property="Stroke" Value="{DynamicResource Peligro}" />
+                                                    <Setter Property="StrokeThickness" Value="1.5" />
+                                                </DataTrigger>
+                                            </Border.Triggers>
+                                            <Entry
+                                                Text="{Binding NumeroDocumento}"
+                                                Placeholder="12345678"
+                                                HeightRequest="36" />
+                                        </Border>
+                                        <HorizontalStackLayout
+                                            Spacing="6"
+                                            IsVisible="{Binding ErrorDocumento, Converter={StaticResource TextoNoVacio}}">
+                                            <Path
+                                                Data="{StaticResource IconoAlerta}"
+                                                WidthRequest="14"
+                                                HeightRequest="14"
+                                                Stroke="{DynamicResource Peligro}"
+                                                VerticalOptions="Center" />
+                                            <Label Text="{Binding ErrorDocumento}" Style="{StaticResource TextoDeError}" />
+                                        </HorizontalStackLayout>
+                                    </VerticalStackLayout>
+                                </Grid>
+
+                                <Grid
+                                    Margin="0,14,0,0"
+                                    ColumnDefinitions="200,*"
+                                    ColumnSpacing="12">
+                                    <VerticalStackLayout Spacing="6">
+                                        <Label Text="Teléfono (opcional)" Style="{StaticResource EtiquetaDelRegistro}" />
+                                        <Border Style="{StaticResource CampoDelPasajero}">
+                                            <Entry
+                                                Text="{Binding Celular}"
+                                                Placeholder="9XX XXX XXX"
+                                                Keyboard="Telephone"
+                                                HeightRequest="36" />
+                                        </Border>
+                                    </VerticalStackLayout>
+                                    <!-- La casilla de Windows reserva 120 px; el texto va encima, junto a la casilla, como en el diseño. -->
+                                    <Grid
+                                        Grid.Column="1"
+                                        HeightRequest="36"
+                                        VerticalOptions="End">
+                                        <CheckBox
+                                            IsChecked="{Binding EsMenor}"
+                                            Color="{DynamicResource BordeControl}"
+                                            HorizontalOptions="Start"
+                                            VerticalOptions="Center" />
+                                        <Label
+                                            Margin="30,0,0,0"
+                                            Text="Menor sin sus padres"
+                                            FontSize="14"
+                                            TextColor="{DynamicResource Texto}"
+                                            InputTransparent="True"
+                                            VerticalOptions="Center" />
+                                    </Grid>
+                                </Grid>
+
+                                <Label
+                                    Margin="0,6,0,0"
+                                    Text="{Binding ErrorCelular}"
+                                    Style="{StaticResource TextoDeError}"
+                                    IsVisible="{Binding ErrorCelular, Converter={StaticResource TextoNoVacio}}" />
+
+                                <Label
+                                    Margin="0,18,0,0"
+                                    Text="Si se marca, aquí se piden el nombre del padre, el de la madre y el motivo del viaje."
+                                    FontSize="12"
+                                    TextColor="{DynamicResource TextoSuave}" />
+
+                                <VerticalStackLayout
+                                    Margin="0,12,0,0"
+                                    Spacing="8"
+                                    IsVisible="{Binding MostrarCamposDeMenor}">
+                                    <Border
+                                        Padding="10,8"
+                                        BackgroundColor="{DynamicResource AdvertenciaFondo}"
+                                        Stroke="{DynamicResource AdvertenciaBorde}"
+                                        StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 6">
+                                        <Label
+                                            Text="Complete el nombre del padre o la madre y el motivo del viaje."
+                                            FontSize="12"
+                                            TextColor="{DynamicResource AdvertenciaTexto}" />
+                                    </Border>
+                                    <Border Style="{StaticResource CampoDelPasajero}">
+                                        <Entry
+                                            Text="{Binding NombrePadreMadre}"
+                                            Placeholder="Nombre del padre o la madre"
+                                            HeightRequest="36" />
+                                    </Border>
+                                    <Border Style="{StaticResource CampoDelPasajero}">
+                                        <Entry
+                                            Text="{Binding MotivoMenor}"
+                                            Placeholder="Motivo por el que viaja sin el padre o la madre"
+                                            HeightRequest="36" />
+                                    </Border>
+                                </VerticalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Border
+                            Grid.Row="1"
+                            IsVisible="{Binding EsPaso1}"
+                            MinimumHeightRequest="280"
+                            Style="{StaticResource TarjetaDelRegistro}">
+                            <VerticalStackLayout Spacing="0">
+                                <Label Text="Viaje" Style="{StaticResource TituloDeTarjeta}" HeightRequest="20" />
+
+                                <Grid
+                                    Margin="0,16,0,0"
+                                    ColumnDefinitions="160*,180*,160*,124*"
+                                    ColumnSpacing="12">
+                                    <VerticalStackLayout Spacing="6">
+                                        <Label Style="{StaticResource EtiquetaDelRegistro}">
+                                            <Label.FormattedText>
+                                                <FormattedString>
+                                                    <Span Text="Origen " />
+                                                    <Span Text="*" TextColor="{DynamicResource Peligro}" />
+                                                </FormattedString>
+                                            </Label.FormattedText>
+                                        </Label>
+                                        <Border Style="{StaticResource CampoDelRegistro}" Padding="4,0">
+                                            <Picker
+                                                ItemsSource="{Binding Sentidos}"
+                                                ItemDisplayBinding="{Binding Origen}"
+                                                SelectedItem="{Binding SentidoSeleccionado}"
+                                                SelectedIndexChanged="AlCambiarSentido" />
+                                        </Border>
+                                    </VerticalStackLayout>
+
+                                    <VerticalStackLayout Grid.Column="1" Spacing="6">
+                                        <Label Style="{StaticResource EtiquetaDelRegistro}">
+                                            <Label.FormattedText>
+                                                <FormattedString>
+                                                    <Span Text="Destino " />
+                                                    <Span Text="*" TextColor="{DynamicResource Peligro}" />
+                                                </FormattedString>
+                                            </Label.FormattedText>
+                                        </Label>
+                                        <Border Style="{StaticResource CampoDelRegistro}" Padding="4,0">
+                                            <Picker
+                                                ItemsSource="{Binding Sentidos}"
+                                                ItemDisplayBinding="{Binding Destino}"
+                                                SelectedItem="{Binding SentidoSeleccionado}" />
+                                        </Border>
+                                    </VerticalStackLayout>
+
+                                    <VerticalStackLayout Grid.Column="2" Spacing="6">
+                                        <Label Style="{StaticResource EtiquetaDelRegistro}">
+                                            <Label.FormattedText>
+                                                <FormattedString>
+                                                    <Span Text="Fecha de salida " />
+                                                    <Span Text="*" TextColor="{DynamicResource Peligro}" />
+                                                </FormattedString>
+                                            </Label.FormattedText>
+                                        </Label>
+                                        <Border Style="{StaticResource CampoDelRegistro}" Padding="4,0">
+                                            <DatePicker
+                                                Date="{Binding FechaSalida}"
+                                                Format="dd/MM/yyyy"
+                                                DateSelected="AlCambiarFecha"
+                                                TextColor="{DynamicResource Texto}"
+                                                BackgroundColor="Transparent"
+                                                FontSize="14"
+                                                HeightRequest="36" />
+                                        </Border>
+                                    </VerticalStackLayout>
+
+                                    <VerticalStackLayout Grid.Column="3" Spacing="6">
+                                        <Label Style="{StaticResource EtiquetaDelRegistro}">
+                                            <Label.FormattedText>
+                                                <FormattedString>
+                                                    <Span Text="Horario " />
+                                                    <Span Text="*" TextColor="{DynamicResource Peligro}" />
+                                                </FormattedString>
+                                            </Label.FormattedText>
+                                        </Label>
+                                        <Border Style="{StaticResource CampoDelRegistro}" Padding="4,0">
+                                            <Picker
+                                                ItemsSource="{Binding Horas}"
+                                                ItemDisplayBinding="{Binding Texto}"
+                                                SelectedItem="{Binding HoraSeleccionada}"
+                                                SelectedIndexChanged="AlCambiarHora" />
+                                        </Border>
+                                    </VerticalStackLayout>
+                                </Grid>
+
+                                <HorizontalStackLayout Margin="0,12,0,0" Spacing="6">
+                                    <Path
+                                        Data="{StaticResource IconoInfo}"
+                                        WidthRequest="16"
+                                        HeightRequest="16"
+                                        Stroke="{DynamicResource TextoSuave}"
+                                        VerticalOptions="Center" />
+                                    <Label
+                                        Text="Hasta 7 días de anticipación. Origen y destino no pueden ser el mismo lugar."
+                                        FontSize="12"
+                                        TextColor="{DynamicResource TextoSuave}"
+                                        VerticalOptions="Center" />
+                                </HorizontalStackLayout>
+
+                                <HorizontalStackLayout Margin="0,12,0,0" Spacing="10" IsVisible="{Binding EstaCargando}">
+                                    <ActivityIndicator IsRunning="{Binding EstaCargando}" HeightRequest="18" WidthRequest="18" />
+                                    <Label
+                                        Text="Consultando la salida y los asientos…"
+                                        FontSize="12"
+                                        TextColor="{DynamicResource TextoSuave}"
+                                        VerticalOptions="Center" />
+                                </HorizontalStackLayout>
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <!-- Paso 2: Asiento -->
+                        <Border
+                            Grid.RowSpan="2"
+                            IsVisible="{Binding EsPaso2}"
+                            MinimumHeightRequest="536"
+                            Style="{StaticResource TarjetaDelRegistro}">
+                            <Border.Triggers>
+                                <DataTrigger
+                                    TargetType="Border"
+                                    Binding="{Binding ViajeCompleto}"
+                                    Value="True">
+                                    <Setter Property="BackgroundColor" Value="{DynamicResource ExitoFondo}" />
+                                    <Setter Property="Stroke" Value="{DynamicResource ExitoBorde}" />
+                                    <Setter Property="StrokeThickness" Value="1.5" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Grid ColumnDefinitions="260,20,1,*" RowDefinitions="20,*" RowSpacing="16">
+                                <HorizontalStackLayout Spacing="0">
+                                    <Label Text="Asiento" Style="{StaticResource TituloDeTarjeta}" WidthRequest="168" />
+                                    <HorizontalStackLayout Spacing="4" IsVisible="{Binding ViajeCompleto}">
+                                        <Path
+                                            Data="{StaticResource IconoCheckCirculo}"
+                                            WidthRequest="18"
+                                            HeightRequest="18"
+                                            Stroke="{AppThemeBinding Light=#16A34A, Dark=#22C55E}"
+                                            VerticalOptions="Center" />
+                                        <Label
+                                            Text="Completo"
+                                            FontFamily="InterSemiBold"
+                                            FontSize="14"
+                                            TextColor="{DynamicResource Exito}"
+                                            VerticalOptions="Center" />
+                                    </HorizontalStackLayout>
+                                </HorizontalStackLayout>
+
+                                <VerticalStackLayout Grid.Row="1" Spacing="0">
+                                    <Label Style="{StaticResource EtiquetaDelRegistro}">
+                                        <Label.FormattedText>
+                                            <FormattedString>
+                                                <Span Text="Unidad de la salida " />
+                                                <Span Text="*" TextColor="{DynamicResource Peligro}" />
+                                            </FormattedString>
+                                        </Label.FormattedText>
+                                    </Label>
+                                    <Border Margin="0,6,0,0" Style="{StaticResource CampoDelAsiento}" Padding="4,0">
+                                        <Picker
+                                            ItemsSource="{Binding Unidades}"
+                                            ItemDisplayBinding="{Binding Texto}"
+                                            SelectedItem="{Binding UnidadSeleccionada}" />
+                                    </Border>
+
+                                    <Button
+                                        Margin="0,14,0,0"
+                                        Text="Abrir otra unidad"
+                                        ImageSource="{AppThemeBinding Light=icono_mas_claro.png, Dark=icono_mas_oscuro.png}"
+                                        ContentLayout="Left,8"
+                                        Command="{Binding AbrirUnidadCommand}"
+                                        IsEnabled="{Binding PuedeAbrirUnidad}"
+                                        Style="{StaticResource BotonDelRegistro}"
+                                        MinimumWidthRequest="173"
+                                        HorizontalOptions="Start" />
+
+                                    <Border
+                                        Margin="0,16,0,0"
+                                        HeightRequest="44"
+                                        Padding="12,0"
+                                        BackgroundColor="{DynamicResource CampoCompleto}"
+                                        Stroke="{DynamicResource ExitoBorde}"
+                                        StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 8">
+                                        <Border.Triggers>
+                                            <DataTrigger TargetType="Border" Binding="{Binding ViajeCompleto}" Value="False">
+                                                <Setter Property="Stroke" Value="{DynamicResource Borde}" />
+                                            </DataTrigger>
+                                        </Border.Triggers>
+                                        <HorizontalStackLayout Spacing="8">
+                                            <Path
+                                                Data="{StaticResource IconoCheckCirculo}"
+                                                WidthRequest="20"
+                                                HeightRequest="20"
+                                                Stroke="{AppThemeBinding Light=#16A34A, Dark=#22C55E}"
+                                                IsVisible="{Binding ViajeCompleto}"
+                                                VerticalOptions="Center" />
+                                            <Label
+                                                Text="{Binding TextoAsientoElegido}"
+                                                FontFamily="InterSemiBold"
+                                                FontSize="14"
+                                                TextColor="{DynamicResource Exito}"
+                                                VerticalOptions="Center">
+                                                <Label.Triggers>
+                                                    <DataTrigger TargetType="Label" Binding="{Binding ViajeCompleto}" Value="False">
+                                                        <Setter Property="TextColor" Value="{DynamicResource TextoSuave}" />
+                                                        <Setter Property="FontFamily" Value="InterRegular" />
+                                                        <Setter Property="FontSize" Value="13" />
+                                                    </DataTrigger>
+                                                </Label.Triggers>
+                                            </Label>
+                                        </HorizontalStackLayout>
+                                    </Border>
+
+                                    <Label
+                                        Margin="0,6,0,0"
+                                        Text="{Binding ErrorAsiento}"
+                                        Style="{StaticResource TextoDeError}"
+                                        IsVisible="{Binding ErrorAsiento, Converter={StaticResource TextoNoVacio}}" />
+
+                                    <Label Margin="0,24,0,0" Text="Leyenda" Style="{StaticResource EtiquetaDelRegistro}" />
+                                    <VerticalStackLayout Margin="0,10,0,0" Spacing="10">
+                                        <HorizontalStackLayout Spacing="8">
+                                            <Border
+                                                WidthRequest="18"
+                                                HeightRequest="18"
+                                                BackgroundColor="{DynamicResource Superficie}"
+                                                Stroke="{DynamicResource BordeControl}"
+                                                StrokeThickness="1.5"
+                                                StrokeShape="RoundRectangle 4" />
+                                            <Label Text="Libre" FontSize="13" TextColor="{DynamicResource Texto}" VerticalOptions="Center" />
+                                        </HorizontalStackLayout>
+                                        <HorizontalStackLayout Spacing="8">
+                                            <Border
+                                                WidthRequest="18"
+                                                HeightRequest="18"
+                                                BackgroundColor="{DynamicResource BarraOcupacion}"
+                                                Stroke="{DynamicResource TextoTenue}"
+                                                StrokeThickness="1.5"
+                                                StrokeShape="RoundRectangle 4" />
+                                            <Label Text="Ocupado" FontSize="13" TextColor="{DynamicResource Texto}" VerticalOptions="Center" />
+                                        </HorizontalStackLayout>
+                                        <HorizontalStackLayout Spacing="8">
+                                            <Border
+                                                WidthRequest="18"
+                                                HeightRequest="18"
+                                                BackgroundColor="#2563EB"
+                                                StrokeThickness="0"
+                                                StrokeShape="RoundRectangle 4" />
+                                            <Label Text="Elegido" FontSize="13" TextColor="{DynamicResource Texto}" VerticalOptions="Center" />
+                                        </HorizontalStackLayout>
+                                    </VerticalStackLayout>
+                                    <Label
+                                        Margin="0,20,0,0"
+                                        Text="Clic en un asiento libre, o flechas y Enter."
+                                        FontSize="12"
+                                        TextColor="{DynamicResource TextoSuave}" />
+                                </VerticalStackLayout>
+
+                                <BoxView
+                                    Grid.Column="2"
+                                    Grid.Row="1"
+                                    Margin="0,0,0,8"
+                                    WidthRequest="1"
+                                    Color="{DynamicResource Borde}"
+                                    VerticalOptions="Fill">
+                                    <BoxView.Triggers>
+                                        <DataTrigger TargetType="BoxView" Binding="{Binding ViajeCompleto}" Value="True">
+                                            <Setter Property="Color" Value="{DynamicResource ExitoBorde}" />
+                                        </DataTrigger>
+                                    </BoxView.Triggers>
+                                </BoxView>
+
+                                <!-- Auto de 4: carrocería del diseño con los asientos encima -->
+                                <Grid
+                                    Grid.Column="3"
+                                    Grid.Row="1"
+                                    Margin="0,1,0,0"
+                                    WidthRequest="311"
+                                    HeightRequest="434"
+                                    HorizontalOptions="Center"
+                                    VerticalOptions="Start"
+                                    IsVisible="{Binding MostrarCarroceriaDeAuto}">
+                                    <Image
+                                        Source="vehiculo_auto_de_4.png"
+                                        WidthRequest="311"
+                                        HeightRequest="434"
+                                        Aspect="Fill"
+                                        InputTransparent="True" />
+                                    <VerticalStackLayout
+                                        Margin="52,162,0,0"
+                                        Spacing="20"
+                                        BindableLayout.ItemsSource="{Binding FilasDeAsientos}">
+                                        <BindableLayout.ItemTemplate>
+                                            <DataTemplate x:DataType="vm:FilaDeAsientos">
+                                                <HorizontalStackLayout
+                                                    Spacing="11"
+                                                    BindableLayout.ItemsSource="{Binding Celdas}"
+                                                    BindableLayout.ItemTemplate="{StaticResource PlantillaDeAsiento}" />
+                                            </DataTemplate>
+                                        </BindableLayout.ItemTemplate>
+                                    </VerticalStackLayout>
+                                </Grid>
+
+                                <!-- Otros vehículos: distribución de la base de datos -->
+                                <VerticalStackLayout
+                                    Grid.Column="3"
+                                    Grid.Row="1"
+                                    Spacing="8"
+                                    HorizontalOptions="Center"
+                                    VerticalOptions="Start"
+                                    IsVisible="{Binding MostrarMapaGenerico}">
+                                    <Label
+                                        Text="{Binding TipoVehiculoSeleccionado.Nombre, StringFormat='Vehículo: {0}'}"
+                                        FontFamily="InterSemiBold"
+                                        FontSize="13"
+                                        TextColor="{DynamicResource TextoSuave}"
+                                        HorizontalOptions="Center" />
+                                    <Border
+                                        Padding="20,16"
+                                        BackgroundColor="#E5E7EB"
+                                        Stroke="#6B7280"
+                                        StrokeThickness="1"
+                                        StrokeShape="RoundRectangle 36,36,14,14"
+                                        HorizontalOptions="Center">
+                                        <VerticalStackLayout
+                                            Spacing="8"
+                                            BindableLayout.ItemsSource="{Binding FilasDeAsientos}">
+                                            <BindableLayout.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:FilaDeAsientos">
+                                                    <HorizontalStackLayout
+                                                        Spacing="8"
+                                                        BindableLayout.ItemsSource="{Binding Celdas}"
+                                                        BindableLayout.ItemTemplate="{StaticResource PlantillaDeAsiento}" />
+                                                </DataTemplate>
+                                            </BindableLayout.ItemTemplate>
+                                        </VerticalStackLayout>
+                                    </Border>
+                                </VerticalStackLayout>
+                            </Grid>
+                        </Border>
+                    </Grid>
+
+                    <!-- Columna derecha: Resumen e Importe y cobro -->
+                    <Grid Grid.Row="1" Grid.Column="2" RowDefinitions="Auto,*" RowSpacing="8">
+                        <Border
+                            MinimumHeightRequest="212"
+                            Style="{StaticResource TarjetaDelRegistro}">
+                            <VerticalStackLayout Spacing="0">
+                                <Label Text="Resumen" Style="{StaticResource TituloDeTarjeta}" HeightRequest="20" />
+
+                                <Grid Margin="0,16,0,0" ColumnDefinitions="20,*,Auto" ColumnSpacing="12" HeightRequest="40">
+                                    <Path
+                                        Data="{StaticResource IconoPersona}"
+                                        WidthRequest="20"
+                                        HeightRequest="20"
+                                        Stroke="{DynamicResource TextoSuave}"
+                                        VerticalOptions="Center" />
+                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Start">
+                                        <Label Text="Pasajero" FontSize="13" TextColor="{DynamicResource TextoSuave}" />
+                                        <Label
+                                            Text="{Binding TextoResumenPasajero}"
+                                            Style="{StaticResource ValorDelResumen}"
+                                            LineBreakMode="TailTruncation">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding PasajeroCompleto}" Value="True">
+                                                    <Setter Property="FontFamily" Value="InterSemiBold" />
+                                                    <Setter Property="TextColor" Value="{DynamicResource Texto}" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                    </VerticalStackLayout>
+                                    <Path
+                                        Grid.Column="2"
+                                        Data="{StaticResource IconoCheckCirculo}"
+                                        WidthRequest="18"
+                                        HeightRequest="18"
+                                        Stroke="{AppThemeBinding Light=#16A34A, Dark=#22C55E}"
+                                        IsVisible="{Binding PasajeroCompleto}"
+                                        VerticalOptions="Center" />
+                                </Grid>
+
+                                <BoxView Margin="0,6,0,0" HeightRequest="1" Color="{DynamicResource Borde}" />
+
+                                <Grid Margin="0,5,0,0" ColumnDefinitions="20,*,Auto" ColumnSpacing="12" HeightRequest="40">
+                                    <Path
+                                        Data="{StaticResource IconoBus}"
+                                        WidthRequest="20"
+                                        HeightRequest="20"
+                                        Stroke="{DynamicResource TextoSuave}"
+                                        VerticalOptions="Center" />
+                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Start">
+                                        <Label Text="Viaje" FontSize="13" TextColor="{DynamicResource TextoSuave}" />
+                                        <Label
+                                            Text="{Binding TextoResumenSalida}"
+                                            Style="{StaticResource ValorDelResumen}"
+                                            LineBreakMode="TailTruncation">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding EsPaso2}" Value="True">
+                                                    <Setter Property="FontFamily" Value="InterSemiBold" />
+                                                    <Setter Property="TextColor" Value="{DynamicResource Texto}" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                    </VerticalStackLayout>
+                                    <Path
+                                        Grid.Column="2"
+                                        Data="{StaticResource IconoCheckCirculo}"
+                                        WidthRequest="18"
+                                        HeightRequest="18"
+                                        Stroke="{AppThemeBinding Light=#16A34A, Dark=#22C55E}"
+                                        IsVisible="{Binding EsPaso2}"
+                                        VerticalOptions="Center" />
+                                </Grid>
+
+                                <BoxView Margin="0,6,0,0" HeightRequest="1" Color="{DynamicResource Borde}" />
+
+                                <Grid Margin="0,5,0,0" ColumnDefinitions="20,*,Auto" ColumnSpacing="12" HeightRequest="40">
+                                    <Path
+                                        Data="{StaticResource IconoArmchair}"
+                                        WidthRequest="20"
+                                        HeightRequest="20"
+                                        Stroke="{DynamicResource TextoSuave}"
+                                        VerticalOptions="Center" />
+                                    <VerticalStackLayout Grid.Column="1" Spacing="2" VerticalOptions="Start">
+                                        <Label Text="Asiento" FontSize="13" TextColor="{DynamicResource TextoSuave}" />
+                                        <Label
+                                            Text="{Binding TextoResumenAsiento}"
+                                            Style="{StaticResource ValorDelResumen}">
+                                            <Label.Triggers>
+                                                <DataTrigger TargetType="Label" Binding="{Binding ViajeCompleto}" Value="True">
+                                                    <Setter Property="FontFamily" Value="InterSemiBold" />
+                                                    <Setter Property="TextColor" Value="{DynamicResource Texto}" />
+                                                </DataTrigger>
+                                            </Label.Triggers>
+                                        </Label>
+                                    </VerticalStackLayout>
+                                    <Path
+                                        Grid.Column="2"
+                                        Data="{StaticResource IconoCheckCirculo}"
+                                        WidthRequest="18"
+                                        HeightRequest="18"
+                                        Stroke="{AppThemeBinding Light=#16A34A, Dark=#22C55E}"
+                                        IsVisible="{Binding ViajeCompleto}"
+                                        VerticalOptions="Center" />
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Border
+                            Grid.Row="1"
+                            MinimumHeightRequest="316"
+                            Style="{StaticResource TarjetaDelRegistro}">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding CobroCompleto}" Value="True">
+                                    <Setter Property="BackgroundColor" Value="{DynamicResource ExitoFondo}" />
+                                    <Setter Property="Stroke" Value="{DynamicResource ExitoBorde}" />
+                                    <Setter Property="StrokeThickness" Value="1.5" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <VerticalStackLayout Spacing="0">
+                                <Grid ColumnDefinitions="*,Auto" HeightRequest="20">
+                                    <Label Text="Importe y cobro" Style="{StaticResource TituloDeTarjeta}" />
+                                    <HorizontalStackLayout Grid.Column="1" Spacing="4" IsVisible="{Binding CobroCompleto}">
+                                        <Path
+                                            Data="{StaticResource IconoCheckCirculo}"
+                                            WidthRequest="18"
+                                            HeightRequest="18"
+                                            Stroke="{AppThemeBinding Light=#16A34A, Dark=#22C55E}"
+                                            VerticalOptions="Center" />
+                                        <Label
+                                            Text="Completo"
+                                            FontFamily="InterSemiBold"
+                                            FontSize="14"
+                                            TextColor="{DynamicResource Exito}"
+                                            VerticalOptions="Center" />
+                                    </HorizontalStackLayout>
+                                </Grid>
+
+                                <Label Margin="0,16,0,0" Text="Medio de pago" Style="{StaticResource EtiquetaDelRegistro}" />
+                                <Border Margin="0,6,0,0" Style="{StaticResource CampoDelCobro}" Padding="4,0">
+                                    <Picker
+                                        ItemsSource="{Binding MediosDePago}"
+                                        ItemDisplayBinding="{Binding Nombre}"
+                                        SelectedItem="{Binding MedioDePagoSeleccionado}" />
+                                </Border>
+
+                                <Label Margin="0,14,0,0" Text="Monto" Style="{StaticResource EtiquetaDelRegistro}" />
+                                <Border Margin="0,6,0,0" Style="{StaticResource CampoDelCobro}">
+                                    <Entry
+                                        Text="{Binding MontoEfectivo}"
+                                        Placeholder="S/ 0.00"
+                                        Keyboard="Numeric"
+                                        HeightRequest="36" />
+                                </Border>
+
+                                <Label
+                                    Margin="0,6,0,0"
+                                    Text="{Binding ErrorPago}"
+                                    Style="{StaticResource TextoDeError}"
+                                    IsVisible="{Binding ErrorPago, Converter={StaticResource TextoNoVacio}}" />
+
+                                <BoxView Margin="0,18,0,0" HeightRequest="1" Color="{DynamicResource Borde}" />
+
+                                <Grid
+                                    Margin="0,13,0,0"
+                                    ColumnDefinitions="200,*"
+                                    RowDefinitions="Auto,Auto,Auto,Auto"
+                                    RowSpacing="3">
+                                    <Label Text="Tarifa vigente" FontSize="13" TextColor="{DynamicResource TextoSuave}" />
+                                    <Label
+                                        Grid.Row="1"
+                                        Text="{Binding TextoTarifaVigente}"
+                                        FontFamily="InterSemiBold"
+                                        FontSize="14"
+                                        TextColor="{DynamicResource Texto}" />
+                                    <Label Grid.Column="1" Text="Pagado" FontSize="13" TextColor="{DynamicResource TextoSuave}" />
+                                    <Label
+                                        Grid.Column="1"
+                                        Grid.Row="1"
+                                        Text="{Binding TextoPago}"
+                                        FontFamily="InterSemiBold"
+                                        FontSize="14"
+                                        TextColor="{DynamicResource Texto}" />
+                                    <Label
+                                        Grid.Row="2"
+                                        Margin="0,4,0,0"
+                                        Text="Saldo"
+                                        FontSize="13"
+                                        TextColor="{DynamicResource TextoSuave}" />
+                                    <Label
+                                        Grid.Row="3"
+                                        Grid.ColumnSpan="2"
+                                        Text="{Binding TextoSaldoDelCobro}"
+                                        FontFamily="InterSemiBold"
+                                        FontSize="24"
+                                        TextColor="{DynamicResource Texto}">
+                                        <Label.Triggers>
+                                            <DataTrigger TargetType="Label" Binding="{Binding CobroCompleto}" Value="True">
+                                                <Setter Property="TextColor" Value="{DynamicResource Exito}" />
+                                            </DataTrigger>
+                                        </Label.Triggers>
+                                    </Label>
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Border>
+                    </Grid>
+                </Grid>
+            </ScrollView>
+        </Grid>
+
+        <Border
+            Grid.Column="1"
+            Grid.Row="2"
+            HeightRequest="60"
+            VerticalOptions="Start"
+            Margin="24,0,24,0"
+            Padding="16,10"
+            Style="{StaticResource TarjetaDelRegistro}">
+            <Grid>
+                <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12" IsVisible="{Binding EsPaso1}">
+                    <Button
+                        Text="Cancelar"
+                        Command="{Binding CancelarCommand}"
+                        MinimumWidthRequest="93"
+                        Style="{StaticResource BotonDelRegistro}" />
+                    <Button
+                        Grid.Column="2"
+                        Text="Siguiente: elegir asiento"
+                        ImageSource="icono_flecha_derecha_blanco.png"
+                        ContentLayout="Left,8"
+                        Command="{Binding IrAlPaso2Command}"
+                        MinimumWidthRequest="221"
+                        Style="{StaticResource BotonPrimarioDelRegistro}" />
+                </Grid>
+
+                <Grid ColumnDefinitions="Auto,Auto,*,Auto,Auto" ColumnSpacing="12" IsVisible="{Binding EsPaso2}">
+                    <Button
+                        Text="Cancelar"
+                        Command="{Binding CancelarCommand}"
+                        MinimumWidthRequest="93"
+                        Style="{StaticResource BotonDelRegistro}" />
+                    <Button
+                        Grid.Column="1"
+                        Text="Volver"
+                        ImageSource="{AppThemeBinding Light=icono_chevron_izquierda_claro.png, Dark=icono_chevron_izquierda_oscuro.png}"
+                        ContentLayout="Left,8"
+                        Command="{Binding IrAlPaso1Command}"
+                        MinimumWidthRequest="102"
+                        Style="{StaticResource BotonDelRegistro}" />
+                    <Button
+                        Grid.Column="3"
+                        Text="Guardar reserva"
+                        ImageSource="{AppThemeBinding Light=icono_check_claro.png, Dark=icono_check_oscuro.png}"
+                        ContentLayout="Left,8"
+                        Command="{Binding GuardarReservaCommand}"
+                        IsEnabled="{Binding PuedeRegistrar}"
+                        MinimumWidthRequest="168"
+                        Style="{StaticResource BotonDelRegistro}" />
+                    <Button
+                        Grid.Column="4"
+                        Text="Registrar venta e imprimir boleto"
+                        ImageSource="icono_impresora_blanco.png"
+                        ContentLayout="Left,8"
+                        Command="{Binding RegistrarVentaCommand}"
+                        IsEnabled="{Binding PuedeRegistrar}"
+                        MinimumWidthRequest="279"
+                        Style="{StaticResource BotonPrimarioDelRegistro}" />
+                </Grid>
+            </Grid>
+        </Border>
+
+        <!-- Aviso verde flotante (Componentes · Aviso · Éxito): 420 px, con botón para cerrarlo. -->
+        <Border
+            Grid.Column="1"
+            Grid.Row="1"
+            ZIndex="5"
+            WidthRequest="420"
+            Margin="0,6,24,0"
+            Padding="16,12,10,12"
+            HorizontalOptions="End"
+            VerticalOptions="Start"
+            BackgroundColor="{DynamicResource ExitoFondo}"
+            Stroke="{DynamicResource ExitoBorde}"
+            StrokeThickness="1"
+            StrokeShape="RoundRectangle 10"
+            IsVisible="{Binding MensajeDeExito, Converter={StaticResource TextoNoVacio}}">
+            <Border.Shadow>
+                <Shadow Brush="Black" Opacity="0.12" Radius="16" Offset="0,4" />
+            </Border.Shadow>
+            <Grid ColumnDefinitions="20,*,28" ColumnSpacing="10">
+                <Path
+                    Data="{StaticResource IconoCheckCirculo}"
+                    WidthRequest="18"
+                    HeightRequest="18"
+                    Stroke="{AppThemeBinding Light=#16A34A, Dark=#22C55E}"
+                    VerticalOptions="Start"
+                    Margin="0,1,0,0" />
+                <Label
+                    Grid.Column="1"
+                    Text="{Binding MensajeDeExito}"
+                    FontSize="14"
+                    TextColor="{DynamicResource Exito}"
+                    VerticalOptions="Center" />
+                <Grid
+                    Grid.Column="2"
+                    WidthRequest="28"
+                    HeightRequest="28"
+                    VerticalOptions="Start"
+                    SemanticProperties.Description="Cerrar aviso">
+                    <Grid.GestureRecognizers>
+                        <TapGestureRecognizer Command="{Binding CerrarAvisoDeExitoCommand}" />
+                    </Grid.GestureRecognizers>
+                    <Path
+                        Data="{StaticResource IconoCerrar}"
+                        WidthRequest="14"
+                        HeightRequest="14"
+                        StrokeThickness="2"
+                        Stroke="{DynamicResource Exito}"
+                        HorizontalOptions="Center"
+                        VerticalOptions="Center" />
+                </Grid>
+            </Grid>
+        </Border>
+
+        <layout:BarraSinConexion Grid.Row="3" Grid.Column="1" />
+
+        <Label
+            Grid.Column="1"
+            Grid.Row="3"
+            Text="Empresa Turismo VIP Kataleya SV E.I.R.L.   |   Uniendo a las familias peruanas   |   Ica – Hyo. – viceversa"
+            FontSize="12"
+            TextColor="{AppThemeBinding Light=#555B65, Dark=#A9AFB9}"
+            HorizontalTextAlignment="Center"
+            VerticalTextAlignment="Center" />
+    </Grid>
+</ContentPage>

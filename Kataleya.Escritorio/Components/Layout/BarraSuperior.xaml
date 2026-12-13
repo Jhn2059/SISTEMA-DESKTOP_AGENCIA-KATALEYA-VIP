@@ -4,11 +4,11 @@
     x:Name="RaizBarra"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
-    HeightRequest="58">
+    HeightRequest="64">
     <Grid
-        BackgroundColor="{StaticResource Superficie}"
+        BackgroundColor="{DynamicResource Superficie}"
         ColumnDefinitions="Auto,*,Auto"
-        Padding="12,0,184,0">
+        Padding="16,0,180,0">
 
         <Border
             x:Name="BotonMenu"
@@ -34,20 +34,77 @@
         <Grid
             x:Name="ZonaArrastre"
             Grid.Column="1"
-            BackgroundColor="{StaticResource Superficie}">
+            BackgroundColor="{DynamicResource Superficie}">
             <Label
                 Text="Sistema de la Agencia Kataleya VIP"
                 FontFamily="InterSemiBold"
-                FontSize="14"
-                TextColor="{StaticResource Texto}"
+                FontSize="18"
+                TextColor="{DynamicResource Texto}"
                 VerticalOptions="Center"
                 LineBreakMode="TailTruncation"
                 MaxLines="1" />
         </Grid>
 
-        <Border
-            x:Name="BloqueUsuario"
+        <HorizontalStackLayout
             Grid.Column="2"
+            Spacing="12"
+            VerticalOptions="Center">
+            <Label
+                x:Name="EtiquetaCambiandoTema"
+                Text="Cambiando el tema…"
+                FontSize="13"
+                TextColor="{DynamicResource TextoSuave}"
+                VerticalOptions="Center"
+                IsVisible="False" />
+
+            <Border
+                x:Name="InterruptorTema"
+                WidthRequest="84"
+                HeightRequest="40"
+                Padding="4"
+                BackgroundColor="{DynamicResource SuperficieActiva}"
+                StrokeThickness="0"
+                StrokeShape="RoundRectangle 6"
+                VerticalOptions="Center">
+                <Grid ColumnDefinitions="38,38">
+                    <Border
+                        x:Name="OpcionTemaClaro"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 4">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="AlTocarTemaClaro" />
+                        </Border.GestureRecognizers>
+                        <Path
+                            Data="{StaticResource IconoSol}"
+                            WidthRequest="18"
+                            HeightRequest="18"
+                            Aspect="Uniform"
+                            StrokeThickness="1.75"
+                            HorizontalOptions="Center"
+                            VerticalOptions="Center" />
+                    </Border>
+                    <Border
+                        x:Name="OpcionTemaOscuro"
+                        Grid.Column="1"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 4">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Tapped="AlTocarTemaOscuro" />
+                        </Border.GestureRecognizers>
+                        <Path
+                            Data="{StaticResource IconoLuna}"
+                            WidthRequest="18"
+                            HeightRequest="18"
+                            Aspect="Uniform"
+                            StrokeThickness="1.75"
+                            HorizontalOptions="Center"
+                            VerticalOptions="Center" />
+                    </Border>
+                </Grid>
+            </Border>
+
+            <Border
+            x:Name="BloqueUsuario"
             BackgroundColor="Transparent"
             StrokeThickness="0"
             StrokeShape="RoundRectangle 8"
@@ -62,7 +119,7 @@
                     WidthRequest="26"
                     HeightRequest="26"
                     StrokeThickness="0"
-                    BackgroundColor="{StaticResource SuperficieActiva}"
+                    BackgroundColor="{DynamicResource SuperficieActiva}"
                     StrokeShape="RoundRectangle 13"
                     VerticalOptions="Center">
                     <Path
@@ -78,17 +135,17 @@
                         x:Name="LblNombre"
                         FontFamily="InterSemiBold"
                         FontSize="13"
-                        TextColor="{StaticResource Texto}"
+                        TextColor="{DynamicResource Texto}"
                         LineHeight="1" />
                     <Label
                         x:Name="LblRol"
                         FontSize="11"
-                        TextColor="{StaticResource TextoSuave}"
+                        TextColor="{DynamicResource TextoSuave}"
                         LineHeight="1" />
                     <Label
                         x:Name="LblSede"
                         FontSize="11"
-                        TextColor="{StaticResource TextoSuave}"
+                        TextColor="{DynamicResource TextoSuave}"
                         LineHeight="1" />
                 </VerticalStackLayout>
                 <Path
@@ -100,5 +157,12 @@
                     VerticalOptions="Center" />
             </HorizontalStackLayout>
         </Border>
+        </HorizontalStackLayout>
+
+        <BoxView
+            Grid.ColumnSpan="3"
+            HeightRequest="1"
+            VerticalOptions="End"
+            Color="{DynamicResource Borde}" />
     </Grid>
 </ContentView>

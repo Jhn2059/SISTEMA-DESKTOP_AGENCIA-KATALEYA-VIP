@@ -1,0 +1,98 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" xmlns:ui="clr-namespace:Kataleya.Escritorio.UIHelpers.Behaviors" xmlns:vm="clr-namespace:Kataleya.Escritorio.Features.GestionDeUsuarios.CrearCuenta" xmlns:contratos="clr-namespace:Kataleya.Contratos.Cuentas;assembly=Kataleya.Contratos" x:Class="Kataleya.Movil.Features.Cuentas.DialogoDeCuentaPage" x:DataType="vm:DialogoDeCuentaViewModel" ui:CicloDeVidaDePagina.AlDesaparecer="{Binding AlDesaparecerCommand}" Shell.NavBarIsVisible="False" BackgroundColor="{DynamicResource Fondo}">
+    <ScrollView>
+        <VerticalStackLayout Padding="16,24,16,24" Spacing="0">
+            <Label Text="Nueva cuenta" Style="{StaticResource TituloMovil}"/>
+            <Label Style="{StaticResource EtiquetaMovil}">
+                <Label.FormattedText>
+                    <FormattedString>
+                        <Span Text="Nombre completo "/>
+                        <Span Text="*" TextColor="{DynamicResource Peligro}"/>
+                    </FormattedString>
+                </Label.FormattedText>
+            </Label>
+            <Border Style="{StaticResource CampoMovil}">
+                <Border.Triggers>
+                    <DataTrigger TargetType="Border" Binding="{Binding ErrorNombre, Converter={StaticResource TextoNoVacio}}" Value="True">
+                        <Setter Property="Stroke" Value="{DynamicResource Peligro}"/>
+                        <Setter Property="StrokeThickness" Value="1.5"/>
+                    </DataTrigger>
+                </Border.Triggers>
+                <Entry Text="{Binding Nombre}" Placeholder="Nombre y apellidos" MaxLength="100"/>
+            </Border>
+            <Label Margin="0,6,0,0" Text="{Binding ErrorNombre}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorNombre, Converter={StaticResource TextoNoVacio}}"/>
+            <Label Style="{StaticResource EtiquetaMovil}">
+                <Label.FormattedText>
+                    <FormattedString>
+                        <Span Text="Nombre de usuario "/>
+                        <Span Text="*" TextColor="{DynamicResource Peligro}"/>
+                    </FormattedString>
+                </Label.FormattedText>
+            </Label>
+            <Border Style="{StaticResource CampoMovil}">
+                <Border.Triggers>
+                    <DataTrigger TargetType="Border" Binding="{Binding ErrorNombreUsuario, Converter={StaticResource TextoNoVacio}}" Value="True">
+                        <Setter Property="Stroke" Value="{DynamicResource Peligro}"/>
+                        <Setter Property="StrokeThickness" Value="1.5"/>
+                    </DataTrigger>
+                </Border.Triggers>
+                <Entry Text="{Binding NombreUsuario}" Placeholder="Usuario para ingresar" MaxLength="30" IsSpellCheckEnabled="False" IsTextPredictionEnabled="False"/>
+            </Border>
+            <Label Margin="0,6,0,0" Text="{Binding ErrorNombreUsuario}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorNombreUsuario, Converter={StaticResource TextoNoVacio}}"/>
+            <Label Style="{StaticResource EtiquetaMovil}">
+                <Label.FormattedText>
+                    <FormattedString>
+                        <Span Text="Contraseña inicial "/>
+                        <Span Text="*" TextColor="{DynamicResource Peligro}"/>
+                    </FormattedString>
+                </Label.FormattedText>
+            </Label>
+            <Border Style="{StaticResource CampoMovil}">
+                <Border.Triggers>
+                    <DataTrigger TargetType="Border" Binding="{Binding ErrorContrasena, Converter={StaticResource TextoNoVacio}}" Value="True">
+                        <Setter Property="Stroke" Value="{DynamicResource Peligro}"/>
+                        <Setter Property="StrokeThickness" Value="1.5"/>
+                    </DataTrigger>
+                </Border.Triggers>
+                <Entry Text="{Binding Contrasena}" Placeholder="Mínimo 8 caracteres" IsPassword="True"/>
+            </Border>
+            <Label Margin="0,6,0,0" Text="{Binding ErrorContrasena}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorContrasena, Converter={StaticResource TextoNoVacio}}"/>
+            <Label Style="{StaticResource EtiquetaMovil}">
+                <Label.FormattedText>
+                    <FormattedString>
+                        <Span Text="Rol "/>
+                        <Span Text="*" TextColor="{DynamicResource Peligro}"/>
+                    </FormattedString>
+                </Label.FormattedText>
+            </Label>
+            <Border Style="{StaticResource CampoMovil}" Padding="8,0">
+                <Picker ItemsSource="{Binding Roles}" SelectedItem="{Binding RolSeleccionado, Mode=TwoWay}" ItemDisplayBinding="{Binding Nombre, x:DataType=contratos:DatosDeRol}" Title="Seleccione un rol"/>
+            </Border>
+            <Label Margin="0,6,0,0" Text="{Binding ErrorRol}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorRol, Converter={StaticResource TextoNoVacio}}"/>
+            <Label Style="{StaticResource EtiquetaMovil}">
+                <Label.FormattedText>
+                    <FormattedString>
+                        <Span Text="Sede "/>
+                        <Span Text="*" TextColor="{DynamicResource Peligro}"/>
+                    </FormattedString>
+                </Label.FormattedText>
+            </Label>
+            <Border Style="{StaticResource CampoMovil}" Padding="8,0">
+                <Picker ItemsSource="{Binding Sedes}" SelectedItem="{Binding SedeSeleccionada, Mode=TwoWay}" ItemDisplayBinding="{Binding Nombre, x:DataType=contratos:DatosDeSede}" Title="Seleccione una sede"/>
+            </Border>
+            <Label Margin="0,6,0,0" Text="{Binding ErrorSede}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorSede, Converter={StaticResource TextoNoVacio}}"/>
+            <VerticalStackLayout Margin="0,12,0,0">
+                <Border Style="{StaticResource AvisoDeErrorMovil}" IsVisible="{Binding ErrorGeneral, Converter={StaticResource TextoNoVacio}}">
+                    <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                        <Path Data="{StaticResource IconoAlerta}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource Peligro}" VerticalOptions="Start"/>
+                        <Label Grid.Column="1" Text="{Binding ErrorGeneral}" FontFamily="InterMedium" FontSize="13" TextColor="{DynamicResource PeligroTexto}"/>
+                    </Grid>
+                </Border>
+            </VerticalStackLayout>
+            <Grid Margin="0,20,0,0" ColumnDefinitions="*,*" ColumnSpacing="10">
+                <Button Text="Cancelar" Command="{Binding CancelarCommand}" Style="{StaticResource BotonContornoMovil}"/>
+                <Button Grid.Column="1" Text="Crear cuenta" Command="{Binding CrearCommand}" Style="{StaticResource BotonPrimarioMovil}"/>
+            </Grid>
+        </VerticalStackLayout>
+    </ScrollView>
+</ContentPage>
