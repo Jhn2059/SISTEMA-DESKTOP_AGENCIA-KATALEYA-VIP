@@ -1,6 +1,8 @@
 using System.Globalization;
 using Kataleya.Cliente;
+using Kataleya.Dominio.Enums;
 using Kataleya.Escritorio.Components.Layout;
+using Kataleya.Escritorio.Servicios;
 using Kataleya.Escritorio.UIHelpers;
 using Microsoft.Maui.Graphics;
 
@@ -8,21 +10,23 @@ namespace Kataleya.Escritorio.Features.PanelPrincipal;
 
 public partial class PanelPrincipalPage : ContentPage
 {
-    private static readonly Color FondoBotonClaro = Color.FromArgb("#F1F2F4");
-    private static readonly Color FondoBotonClaroHover = Color.FromArgb("#FFFFFF");
-    private static readonly Color FondoBotonOscuro = Color.FromArgb("#1A1E25");
-    private static readonly Color FondoBotonOscuroHover = Color.FromArgb("#232935");
-    private static readonly Color BordeBotonOscuro = Color.FromArgb("#646B78");
-    private static readonly Color BordeBotonOscuroHover = Color.FromArgb("#8A909A");
     private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-PE");
 
     private readonly ClienteApi _cliente;
+    private readonly TemaServicio _tema;
+    private readonly INavegacion _navegacion;
     private bool _lateralVisible = true;
 
-    public PanelPrincipalPage(PanelPrincipalViewModel modelo, ClienteApi cliente)
+    public PanelPrincipalPage(
+        PanelPrincipalViewModel modelo,
+        ClienteApi cliente,
+        TemaServicio tema,
+        INavegacion navegacion)
     {
         InitializeComponent();
         _cliente = cliente;
+        _tema = tema;
+        _navegacion = navegacion;
         BindingContext = modelo;
     }
 
@@ -43,7 +47,7 @@ public partial class PanelPrincipalPage : ContentPage
             modelo.Rol,
             modelo.Sede,
             AlternarLateral,
-            ConfirmarCierreDeSesionAsync);
+            AbrirMenuDeCuentaAsync);
     }
 
     private void ActualizarEncabezado(string nombre)
@@ -81,13 +85,47 @@ public partial class PanelPrincipalPage : ContentPage
             return;
         }
 
-        if (opcion == "usuarios")
+        if (opcion == "registrar-pasaje")
         {
             if (BindingContext is PanelPrincipalViewModel modelo)
             {
-                await modelo.AbrirGestionDeUsuariosCommand.ExecuteAsync(null);
+                await modelo.RegistrarPasajeCommand.ExecuteAsync(null);
             }
 
+            return;
+        }
+
+        if (opcion == "pasajes")
+        {
+            if (BindingContext is PanelPrincipalViewModel modelo)
+            {
+                await modelo.AbrirListaDePasajesCommand.ExecuteAsync(null);
+            }
+
+            return;
+        }
+
+        if (opcion == "cuadre-ventas")
+        {
+            await _navegacion.IrACuadreDeVentasAsync();
+            return;
+        }
+
+        if (opcion == "registro-diferido")
+        {
+            await _navegacion.IrARegistroDiferidoAsync();
+            return;
+        }
+
+        if (opcion == "bitacora" && _cliente.EsAdministrador)
+        {
+            await _navegacion.IrABitacoraAsync();
+            return;
+        }
+
+        if (opcion == "configuracion" && _cliente.EsAdministrador)
+        {
+            await _navegacion.IrAConfiguracionAsync();
             return;
         }
 
@@ -103,43 +141,91 @@ public partial class PanelPrincipalPage : ContentPage
         "pasajes" => "Pasajes",
         "cuadre-ventas" => "Cuadre de ventas",
         "registro-diferido" => "Registro diferido",
-        "tarifas" => "Tarifas y parámetros",
         "bitacora" => "Bitácora",
+        "configuracion" => "Configuración",
         _ => opcion
     };
 
     private void AlEntrarBotonClaro(object? remitente, PointerEventArgs argumentos) =>
-        BotonRegistrarPasaje.BackgroundColor = FondoBotonClaroHover;
+        BotonRegistrarPasaje.BackgroundColor = _tema.ColorDe("BotonClaroHover");
 
     private void AlSalirBotonClaro(object? remitente, PointerEventArgs argumentos) =>
-        BotonRegistrarPasaje.BackgroundColor = FondoBotonClaro;
+        BotonRegistrarPasaje.BackgroundColor = _tema.ColorDe("BotonClaro");
 
     private void AlEntrarBotonOscuro(object? remitente, PointerEventArgs argumentos)
     {
-        BotonVerPasajes.BackgroundColor = FondoBotonOscuroHover;
-        BotonVerPasajes.Stroke = new SolidColorBrush(BordeBotonOscuroHover);
+        BotonVerPasajes.BackgroundColor = _tema.ColorDe("BotonOscuroHover");
+        BotonVerPasajes.Stroke = new SolidColorBrush(_tema.ColorDe("BordeControlHover"));
     }
 
     private void AlSalirBotonOscuro(object? remitente, PointerEventArgs argumentos)
     {
-        BotonVerPasajes.BackgroundColor = FondoBotonOscuro;
-        BotonVerPasajes.Stroke = new SolidColorBrush(BordeBotonOscuro);
+        BotonVerPasajes.BackgroundColor = _tema.ColorDe("BotonOscuro");
+        BotonVerPasajes.Stroke = new SolidColorBrush(_tema.ColorDe("BordeControl"));
     }
 
-    private async void AlTocarRegistrarPasaje(object? remitente, TappedEventArgs argumentos) =>
-        await DisplayAlertAsync(
-            "Próximamente",
-            "El registro de pasajes se implementará en la siguiente entrega.",
-            "Entendido");
+    private async void AlTocarRegistrarPasaje(object? remitente, TappedEventArgs argumentos)
+    {
+        if (BindingContext is PanelPrincipalViewModel modelo)
+        {
+            await modelo.RegistrarPasajeCommand.ExecuteAsync(null);
+        }
+    }
 
-    private async void AlTocarVerPasajes(object? remitente, TappedEventArgs argumentos) =>
-        await DisplayAlertAsync(
-            "Próximamente",
-            "La consulta de pasajes se implementará en la siguiente entrega.",
-            "Entendido");
+    private async void AlTocarVerPasajes(object? remitente, TappedEventArgs argumentos)
+    {
+        if (BindingContext is PanelPrincipalViewModel modelo)
+        {
+            await modelo.AbrirListaDePasajesCommand.ExecuteAsync(null);
+        }
+    }
+
+    private async void AlGenerarReporte(object? remitente, EventArgs argumentos)
+    {
+        if (BindingContext is not PanelPrincipalViewModel modelo)
+        {
+            return;
+        }
+
+        var indicacion = $"Contraseña del PDF del reporte de {modelo.AnioDelReporte}.";
+
+        while (true)
+        {
+            var contrasena = await DisplayPromptAsync(
+                "Generar reporte anual",
+                indicacion,
+                "Generar reporte",
+                "Cancelar",
+                "Contraseña del PDF",
+                100,
+                Keyboard.Text);
+
+            if (contrasena is null)
+            {
+                return; // canceló
+            }
+
+            if (!string.IsNullOrEmpty(contrasena))
+            {
+                await modelo.GenerarReporteAnualAsync(contrasena);
+                return;
+            }
+
+            indicacion = "Escriba una contraseña para el PDF.";
+        }
+    }
+
+    private void AlSolicitarMenuDeCuenta(object? remitente, EventArgs argumentos) =>
+        _ = AbrirMenuDeCuentaAsync();
+
+    private void AlSolicitarTema(object? remitente, Tema tema) =>
+        _ = MenuDeCuenta.CambiarTemaAsync(this, _cliente, _tema, tema);
 
     private void AlSolicitarCierreDeSesion(object? remitente, EventArgs argumentos) =>
         _ = ConfirmarCierreDeSesionAsync();
+
+    private Task AbrirMenuDeCuentaAsync() =>
+        MenuDeCuenta.MostrarAsync(this, _cliente, _tema, ConfirmarCierreDeSesionAsync);
 
     private async Task ConfirmarCierreDeSesionAsync()
     {

@@ -1,0 +1,18 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<Application
+    x:Class="Kataleya.Movil.App"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:converters="clr-namespace:Kataleya.Escritorio.UIHelpers.Converters">
+    <Application.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <!-- Colores, estilos e íconos de la laptop; encima, las medidas del celular. -->
+                <ResourceDictionary Source="Resources/Styles/Styles.xaml" />
+                <ResourceDictionary Source="Resources/Styles/Iconos.xaml" />
+                <ResourceDictionary Source="Resources/Styles/EstilosMovil.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <converters:TextoNoVacioABoolConverter x:Key="TextoNoVacio" />
+        </ResourceDictionary>
+    </Application.Resources>
+</Application>

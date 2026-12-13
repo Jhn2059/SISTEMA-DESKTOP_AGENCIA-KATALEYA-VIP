@@ -56,6 +56,9 @@ public static class MauiProgram
             Configuracion.PermitirHttpSinTls));
         builder.Services.AddSingleton<INavegacion, Navegacion>();
         builder.Services.AddSingleton<IDialogos, DialogosDeMaui>();
+        builder.Services.AddSingleton<TemaServicio>();
+        builder.Services.AddSingleton<Servicios.Impresion.IImpresora, Servicios.Impresion.ImpresoraWindows>();
+        builder.Services.AddSingleton<Servicios.Impresion.IImpresionDeBoletos, Servicios.Impresion.ServicioImpresion>();
 
         builder.Services.AgregarVistasDeKataleya();
 

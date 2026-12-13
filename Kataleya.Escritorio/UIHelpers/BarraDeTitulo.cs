@@ -1,4 +1,5 @@
-﻿using Microsoft.Maui.Controls.Shapes;
+﻿using Kataleya.Escritorio.Servicios;
+using Microsoft.Maui.Controls.Shapes;
 using Ruta = Microsoft.Maui.Controls.Shapes.Path;
 using Microsoft.Maui.Graphics;
 
@@ -6,27 +7,28 @@ namespace Kataleya.Escritorio.UIHelpers;
 
 public static class BarraDeTitulo
 {
-    private static readonly Color Fondo = Color.FromArgb("#161A21");
-    private static readonly Color Texto = Color.FromArgb("#F1F2F4");
-    private static readonly Color TextoSuave = Color.FromArgb("#A9AFB9");
-    private static readonly Color SuperficieActiva = Color.FromArgb("#22262E");
-    private static readonly Color SuperficieHover = Color.FromArgb("#1C2028");
-
     private static TitleBar? _barra;
     private static Image? _logo;
     private static Border? _botonDeMenu;
     private static Border? _usuario;
+    private static Border? _avatar;
+    private static Label? _titulo;
     private static Label? _nombre;
     private static Label? _rol;
     private static Label? _sede;
+    private static Ruta? _iconoMenu;
+    private static Ruta? _iconoPersona;
+    private static Ruta? _chevron;
     private static Action? _alternarLateral;
-    private static Func<Task>? _cerrarSesion;
+    private static Func<Task>? _menuDeCuenta;
 
     public static TitleBar Crear()
     {
         _logo = new Image
         {
-            Source = "logo_kataleya.png",
+            Source = TemaServicio.Actual?.TemaElegido == Kataleya.Dominio.Enums.Tema.Claro
+                ? "logo_kataleya_claro.png"
+                : "logo_kataleya_oscuro.png",
             WidthRequest = 56,
             HeightRequest = 33,
             Aspect = Aspect.AspectFit,
@@ -36,12 +38,12 @@ public static class BarraDeTitulo
 
         _botonDeMenu = CrearBotonDeMenu();
 
-        var titulo = new Label
+        _titulo = new Label
         {
             Text = "Sistema de la Agencia Kataleya VIP",
             FontFamily = "InterSemiBold",
             FontSize = 14,
-            TextColor = Texto,
+            TextColor = ColorDe("Texto", "#F1F2F4"),
             VerticalOptions = LayoutOptions.Center,
             LineBreakMode = LineBreakMode.TailTruncation,
             MaxLines = 1,
@@ -55,15 +57,15 @@ public static class BarraDeTitulo
         };
         izquierda.Children.Add(_logo);
         izquierda.Children.Add(_botonDeMenu);
-        izquierda.Children.Add(titulo);
+        izquierda.Children.Add(_titulo);
 
         _usuario = CrearUsuario();
 
         _barra = new TitleBar
         {
             HeightRequest = 48,
-            BackgroundColor = Fondo,
-            ForegroundColor = Texto,
+            BackgroundColor = ColorDe("Superficie", "#161A21"),
+            ForegroundColor = ColorDe("Texto", "#F1F2F4"),
             LeadingContent = izquierda,
             TrailingContent = _usuario
         };
@@ -99,10 +101,10 @@ public static class BarraDeTitulo
         string rol,
         string sede,
         Action alternarLateral,
-        Func<Task>? cerrarSesion = null)
+        Func<Task>? menuDeCuenta = null)
     {
         _alternarLateral = alternarLateral;
-        _cerrarSesion = cerrarSesion;
+        _menuDeCuenta = menuDeCuenta;
 
         if (_barra is not null)
         {
@@ -140,6 +142,73 @@ public static class BarraDeTitulo
         }
     }
 
+    public static void ActualizarTema()
+    {
+        var fondo = ColorDe("Superficie", "#161A21");
+        var texto = ColorDe("Texto", "#F1F2F4");
+        var suave = ColorDe("TextoSuave", "#A9AFB9");
+        var activa = ColorDe("SuperficieActiva", "#22262E");
+
+        if (_logo is not null)
+        {
+            _logo.Source = TemaServicio.Actual?.TemaElegido == Kataleya.Dominio.Enums.Tema.Claro
+                ? "logo_kataleya_claro.png"
+                : "logo_kataleya_oscuro.png";
+        }
+
+        if (_barra is not null)
+        {
+            _barra.BackgroundColor = fondo;
+            _barra.ForegroundColor = texto;
+        }
+
+        if (_titulo is not null)
+        {
+            _titulo.TextColor = texto;
+        }
+
+        if (_nombre is not null)
+        {
+            _nombre.TextColor = texto;
+        }
+
+        if (_rol is not null)
+        {
+            _rol.TextColor = suave;
+        }
+
+        if (_sede is not null)
+        {
+            _sede.TextColor = suave;
+        }
+
+        if (_avatar is not null)
+        {
+            _avatar.BackgroundColor = activa;
+        }
+
+        if (_iconoMenu is not null)
+        {
+            _iconoMenu.Stroke = new SolidColorBrush(suave);
+        }
+
+        if (_iconoPersona is not null)
+        {
+            _iconoPersona.Stroke = new SolidColorBrush(texto);
+        }
+
+        if (_chevron is not null)
+        {
+            _chevron.Stroke = new SolidColorBrush(suave);
+        }
+    }
+
+    private static Color ColorDe(string clave, string respaldo)
+    {
+        var servicio = TemaServicio.Actual;
+        return servicio is null ? Color.FromArgb(respaldo) : servicio.ColorDe(clave);
+    }
+
     private static Border CrearBotonDeMenu()
     {
         var icono = new Ruta
@@ -148,9 +217,11 @@ public static class BarraDeTitulo
             WidthRequest = 20,
             HeightRequest = 20,
             Aspect = Stretch.Uniform,
+            Stroke = new SolidColorBrush(ColorDe("TextoSuave", "#A9AFB9")),
             HorizontalOptions = LayoutOptions.Center,
             VerticalOptions = LayoutOptions.Center
         };
+        _iconoMenu = icono;
 
         var boton = new Border
         {
@@ -166,7 +237,8 @@ public static class BarraDeTitulo
         };
 
         var puntero = new PointerGestureRecognizer();
-        puntero.PointerEntered += (_, _) => boton.BackgroundColor = SuperficieHover;
+        puntero.PointerEntered += (_, _) =>
+            boton.BackgroundColor = ColorDe("SuperficieHover", "#1C2028");
         puntero.PointerExited += (_, _) => boton.BackgroundColor = Colors.Transparent;
         boton.GestureRecognizers.Add(puntero);
 
@@ -179,44 +251,48 @@ public static class BarraDeTitulo
 
     private static Border CrearUsuario()
     {
+        _iconoPersona = new Ruta
+        {
+            Data = (Geometry)Application.Current!.Resources["IconoPersona"],
+            WidthRequest = 16,
+            HeightRequest = 16,
+            Aspect = Stretch.Uniform,
+            Stroke = new SolidColorBrush(ColorDe("Texto", "#F1F2F4")),
+            HorizontalOptions = LayoutOptions.Center,
+            VerticalOptions = LayoutOptions.Center
+        };
+
         var avatar = new Border
         {
             WidthRequest = 26,
             HeightRequest = 26,
             StrokeThickness = 0,
-            BackgroundColor = SuperficieActiva,
+            BackgroundColor = ColorDe("SuperficieActiva", "#22262E"),
             StrokeShape = new RoundRectangle { CornerRadius = 13 },
             VerticalOptions = LayoutOptions.Center,
-            Content = new Ruta
-            {
-                Data = (Geometry)Application.Current!.Resources["IconoPersona"],
-                WidthRequest = 16,
-                HeightRequest = 16,
-                Aspect = Stretch.Uniform,
-                HorizontalOptions = LayoutOptions.Center,
-                VerticalOptions = LayoutOptions.Center
-            }
+            Content = _iconoPersona
         };
+        _avatar = avatar;
 
         _nombre = new Label
         {
             FontFamily = "InterSemiBold",
             FontSize = 13,
-            TextColor = Texto,
+            TextColor = ColorDe("Texto", "#F1F2F4"),
             LineHeight = 1
         };
 
         _rol = new Label
         {
             FontSize = 11,
-            TextColor = TextoSuave,
+            TextColor = ColorDe("TextoSuave", "#A9AFB9"),
             LineHeight = 1
         };
 
         _sede = new Label
         {
             FontSize = 11,
-            TextColor = TextoSuave,
+            TextColor = ColorDe("TextoSuave", "#A9AFB9"),
             LineHeight = 1
         };
 
@@ -235,10 +311,12 @@ public static class BarraDeTitulo
             WidthRequest = 14,
             HeightRequest = 14,
             Aspect = Stretch.Uniform,
+            Stroke = new SolidColorBrush(ColorDe("TextoSuave", "#A9AFB9")),
             HorizontalOptions = LayoutOptions.Center,
             VerticalOptions = LayoutOptions.Center,
             Margin = new Thickness(4, 0, 0, 0)
         };
+        _chevron = chevron;
 
         var contenido = new HorizontalStackLayout
         {
@@ -262,16 +340,17 @@ public static class BarraDeTitulo
         };
 
         var puntero = new PointerGestureRecognizer();
-        puntero.PointerEntered += (_, _) => bloque.BackgroundColor = SuperficieHover;
+        puntero.PointerEntered += (_, _) =>
+            bloque.BackgroundColor = ColorDe("SuperficieHover", "#1C2028");
         puntero.PointerExited += (_, _) => bloque.BackgroundColor = Colors.Transparent;
         bloque.GestureRecognizers.Add(puntero);
 
         var toque = new TapGestureRecognizer();
         toque.Tapped += async (_, _) =>
         {
-            if (_cerrarSesion is not null)
+            if (_menuDeCuenta is not null)
             {
-                await _cerrarSesion();
+                await _menuDeCuenta();
             }
         };
         bloque.GestureRecognizers.Add(toque);

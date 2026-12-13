@@ -1,0 +1,70 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!--
+    Aplicación del celular de la empresa (punto 27; ERS 0111 IU-11, IH-07, IS-B05).
+    Las mismas funciones y permisos por rol que la laptop, con la misma Web API, y sin imprimir.
+    Los modelos de vista y servicios que no dependen de Windows se comparten con
+    Kataleya.Escritorio enlazando sus archivos: no se duplica la lógica.
+  -->
+  <PropertyGroup>
+    <TargetFrameworks>net10.0-android</TargetFrameworks>
+    <OutputType>Exe</OutputType>
+    <RootNamespace>Kataleya.Movil</RootNamespace>
+    <UseMaui>true</UseMaui>
+    <SingleProject>true</SingleProject>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <ApplicationTitle>Kataleya</ApplicationTitle>
+    <!-- El mismo identificador en todas las versiones y un número mayor en cada entrega (IS-B05). -->
+    <ApplicationId>pe.kataleya.movil</ApplicationId>
+    <ApplicationDisplayVersion>1.0.1</ApplicationDisplayVersion>
+    <ApplicationVersion>2</ApplicationVersion>
+    <!-- Android 5.0 o superior (ERS 0111, 1.4). -->
+    <SupportedOSPlatformVersion>21.0</SupportedOSPlatformVersion>
+    <AndroidPackageFormat Condition="'$(Configuration)' == 'Release'">apk</AndroidPackageFormat>
+    <MauiEnableXamlCBindingWithSourceCompilation>true</MauiEnableXamlCBindingWithSourceCompilation>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#FFFFFF" />
+    <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0D0F13" BaseSize="128,128" />
+    <MauiImage Include="..\Kataleya.Escritorio\Resources\Images\*" Link="Resources\Images\%(Filename)%(Extension)" />
+    <MauiFont Include="..\Kataleya.Escritorio\Resources\Fonts\*" Link="Resources\Fonts\%(Filename)%(Extension)" />
+    <MauiXaml Include="..\Kataleya.Escritorio\Resources\Styles\Colors.xaml" Link="Resources\Styles\Colors.xaml" />
+    <MauiXaml Include="..\Kataleya.Escritorio\Resources\Styles\Styles.xaml" Link="Resources\Styles\Styles.xaml" />
+    <MauiXaml Include="..\Kataleya.Escritorio\Resources\Styles\Iconos.xaml" Link="Resources\Styles\Iconos.xaml" />
+  </ItemGroup>
+
+  <!-- Código compartido con la laptop (sin impresión, sin barra lateral ni navegación de escritorio). -->
+  <ItemGroup>
+    <Compile Include="..\Kataleya.Escritorio\Features\**\*ViewModel*.cs" Link="Compartido\Features\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\Kataleya.Escritorio\Features\**\Modelos*.cs" Link="Compartido\Features\%(RecursiveDir)%(Filename)%(Extension)" />
+    <Compile Include="..\Kataleya.Escritorio\Features\PanelPrincipal\FilaDeHorario.cs" Link="Compartido\Features\PanelPrincipal\FilaDeHorario.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Features\GestionDeUsuarios\CuentaEnLista.cs" Link="Compartido\Features\GestionDeUsuarios\CuentaEnLista.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Servicios\IDialogos.cs" Link="Compartido\Servicios\IDialogos.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Servicios\INavegacion.cs" Link="Compartido\Servicios\INavegacion.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Servicios\MensajesComunes.cs" Link="Compartido\Servicios\MensajesComunes.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Servicios\MenuDeCuenta.cs" Link="Compartido\Servicios\MenuDeCuenta.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Servicios\TemaServicio.cs" Link="Compartido\Servicios\TemaServicio.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Servicios\Impresion\IImpresionDeBoletos.cs" Link="Compartido\Servicios\Impresion\IImpresionDeBoletos.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Servicios\Impresion\ConfiguracionDeImpresora.cs" Link="Compartido\Servicios\Impresion\ConfiguracionDeImpresora.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Components\Common\Dialogo.cs" Link="Compartido\Components\Dialogo.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Components\Layout\LienzoEscalado.cs" Link="Compartido\Components\LienzoEscalado.cs" />
+    <Compile Include="..\Kataleya.Escritorio\UIHelpers\BarraDeTitulo.cs" Link="Compartido\UIHelpers\BarraDeTitulo.cs" />
+    <Compile Include="..\Kataleya.Escritorio\UIHelpers\RefrescoDeTema.cs" Link="Compartido\UIHelpers\RefrescoDeTema.cs" />
+    <Compile Include="..\Kataleya.Escritorio\UIHelpers\Behaviors\CicloDeVidaDePagina.cs" Link="Compartido\UIHelpers\CicloDeVidaDePagina.cs" />
+    <Compile Include="..\Kataleya.Escritorio\UIHelpers\Converters\TextoNoVacioABoolConverter.cs" Link="Compartido\UIHelpers\TextoNoVacioABoolConverter.cs" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <PackageReference Include="Microsoft.Maui.Controls" Version="10.0.110" />
+    <PackageReference Include="CommunityToolkit.Mvvm" Version="8.4.2" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\Kataleya.Cliente\Kataleya.Cliente.csproj" />
+    <ProjectReference Include="..\Kataleya.Contratos\Kataleya.Contratos.csproj" />
+    <ProjectReference Include="..\Kataleya.Dominio\Kataleya.Dominio.csproj" />
+  </ItemGroup>
+
+</Project>

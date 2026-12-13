@@ -117,7 +117,7 @@ public sealed class ServicioReservasYVentas
                 talonario.Correlativo) is not null)
         {
             throw new ReglaDeNegocioException(
-                "El número de boleto ya existe.",
+                "Ese número de boleto ya está registrado.",
                 "numeroBoleto");
         }
 

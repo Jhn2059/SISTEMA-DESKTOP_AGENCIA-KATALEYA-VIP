@@ -1,5 +1,6 @@
 using Kataleya.Cliente;
 using Kataleya.Escritorio.Components.Layout;
+using Kataleya.Escritorio.Servicios;
 using Kataleya.Escritorio.UIHelpers;
 using Microsoft.Maui.Graphics;
 
@@ -7,22 +8,21 @@ namespace Kataleya.Escritorio.Features.GestionDeUsuarios;
 
 public partial class GestionDeUsuariosPage : ContentPage
 {
-    private static readonly Color FondoBotonClaro = Color.FromArgb("#F1F2F4");
-    private static readonly Color FondoBotonClaroHover = Color.FromArgb("#FFFFFF");
-    private static readonly Color FondoBotonOscuro = Color.FromArgb("#1A1E25");
-    private static readonly Color FondoBotonOscuroHover = Color.FromArgb("#232935");
-    private static readonly Color BordeBotonOscuro = Color.FromArgb("#646B78");
-    private static readonly Color BordeBotonOscuroHover = Color.FromArgb("#8A909A");
-    private static readonly Color FondoBotonPeligroHover = Color.FromArgb("#251014");
-    private static readonly Color BordeBotonPeligroHover = Color.FromArgb("#F87171");
-
     private readonly ClienteApi _cliente;
+    private readonly INavegacion _navegacion;
+    private readonly TemaServicio _tema;
     private bool _lateralVisible = true;
 
-    public GestionDeUsuariosPage(GestionDeUsuariosViewModel modelo, ClienteApi cliente)
+    public GestionDeUsuariosPage(
+        GestionDeUsuariosViewModel modelo,
+        ClienteApi cliente,
+        INavegacion navegacion,
+        TemaServicio tema)
     {
         InitializeComponent();
         _cliente = cliente;
+        _navegacion = navegacion;
+        _tema = tema;
         BindingContext = modelo;
     }
 
@@ -40,7 +40,7 @@ public partial class GestionDeUsuariosPage : ContentPage
             cuenta?.Rol ?? string.Empty,
             cuenta?.Sede ?? string.Empty,
             AlternarLateral,
-            ConfirmarCierreDeSesionAsync);
+            AbrirMenuDeCuentaAsync);
     }
 
     private void AlSolicitarMenu(object? remitente, EventArgs argumentos) =>
@@ -66,8 +66,38 @@ public partial class GestionDeUsuariosPage : ContentPage
             return;
         }
 
-        if (argumentos.Opcion == "usuarios")
+        if (argumentos.Opcion == "configuracion")
         {
+            return;
+        }
+
+        if (argumentos.Opcion == "registrar-pasaje")
+        {
+            await _navegacion.IrARegistroDePasajeAsync();
+            return;
+        }
+
+        if (argumentos.Opcion == "pasajes")
+        {
+            await _navegacion.IrAListaDePasajesAsync();
+            return;
+        }
+
+        if (argumentos.Opcion == "cuadre-ventas")
+        {
+            await _navegacion.IrACuadreDeVentasAsync();
+            return;
+        }
+
+        if (argumentos.Opcion == "registro-diferido")
+        {
+            await _navegacion.IrARegistroDiferidoAsync();
+            return;
+        }
+
+        if (argumentos.Opcion == "bitacora" && _cliente.EsAdministrador)
+        {
+            await _navegacion.IrABitacoraAsync();
             return;
         }
 
@@ -83,16 +113,16 @@ public partial class GestionDeUsuariosPage : ContentPage
         "pasajes" => "Pasajes",
         "cuadre-ventas" => "Cuadre de ventas",
         "registro-diferido" => "Registro diferido",
-        "tarifas" => "Tarifas y parámetros",
         "bitacora" => "Bitácora",
+        "configuracion" => "Configuración",
         _ => opcion
     };
 
     private void AlEntrarBotonClaro(object? remitente, PointerEventArgs argumentos) =>
-        BotonCrear.BackgroundColor = FondoBotonClaroHover;
+        BotonCrear.BackgroundColor = _tema.ColorDe("BotonClaroHover");
 
     private void AlSalirBotonClaro(object? remitente, PointerEventArgs argumentos) =>
-        BotonCrear.BackgroundColor = FondoBotonClaro;
+        BotonCrear.BackgroundColor = _tema.ColorDe("BotonClaro");
 
     private void AlEntrarBotonOscuro(object? remitente, PointerEventArgs argumentos)
     {
@@ -101,8 +131,8 @@ public partial class GestionDeUsuariosPage : ContentPage
             return;
         }
 
-        borde.BackgroundColor = FondoBotonOscuroHover;
-        borde.Stroke = new SolidColorBrush(BordeBotonOscuroHover);
+        borde.BackgroundColor = _tema.ColorDe("BotonOscuroHover");
+        borde.Stroke = new SolidColorBrush(_tema.ColorDe("BordeControlHover"));
     }
 
     private void AlSalirBotonOscuro(object? remitente, PointerEventArgs argumentos)
@@ -112,24 +142,30 @@ public partial class GestionDeUsuariosPage : ContentPage
             return;
         }
 
-        borde.BackgroundColor = FondoBotonOscuro;
-        borde.Stroke = new SolidColorBrush(BordeBotonOscuro);
+        borde.BackgroundColor = _tema.ColorDe("BotonOscuro");
+        borde.Stroke = new SolidColorBrush(_tema.ColorDe("BordeControl"));
     }
 
     private void AlEntrarBotonPeligro(object? remitente, PointerEventArgs argumentos)
     {
-        BotonDesactivar.BackgroundColor = FondoBotonPeligroHover;
-        BotonDesactivar.Stroke = new SolidColorBrush(BordeBotonPeligroHover);
+        BotonDesactivar.BackgroundColor = _tema.ColorDe("AcentoFondo");
+        BotonDesactivar.Stroke = new SolidColorBrush(_tema.ColorDe("AcentoBorde"));
     }
 
     private void AlSalirBotonPeligro(object? remitente, PointerEventArgs argumentos)
     {
-        BotonDesactivar.BackgroundColor = FondoBotonOscuro;
-        BotonDesactivar.Stroke = new SolidColorBrush(Color.FromArgb("#EF4444"));
+        BotonDesactivar.BackgroundColor = _tema.ColorDe("BotonOscuro");
+        BotonDesactivar.Stroke = new SolidColorBrush(_tema.ColorDe("Peligro"));
     }
+
+    private void AlSolicitarMenuDeCuenta(object? remitente, EventArgs argumentos) =>
+        _ = AbrirMenuDeCuentaAsync();
 
     private void AlSolicitarCierreDeSesion(object? remitente, EventArgs argumentos) =>
         _ = ConfirmarCierreDeSesionAsync();
+
+    private Task AbrirMenuDeCuentaAsync() =>
+        MenuDeCuenta.MostrarAsync(this, _cliente, _tema, ConfirmarCierreDeSesionAsync);
 
     private async Task ConfirmarCierreDeSesionAsync()
     {

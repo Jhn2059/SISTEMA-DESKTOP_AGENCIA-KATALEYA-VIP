@@ -1,0 +1,319 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<ContentPage
+    x:Class="Kataleya.Escritorio.Features.Bitacora.BitacoraPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:layout="clr-namespace:Kataleya.Escritorio.Components.Layout"
+    xmlns:components="clr-namespace:Kataleya.Escritorio.Components.Layout"
+    xmlns:ui="clr-namespace:Kataleya.Escritorio.UIHelpers.Behaviors"
+    xmlns:vm="clr-namespace:Kataleya.Escritorio.Features.Bitacora"
+    x:DataType="vm:BitacoraViewModel"
+    ui:CicloDeVidaDePagina.AlAparecer="{Binding CargarCommand}"
+    Shell.NavBarIsVisible="False">
+    <ContentPage.Resources>
+        <ResourceDictionary>
+            <Style x:Key="CabeceraTablaKataleya" TargetType="Label" BasedOn="{StaticResource EtiquetaDeCabeceraDeTabla}">
+                <Setter Property="TextColor" Value="{DynamicResource Texto}" />
+            </Style>
+        </ResourceDictionary>
+    </ContentPage.Resources>
+    <Grid
+        x:Name="Raiz"
+        ColumnDefinitions="232,*"
+        RowDefinitions="64,*,32"
+        BackgroundColor="{DynamicResource Fondo}">
+
+        <components:BarraLateral
+            x:Name="Lateral"
+            Grid.RowSpan="3"
+            OpcionActiva="bitacora"
+            EsAdministrador="{Binding EsAdministrador}"
+            OpcionSeleccionada="AlTocarOpcion"
+            CierreDeSesionSolicitado="AlSolicitarCierreDeSesion" />
+
+        <components:BarraSuperior
+            x:Name="Superior"
+            Grid.Column="1"
+            MenuSolicitado="AlSolicitarMenu"
+            CuentaSolicitada="AlSolicitarMenuDeCuenta" />
+
+        <layout:BarraSinConexion Grid.Row="2" Grid.Column="1" />
+
+        <Label
+            Grid.Row="2"
+            Grid.Column="1"
+            Text="Empresa Turismo VIP Kataleya SV E.I.R.L.   |   Uniendo a las familias peruanas   |   Ica – Hyo. – viceversa"
+            FontSize="12"
+            TextColor="{DynamicResource TextoSuave}"
+            HorizontalOptions="Center"
+            VerticalOptions="Center" />
+
+        <Image
+            Grid.Column="1"
+            Grid.Row="1"
+            Grid.RowSpan="2"
+            Source="{AppThemeBinding Light=fondo_claro.png, Dark=fondo_oscuro.png}"
+            Aspect="AspectFill"
+            InputTransparent="True"
+            SemanticProperties.Description="" />
+
+        <Grid
+            Grid.Column="1"
+            Grid.Row="1"
+            Grid.RowSpan="2"
+            WidthRequest="430"
+            HeightRequest="291"
+            Margin="0,0,12,32"
+            HorizontalOptions="End"
+            VerticalOptions="End"
+            IsClippedToBounds="True"
+            Opacity="0.35"
+            InputTransparent="True">
+            <Image
+                Source="camioneta.png"
+                WidthRequest="430"
+                HeightRequest="322.5"
+                Aspect="Fill"
+                TranslationY="-24.4"
+                VerticalOptions="Start"
+                InputTransparent="True" />
+        </Grid>
+
+        <Grid
+            Grid.Column="1"
+            Grid.Row="1"
+            Padding="24,26,24,10"
+            RowDefinitions="27,11,92,16,320,16,Auto,Auto"
+            RowSpacing="0">
+
+            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
+                <Label
+                    Text="Bitácora"
+                    Style="{StaticResource TituloDePagina}"
+                    VerticalOptions="Center" />
+                <Label
+                    Grid.Column="1"
+                    Text="Historial de operaciones · solo lectura"
+                    FontSize="14"
+                    TextColor="{DynamicResource TextoSuave}"
+                    VerticalOptions="Center" />
+            </Grid>
+
+            <Border
+                Grid.Row="2"
+                Padding="20,16"
+                BackgroundColor="{DynamicResource Superficie}"
+                Stroke="{DynamicResource Borde}"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 10">
+                <Grid ColumnDefinitions="180,12,150,12,150,12,180,12,*,Auto">
+                    <VerticalStackLayout Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Usuario" Style="{StaticResource EtiquetaDeCampo}" />
+                        </Grid>
+                        <Border
+                            HeightRequest="36"
+                            BackgroundColor="{DynamicResource Superficie}"
+                            Stroke="{DynamicResource BordeControl}"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 6"
+                            Padding="2,0">
+                            <Picker
+                                ItemsSource="{Binding Usuarios}"
+                                ItemDisplayBinding="{Binding Nombre}"
+                                SelectedItem="{Binding UsuarioSeleccionado}"
+                                HeightRequest="34" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Column="2" Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Desde" Style="{StaticResource EtiquetaDeCampo}" />
+                        </Grid>
+                        <Border
+                            HeightRequest="36"
+                            BackgroundColor="{DynamicResource Superficie}"
+                            Stroke="{DynamicResource BordeControl}"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 6"
+                            Padding="8,0">
+                            <DatePicker
+                                Date="{Binding Desde}"
+                                Format="dd/MM/yyyy"
+                                HeightRequest="34" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Column="4" Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Hasta" Style="{StaticResource EtiquetaDeCampo}" />
+                        </Grid>
+                        <Border
+                            HeightRequest="36"
+                            BackgroundColor="{DynamicResource Superficie}"
+                            Stroke="{DynamicResource BordeControl}"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 6"
+                            Padding="8,0">
+                            <DatePicker
+                                Date="{Binding Hasta}"
+                                Format="dd/MM/yyyy"
+                                HeightRequest="34" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <VerticalStackLayout Grid.Column="6" Spacing="6">
+                        <Grid ColumnDefinitions="*,Auto">
+                            <Label Text="Pasaje" Style="{StaticResource EtiquetaDeCampo}" />
+                        </Grid>
+                        <Border
+                            HeightRequest="36"
+                            BackgroundColor="{DynamicResource Superficie}"
+                            Stroke="{DynamicResource BordeControl}"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 6"
+                            Padding="10,0">
+                            <Entry
+                                Text="{Binding Pasaje}"
+                                Placeholder="P-000000"
+                                HeightRequest="34" />
+                        </Border>
+                    </VerticalStackLayout>
+
+                    <Border
+                        Grid.Column="9"
+                        Margin="0,24,0,0"
+                        HeightRequest="36"
+                        WidthRequest="100"
+                        Padding="0"
+                        BackgroundColor="{DynamicResource BotonPrimario}"
+                        StrokeThickness="0"
+                        StrokeShape="RoundRectangle 6"
+                        HorizontalOptions="End">
+                        <Border.GestureRecognizers>
+                            <TapGestureRecognizer Command="{Binding CargarCommand}" />
+                        </Border.GestureRecognizers>
+                        <HorizontalStackLayout Spacing="7" HorizontalOptions="Center" VerticalOptions="Center">
+                            <Path
+                                Data="{StaticResource IconoFiltro}"
+                                WidthRequest="18"
+                                HeightRequest="18"
+                                Stroke="{DynamicResource BotonPrimarioTexto}"
+                                VerticalOptions="Center" />
+                            <Label
+                                Text="Filtrar"
+                                FontFamily="InterSemiBold"
+                                FontSize="14"
+                                TextColor="{DynamicResource BotonPrimarioTexto}"
+                                VerticalOptions="Center" />
+                        </HorizontalStackLayout>
+                    </Border>
+                </Grid>
+            </Border>
+
+            <Border
+                Grid.Row="4"
+                BackgroundColor="{DynamicResource Superficie}"
+                Stroke="{DynamicResource Borde}"
+                StrokeThickness="1"
+                StrokeShape="RoundRectangle 10">
+                <Grid RowDefinitions="40,1,*">
+                    <Grid
+                        HeightRequest="40"
+                        ColumnDefinitions="120,100,200,90,136,210,*"
+                        Padding="12,0,0,0"
+                        BackgroundColor="{DynamicResource SuperficieActiva}">
+                        <Label Grid.Column="0" Text="Fecha y hora" Style="{StaticResource CabeceraTablaKataleya}" />
+                        <Label Grid.Column="1" Text="Usuario" Style="{StaticResource CabeceraTablaKataleya}" />
+                        <Label Grid.Column="2" Text="Operación" Style="{StaticResource CabeceraTablaKataleya}" />
+                        <Label Grid.Column="3" Text="Pasaje" Style="{StaticResource CabeceraTablaKataleya}" />
+                        <Label Grid.Column="4" Text="Cuenta afectada" Style="{StaticResource CabeceraTablaKataleya}" />
+                        <Label Grid.Column="5" Text="Valor anterior" Style="{StaticResource CabeceraTablaKataleya}" />
+                        <Label Grid.Column="6" Text="Valor nuevo" Style="{StaticResource CabeceraTablaKataleya}" />
+                    </Grid>
+
+                    <BoxView Grid.Row="1" HeightRequest="1" Color="{DynamicResource Borde}" />
+
+                    <Label
+                        Grid.Row="2"
+                        Text="No hay registros con esos filtros."
+                        FontSize="13"
+                        TextColor="{DynamicResource TextoSuave}"
+                        HorizontalOptions="Center"
+                        VerticalOptions="Center"
+                        IsVisible="{Binding SinResultados}" />
+
+                    <CollectionView
+                        Grid.Row="2"
+                        ItemsSource="{Binding Filas}"
+                        SelectionMode="None"
+                        ItemSizingStrategy="MeasureFirstItem"
+                        VerticalScrollBarVisibility="Default">
+                        <CollectionView.ItemsLayout>
+                            <LinearItemsLayout Orientation="Vertical" ItemSpacing="0" />
+                        </CollectionView.ItemsLayout>
+                        <CollectionView.ItemTemplate>
+                            <DataTemplate x:DataType="vm:FilaDeBitacora">
+                                <Border
+                                    HeightRequest="40"
+                                    BackgroundColor="{DynamicResource Superficie}"
+                                    StrokeThickness="0"
+                                    Padding="0">
+                                    <Border.Triggers>
+                                        <DataTrigger
+                                            TargetType="Border"
+                                            Binding="{Binding EsAlterna}"
+                                            Value="True">
+                                            <Setter Property="BackgroundColor" Value="{DynamicResource SuperficieAlterna}" />
+                                        </DataTrigger>
+                                    </Border.Triggers>
+                                    <Grid ColumnDefinitions="120,100,200,90,136,210,*" Padding="12,0,0,0">
+                                        <Label Grid.Column="0" Text="{Binding TextoFecha}" FontSize="13" TextColor="{DynamicResource Texto}" VerticalOptions="Center" />
+                                        <Label Grid.Column="1" Text="{Binding Usuario}" FontSize="13" TextColor="{DynamicResource Texto}" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                        <Label Grid.Column="2" Text="{Binding Operacion}" FontSize="13" TextColor="{DynamicResource Texto}" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                        <Label Grid.Column="3" Text="{Binding Pasaje}" FontSize="13" TextColor="{DynamicResource Texto}" VerticalOptions="Center" />
+                                        <Label Grid.Column="4" Text="{Binding CuentaAfectada}" FontSize="13" TextColor="{DynamicResource Texto}" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                        <Label Grid.Column="5" Text="{Binding ValorAnterior}" FontSize="13" TextColor="{DynamicResource Texto}" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                        <Label Grid.Column="6" Text="{Binding ValorNuevo}" FontSize="13" TextColor="{DynamicResource Texto}" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                                    </Grid>
+                                </Border>
+                            </DataTemplate>
+                        </CollectionView.ItemTemplate>
+                    </CollectionView>
+                </Grid>
+            </Border>
+
+            <HorizontalStackLayout Grid.Row="6" Spacing="6">
+                <Path
+                    Data="{StaticResource IconoCandado}"
+                    WidthRequest="16"
+                    HeightRequest="16"
+                    Stroke="{DynamicResource TextoSuave}"
+                    VerticalOptions="Start" />
+                <Label
+                    Text="Nadie puede modificar ni borrar la bitácora, ni siquiera el Administrador."
+                    FontSize="12"
+                    TextColor="{DynamicResource TextoSuave}"
+                    LineBreakMode="WordWrap" />
+            </HorizontalStackLayout>
+        </Grid>
+
+        <Border
+            IsVisible="{Binding MensajeDeError, Converter={StaticResource TextoNoVacio}}"
+            Grid.Column="1"
+            Grid.Row="7"
+            Margin="24,8,24,0"
+            Padding="12,9"
+            VerticalOptions="Start"
+            BackgroundColor="{DynamicResource AcentoFondo}"
+            Stroke="{DynamicResource AcentoBorde}"
+            StrokeThickness="1"
+            StrokeShape="RoundRectangle 8">
+            <Label
+                Text="{Binding MensajeDeError}"
+                FontFamily="InterMedium"
+                FontSize="13"
+                TextColor="{DynamicResource Error}" />
+        </Border>
+    </Grid>
+</ContentPage>

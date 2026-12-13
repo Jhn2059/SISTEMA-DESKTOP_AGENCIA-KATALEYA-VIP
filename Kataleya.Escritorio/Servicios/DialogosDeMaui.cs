@@ -1,4 +1,6 @@
 using Kataleya.Contratos.Cuentas;
+using Kataleya.Escritorio.Components.Common;
+using Kataleya.Escritorio.Components.Layout;
 using Kataleya.Dominio.DataObjects;
 using Kataleya.Escritorio.Features.GestionDeUsuarios.CrearCuenta;
 using Kataleya.Escritorio.Features.GestionDeUsuarios.RestablecerContrasena;
@@ -21,6 +23,7 @@ public sealed class DialogosDeMaui : IDialogos
     {
         var pagina = _servicios.GetRequiredService<DialogoDeCuentaPage>();
         pagina.Modelo.Inicializar(roles, sedes, errores, anterior);
+        LienzoEscalado.Adaptar(pagina);
         await Shell.Current.Navigation.PushModalAsync(pagina);
         return await pagina.Modelo.Resultado;
     }
@@ -31,6 +34,7 @@ public sealed class DialogosDeMaui : IDialogos
     {
         var pagina = _servicios.GetRequiredService<DialogoDeContrasenaPage>();
         pagina.Modelo.Inicializar(nombreUsuario, errores);
+        LienzoEscalado.Adaptar(pagina);
         await Shell.Current.Navigation.PushModalAsync(pagina);
         return await pagina.Modelo.Resultado;
     }
@@ -40,11 +44,8 @@ public sealed class DialogosDeMaui : IDialogos
         string mensaje,
         string textoAceptar,
         string textoCancelar) =>
-        Shell.Current.CurrentPage.DisplayAlertAsync(
-            titulo,
-            mensaje,
-            textoAceptar,
-            textoCancelar);
+        // Diálogo de confirmación del diseño (icono ámbar, «No, volver» / «Sí, …»).
+        Dialogo.ConfirmarAsync(titulo, mensaje, textoAceptar, textoCancelar);
 
     public Task MostrarMensajeAsync(string titulo, string mensaje) =>
         Shell.Current.CurrentPage.DisplayAlertAsync(titulo, mensaje, "Aceptar");

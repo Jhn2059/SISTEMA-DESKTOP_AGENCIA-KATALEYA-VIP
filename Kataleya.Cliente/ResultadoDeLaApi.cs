@@ -17,6 +17,12 @@ public class ResultadoDeLaApi
 
     public bool SolicitudExitosa { get; init; }
 
+    /// <summary>
+    /// RNF-16: sin conexión, los datos vienen de la copia local de solo lectura de los pasajes
+    /// del día, guardada en memoria a esta hora.
+    /// </summary>
+    public DateTime? DesdeCopiaLocal { get; init; }
+
     public bool Exito =>
         SolicitudExitosa &&
         !SesionExpirada &&

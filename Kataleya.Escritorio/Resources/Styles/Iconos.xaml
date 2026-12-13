@@ -67,6 +67,18 @@
         <PathGeometry Figures="M4.5,18 L4.51,18" />
     </GeometryGroup>
 
+    <!-- Embudo del botón «Filtrar» (IU-P09). -->
+    <GeometryGroup x:Key="IconoFiltro">
+        <PathGeometry Figures="M3,4 L21,4 L14,12.5 L14,19 L10,21 L10,12.5 Z" />
+    </GeometryGroup>
+
+    <!-- Calculadora del botón «Generar» (IU-P06). -->
+    <GeometryGroup x:Key="IconoCalculadora">
+        <PathGeometry Figures="M6,2.5 L18,2.5 A2,2 0 0 1 20,4.5 L20,19.5 A2,2 0 0 1 18,21.5 L6,21.5 A2,2 0 0 1 4,19.5 L4,4.5 A2,2 0 0 1 6,2.5 Z" />
+        <PathGeometry Figures="M8,6.5 L16,6.5 L16,9.5 L8,9.5 Z" />
+        <PathGeometry Figures="M8,13 L8.01,13 M12,13 L12.01,13 M16,13 L16.01,13 M8,17 L8.01,17 M12,17 L12.01,17 M16,17 L16.01,17" />
+    </GeometryGroup>
+
     <GeometryGroup x:Key="IconoCuadre">
         <PathGeometry Figures="M4,6.5 A2,2 0 0 1 6,4.5 L18,4.5 A2,2 0 0 1 20,6.5 L20,17.5 A2,2 0 0 1 18,19.5 L6,19.5 A2,2 0 0 1 4,17.5 Z" />
         <PathGeometry Figures="M8,8.5 L16,8.5" />
@@ -193,4 +205,87 @@
         <PathGeometry Figures="M12,11 L12,16" />
         <PathGeometry Figures="M12,7.5 L12.01,7.5" />
     </GeometryGroup>
+
+    <GeometryGroup x:Key="IconoBuscar">
+        <PathGeometry Figures="M4,10.5 A6.5,6.5 0 1 1 17,10.5 A6.5,6.5 0 1 1 4,10.5 Z" />
+        <PathGeometry Figures="M15.2,15.2 L20.5,20.5" />
+    </GeometryGroup>
+
+    <GeometryGroup x:Key="IconoCopiar">
+        <PathGeometry Figures="M8,8 L17,8 A2,2 0 0 1 19,10 L19,19 A2,2 0 0 1 17,21 L8,21 A2,2 0 0 1 6,19 L6,10 A2,2 0 0 1 8,8 Z" />
+        <PathGeometry Figures="M6,16 L5,16 A2,2 0 0 1 3,14 L3,5 A2,2 0 0 1 5,3 L14,3 A2,2 0 0 1 16,5 L16,6" />
+    </GeometryGroup>
+
+    <GeometryGroup x:Key="IconoArmchair">
+        <PathGeometry Figures="M7,10 L7,7 A3,3 0 0 1 10,4 L14,4 A3,3 0 0 1 17,7 L17,10" />
+        <PathGeometry Figures="M6,11 L6,16 A2,2 0 0 0 8,18 L16,18 A2,2 0 0 0 18,16 L18,11" />
+        <PathGeometry Figures="M8,10 L16,10" />
+        <PathGeometry Figures="M8,18 L8,21" />
+        <PathGeometry Figures="M16,18 L16,21" />
+    </GeometryGroup>
+
+    <GeometryGroup x:Key="IconoAmanecer">
+        <PathGeometry Figures="M3,18 L21,18" />
+        <PathGeometry Figures="M12,14 L12,8" />
+        <PathGeometry Figures="M6,14 L8,12" />
+        <PathGeometry Figures="M18,14 L16,12" />
+        <PathGeometry Figures="M4,8 L6,10" />
+        <PathGeometry Figures="M20,8 L18,10" />
+        <PathGeometry Figures="M9,4 L10,6" />
+        <PathGeometry Figures="M15,4 L14,6" />
+    </GeometryGroup>
+
+    <GeometryGroup x:Key="IconoLuna">
+        <PathGeometry Figures="M19,14.5 A7.5,7.5 0 0 1 9.5,5 A7.5,7.5 0 1 0 19,14.5 Z" />
+    </GeometryGroup>
+
+    <GeometryGroup x:Key="IconoSol">
+        <PathGeometry Figures="M8,12 A4,4 0 1 1 16,12 A4,4 0 1 1 8,12 Z" />
+        <PathGeometry Figures="M12,2.5 L12,5" />
+        <PathGeometry Figures="M12,19 L12,21.5" />
+        <PathGeometry Figures="M2.5,12 L5,12" />
+        <PathGeometry Figures="M19,12 L21.5,12" />
+        <PathGeometry Figures="M5.3,5.3 L7,7" />
+        <PathGeometry Figures="M17,17 L18.7,18.7" />
+        <PathGeometry Figures="M18.7,5.3 L17,7" />
+        <PathGeometry Figures="M7,17 L5.3,18.7" />
+    </GeometryGroup>
+
+    <GeometryGroup x:Key="IconoEditar">
+        <PathGeometry Figures="M4,20 L8.5,19 L19,8.5 A2.1,2.1 0 0 0 16,5.5 L5.5,16 Z" />
+        <PathGeometry Figures="M14.5,7 L17.5,10" />
+    </GeometryGroup>
+
+    <GeometryGroup x:Key="IconoImpresora">
+        <PathGeometry Figures="M7,8 L17,8 L17,4 L7,4 Z" />
+        <PathGeometry Figures="M6,8 L18,8 A2,2 0 0 1 20,10 L20,16 A2,2 0 0 1 18,18 L17,18" />
+        <PathGeometry Figures="M7,18 L6,18 A2,2 0 0 1 4,16 L4,10 A2,2 0 0 1 6,8" />
+        <PathGeometry Figures="M7,14 L17,14 L17,21 L7,21 Z" />
+        <PathGeometry Figures="M16,11 L16.01,11" />
+    </GeometryGroup>
+
+    <GeometryGroup x:Key="IconoCheck">
+        <PathGeometry Figures="M20,6 L9,17 L4,12" />
+    </GeometryGroup>
+
+    <GeometryGroup x:Key="IconoMas">
+        <PathGeometry Figures="M5,12 L19,12 M12,5 L12,19" />
+    </GeometryGroup>
+
+    <GeometryGroup x:Key="IconoChevronIzquierda">
+        <PathGeometry Figures="M15,18 L9,12 L15,6" />
+    </GeometryGroup>
+
+    <GeometryGroup x:Key="IconoBasura">
+        <PathGeometry Figures="M3,6 L21,6 M19,6 L19,20 C19,21 18,22 17,22 L7,22 C6,22 5,21 5,20 L5,6 M8,6 L8,4 C8,3 9,2 10,2 L14,2 C15,2 16,3 16,4 L16,6 M10,11 L10,17 M14,11 L14,17" />
+    </GeometryGroup>
+
+    <GeometryGroup x:Key="IconoCerrar">
+        <PathGeometry Figures="M18,6 L6,18 M6,6 L18,18" />
+    </GeometryGroup>
+
+    <GeometryGroup x:Key="IconoFlechaDerecha">
+        <PathGeometry Figures="M5,12 L19,12 M12,5 L19,12 L12,19" />
+    </GeometryGroup>
+
 </ResourceDictionary>

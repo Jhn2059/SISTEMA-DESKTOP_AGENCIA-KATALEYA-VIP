@@ -597,7 +597,9 @@ ventas.MapPost("/grupos", async (
 var grupos = app.MapGroup("/grupos")
     .AddEndpointFilter<FiltroDeAdministrador>();
 
-grupos.MapGet("/{id:long}", async (
+// Consultar un grupo es de los dos roles (el Encargado de ventas consulta pasajes y emite
+// boletos, RF-23); modificarlo sigue siendo solo del Administrador.
+ventas.MapGet("/grupos/{id:long}", async (
     long id,
     ServicioGestionDePasajes servicio,
     ServicioParametros parametros) =>
@@ -693,6 +695,26 @@ ventas.MapPost("/boletos/{serie}-{numero:int}/impresiones", async (
     return Results.NoContent();
 });
 
+ventas.MapPost("/boletos/{serie}-{numero:int}/reimpresiones", async (
+    string serie,
+    int numero,
+    bool? conIntegrantes,
+    ServicioBoletos servicio) =>
+{
+    await servicio.RegistrarReimpresionAsync(serie, numero, conIntegrantes ?? false);
+    return Results.NoContent();
+});
+
+ventas.MapPost("/boletos/{serie}-{numero:int}/fallas", async (
+    string serie,
+    int numero,
+    SolicitudDeFallaDeImpresion? solicitud,
+    ServicioBoletos servicio) =>
+{
+    await servicio.RegistrarFallaAsync(serie, numero, solicitud?.Motivo);
+    return Results.NoContent();
+});
+
 var cuadre = app.MapGroup("/cuadre")
     .AddEndpointFilter<FiltroDeCuadre>();
 
@@ -746,6 +768,20 @@ cuadre.MapGet("", async (
 
     var resultado = await servicio.ObtenerAsync(new ConsultaDeCuadre(fechaDesde, fechaHasta));
     return Results.Ok(MapearCuadre(resultado));
+});
+
+// IC-02, IS-02: la laptop informa el corte al volver la conexión; lo anota cualquier rol.
+ventas.MapPost("/cortes-de-conexion", async (
+    SolicitudDeCorteDeConexion solicitud,
+    ServicioBitacora servicio,
+    IReloj reloj) =>
+{
+    await servicio.RegistrarCorteDeConexionAsync(
+        solicitud.Desde,
+        solicitud.Hasta,
+        solicitud.Tipo,
+        reloj.Ahora);
+    return Results.NoContent();
 });
 
 var bitacora = app.MapGroup("/bitacora")

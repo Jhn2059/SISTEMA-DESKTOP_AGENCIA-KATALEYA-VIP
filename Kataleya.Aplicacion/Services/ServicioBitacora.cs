@@ -1,3 +1,5 @@
+using System.Globalization;
+using System.Text.Json;
 using Kataleya.Aplicacion.Excepciones;
 using Kataleya.Aplicacion.Time;
 using Kataleya.Dominio.DataObjects;
@@ -31,6 +33,63 @@ public sealed class ServicioBitacora
             usuario,
             _contexto.ClaveDeOperacion));
     }
+
+    /// <summary>
+    /// IC-02, IS-02: al restablecerse la conexión con la Web API, la laptop informa el intervalo
+    /// del corte, que queda en la bitácora con las horas de Lima. Un reintento con la misma
+    /// clave de operación no lo duplica (IC-05).
+    /// </summary>
+    public async Task RegistrarCorteDeConexionAsync(
+        DateTime desdeUtc,
+        DateTime hastaUtc,
+        string? tipo,
+        DateTime ahoraUtc)
+    {
+        desdeUtc = AUtc(desdeUtc);
+        hastaUtc = AUtc(hastaUtc);
+
+        // La hora de la laptop puede ir un poco adelantada; nunca se anota un fin en el futuro.
+        if (hastaUtc > ahoraUtc)
+        {
+            hastaUtc = ahoraUtc;
+        }
+
+        if (desdeUtc >= hastaUtc)
+        {
+            throw new ReglaDeNegocioException(
+                "El inicio del corte debe ser anterior a su fin.",
+                "desde");
+        }
+
+        if (_contexto.ClaveDeOperacion is Guid clave && await ExisteAsync(clave))
+        {
+            return;
+        }
+
+        var duracion = hastaUtc - desdeUtc;
+        var formato = CultureInfo.InvariantCulture;
+        await RegistrarAsync(new MovimientoDeBitacora(
+            OperacionCorteDeConexion,
+            null,
+            null,
+            null,
+            JsonSerializer.Serialize(new
+            {
+                Desde = ZonaHorariaLima.AHoraLocal(desdeUtc).ToString("dd/MM/yyyy HH:mm:ss", formato),
+                Hasta = ZonaHorariaLima.AHoraLocal(hastaUtc).ToString("dd/MM/yyyy HH:mm:ss", formato),
+                Duracion = $"{(int)duracion.TotalHours:00}:{duracion.Minutes:00}:{duracion.Seconds:00}",
+                Tipo = tipo == "SinInternet" ? "Sin internet" : "El servidor no respondió"
+            })));
+    }
+
+    public const string OperacionCorteDeConexion = "CorteDeConexion";
+
+    private static DateTime AUtc(DateTime fecha) => fecha.Kind switch
+    {
+        DateTimeKind.Utc => fecha,
+        DateTimeKind.Local => fecha.ToUniversalTime(),
+        _ => DateTime.SpecifyKind(fecha, DateTimeKind.Utc)
+    };
 
     public Task<bool> ExisteAsync(Guid clave) =>
         _repositorio.ExisteClaveAsync(clave);

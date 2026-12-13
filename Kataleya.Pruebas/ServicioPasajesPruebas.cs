@@ -424,7 +424,7 @@ public sealed class ServicioPasajesPruebas
                 SolicitudDiferida(unidad.Id, correlativo: 152, asiento: 2)));
 
         Assert.Equal("numeroBoleto", excepcion.Campo);
-        Assert.Contains("existe", excepcion.Message);
+        Assert.Equal("Ese número de boleto ya está registrado.", excepcion.Message);
         Assert.Single(escenario.PasajesRepositorio.Pasajes);
         Assert.Single(escenario.BoletosRepositorio.Boletos);
     }

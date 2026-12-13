@@ -1,3 +1,4 @@
+using Kataleya.Escritorio.Servicios;
 using Microsoft.Maui.Graphics;
 
 namespace Kataleya.Escritorio.Components.Layout;
@@ -24,7 +25,6 @@ public partial class BarraLateral : ContentView
         typeof(BarraLateral),
         true);
 
-    private static readonly Color FondoOpcionHover = Color.FromArgb("#1C2028");
     private readonly List<(Border Opcion, BoxView Acento)> _opciones;
 
     public BarraLateral()
@@ -38,13 +38,32 @@ public partial class BarraLateral : ContentView
             (OpcionPasajes, AcentoPasajes),
             (OpcionCuadre, AcentoCuadre),
             (OpcionDiferido, AcentoDiferido),
-            (OpcionTarifas, AcentoTarifas),
-            (OpcionUsuarios, AcentoUsuarios),
-            (OpcionBitacora, AcentoBitacora)
+            (OpcionBitacora, AcentoBitacora),
+            (OpcionConfiguracion, AcentoConfiguracion)
         ];
 
         ActualizarOpcionActiva();
+
+        // El fondo de la opción activa se calcula en código: hay que recalcularlo al cambiar de tema.
+        Loaded += (_, _) =>
+        {
+            if (TemaServicio.Actual is { } tema)
+            {
+                tema.TemaCambiado -= AlCambiarTema;
+                tema.TemaCambiado += AlCambiarTema;
+            }
+        };
+        Unloaded += (_, _) =>
+        {
+            if (TemaServicio.Actual is { } tema)
+            {
+                tema.TemaCambiado -= AlCambiarTema;
+            }
+        };
     }
+
+    private void AlCambiarTema(object? remitente, EventArgs argumentos) =>
+        ActualizarOpcionActiva();
 
     public event EventHandler<OpcionSeleccionadaEventArgs>? OpcionSeleccionada;
 
@@ -67,7 +86,7 @@ public partial class BarraLateral : ContentView
         foreach (var (opcion, acento) in _opciones)
         {
             var activa = opcion.ClassId == OpcionActiva;
-            opcion.BackgroundColor = activa ? Colores.SuperficieActiva : Colors.Transparent;
+            opcion.BackgroundColor = activa ? FondoActivo() : Colors.Transparent;
             acento.IsVisible = activa;
         }
     }
@@ -91,7 +110,7 @@ public partial class BarraLateral : ContentView
     {
         if (remitente is Border borde && borde.ClassId != OpcionActiva)
         {
-            borde.BackgroundColor = FondoOpcionHover;
+            borde.BackgroundColor = FondoHover();
         }
     }
 
@@ -100,13 +119,15 @@ public partial class BarraLateral : ContentView
         if (remitente is Border borde)
         {
             borde.BackgroundColor = borde.ClassId == OpcionActiva
-                ? Colores.SuperficieActiva
+                ? FondoActivo()
                 : Colors.Transparent;
         }
     }
 
-    private static class Colores
-    {
-        public static readonly Color SuperficieActiva = Color.FromArgb("#22262E");
-    }
+    private static Color FondoActivo() => ColorDe("MenuActivo", "#172554");
+
+    private static Color FondoHover() => ColorDe("SuperficieHover", "#1C2028");
+
+    private static Color ColorDe(string clave, string respaldo) =>
+        TemaServicio.Actual?.ColorDe(clave) ?? Color.FromArgb(respaldo);
 }
