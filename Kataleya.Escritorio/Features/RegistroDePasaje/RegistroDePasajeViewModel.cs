@@ -31,6 +31,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PuedeRegistrar))]
     [NotifyPropertyChangedFor(nameof(PuedeAbrirUnidad))]
+    [NotifyPropertyChangedFor(nameof(PuedeRegistrarDiferido))]
     private bool estaCargando;
 
     [ObservableProperty]

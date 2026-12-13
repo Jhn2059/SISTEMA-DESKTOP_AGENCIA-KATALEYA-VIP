@@ -9,7 +9,7 @@
                 <Grid ColumnDefinitions="*,*" ColumnSpacing="8">
                     <Border x:Name="PestanaTarifas" HeightRequest="44" StrokeThickness="0" StrokeShape="RoundRectangle 8">
                         <HorizontalStackLayout Spacing="6" HorizontalOptions="Center" VerticalOptions="Center">
-                            <Path x:Name="IconoTarifasPestana" Data="{StaticResource IconoTarifas}" WidthRequest="18" HeightRequest="18" VerticalOptions="Center"/>
+                            <Path x:Name="IconoTarifasPestana" Data="{StaticResource IconoDinero}" WidthRequest="18" HeightRequest="18" VerticalOptions="Center"/>
                             <Label x:Name="TextoTarifasPestana" Text="Tarifas y parámetros" FontFamily="InterSemiBold" FontSize="13" VerticalOptions="Center"/>
                         </HorizontalStackLayout>
                         <Border.GestureRecognizers>

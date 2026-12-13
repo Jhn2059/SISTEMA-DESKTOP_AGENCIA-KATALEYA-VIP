@@ -115,7 +115,10 @@
                                                             <Setter Property="Data" Value="{StaticResource IconoAmanecer}" />
                                                         </DataTrigger>
                                                         <DataTrigger TargetType="Path" Binding="{Binding Periodo}" Value="Tarde">
-                                                            <Setter Property="Data" Value="{StaticResource IconoAmanecer}" />
+                                                            <Setter Property="Data" Value="{StaticResource IconoAtardecer}" />
+                                                        </DataTrigger>
+                                                        <DataTrigger TargetType="Path" Binding="{Binding Periodo}" Value="Mañana">
+                                                            <Setter Property="Data" Value="{StaticResource IconoSolMedio}" />
                                                         </DataTrigger>
                                                         <DataTrigger TargetType="Path" Binding="{Binding Periodo}" Value="Noche">
                                                             <Setter Property="Data" Value="{StaticResource IconoLuna}" />

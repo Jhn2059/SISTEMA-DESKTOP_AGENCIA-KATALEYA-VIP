@@ -52,6 +52,15 @@
         <Setter Property="StrokeShape" Value="RoundRectangle 6" />
     </Style>
 
+    <!-- La fecha y la hora quedan centradas en su casilla, como el resto de campos. -->
+    <Style TargetType="DatePicker">
+        <Setter Property="VerticalOptions" Value="Center" />
+    </Style>
+
+    <Style TargetType="TimePicker">
+        <Setter Property="VerticalOptions" Value="Center" />
+    </Style>
+
     <Style x:Key="CampoDeSoloLecturaMovil" TargetType="Border">
         <Setter Property="MinimumHeightRequest" Value="44" />
         <Setter Property="Padding" Value="12,10" />

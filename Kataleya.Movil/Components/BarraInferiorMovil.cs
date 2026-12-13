@@ -19,7 +19,7 @@ public sealed class BarraInferiorMovil : ContentView
     private static readonly (string Clave, string Texto, string Icono, bool SoloAdministrador)[] Opciones =
     [
         ("panel", "Panel", "IconoInicio", true),
-        ("registrar", "Registrar", "IconoEditar", false),
+        ("registrar", "Registrar", "IconoRegistrar", false),
         ("pasajes", "Pasajes", "IconoBus", false),
         ("cuadre", "Cuadre", "IconoCalculadora", false),
         ("mas", "Más", "IconoMenu", true)
@@ -167,7 +167,7 @@ public sealed class BarraInferiorMovil : ContentView
             [
                 new OpcionDeHoja("diferido", "Registro diferido", "IconoDiferido"),
                 new OpcionDeHoja("bitacora", "Bitácora", "IconoBitacora"),
-                new OpcionDeHoja("configuracion", "Configuración", "IconoTarifas")
+                new OpcionDeHoja("configuracion", "Configuración", "IconoConfiguracion")
             ]);
 
         switch (opcion)

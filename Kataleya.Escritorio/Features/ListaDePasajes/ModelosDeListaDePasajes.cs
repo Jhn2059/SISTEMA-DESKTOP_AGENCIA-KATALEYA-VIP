@@ -106,8 +106,11 @@ public sealed partial class FilaDePasaje : ObservableObject
 
     public Geometry? IconoDeSalida => Icono(Datos.FechaHoraSalida.Hour switch
     {
-        < 8 => "IconoAmanecer",
-        < 18 => "IconoSol",
+        < 5 => "IconoLuna",
+        < 9 => "IconoAmanecer",
+        < 12 => "IconoSolMedio",
+        < 15 => "IconoSol",
+        < 19 => "IconoAtardecer",
         _ => "IconoLuna"
     });
 

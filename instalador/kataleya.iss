@@ -8,7 +8,7 @@
 ; Luego, desde la carpeta del repositorio:
 ;   "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" instalador\kataleya.iss
 
-#define Version "1.0.1"
+#define Version "1.0.2"
 
 [Setup]
 AppId={{2F42CD49-8AD2-4441-92FE-901D0A36FBFE}
