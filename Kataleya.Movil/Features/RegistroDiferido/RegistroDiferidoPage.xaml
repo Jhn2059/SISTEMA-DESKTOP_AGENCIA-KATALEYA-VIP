@@ -238,7 +238,7 @@
                     <VerticalStackLayout>
                         <Label Text="Resumen" Style="{StaticResource TituloDeTarjetaMovil}" Margin="0,0,0,4"/>
                         <Grid ColumnDefinitions="22,*,Auto" ColumnSpacing="12" Padding="0,10">
-                            <Path Data="{StaticResource IconoPasaje}" WidthRequest="20" HeightRequest="20" Stroke="{DynamicResource TextoSuave}" VerticalOptions="Center"/>
+                            <Path Data="{StaticResource IconoBitacora}" WidthRequest="20" HeightRequest="20" Stroke="{DynamicResource TextoSuave}" VerticalOptions="Center"/>
                             <VerticalStackLayout Grid.Column="1" Spacing="2">
                                 <Label Text="Boleto del talonario" FontSize="12" TextColor="{DynamicResource TextoSuave}"/>
                                 <Label Text="{Binding TextoResumenEmision}" FontSize="13" TextColor="{DynamicResource TextoSuave}">

@@ -609,7 +609,7 @@
 
                                     <Grid ColumnDefinitions="20,12,*,Auto" Margin="0,16,0,12">
                                         <Path
-                                            Data="{StaticResource IconoLista}"
+                                            Data="{StaticResource IconoBitacora}"
                                             WidthRequest="20"
                                             HeightRequest="20"
                                             Stroke="{DynamicResource TextoSuave}"

@@ -490,6 +490,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
         }
 
         EstaCargando = true;
+        string? boletoPorImprimir = null;
 
         try
         {
@@ -518,15 +519,35 @@ public partial class DetalleDePasajeViewModel : ObservableObject
             MontoEfectivo = string.Empty;
             MontoYape = string.Empty;
             ErrorDeCobro = string.Empty;
-            MensajeDeExito = resultado.Datos.Estado == "Pagado"
-                ? resultado.Datos.Boleto is { Numero.Length: > 0 } boletoEmitido
-                    ? $"Pago registrado. El pasaje quedó Pagado; boleto N.º {boletoEmitido.Numero} enviado a la impresora."
-                    : "Pago registrado. El pasaje quedó Pagado; boleto enviado a la impresora."
-                : "Pago registrado.";
+            if (resultado.Datos.Estado == "Pagado" &&
+                (resultado.Datos.Boleto is { Numero.Length: > 0 } || EsGrupo))
+            {
+                boletoPorImprimir = resultado.Datos.Boleto?.Numero ?? string.Empty;
+                MensajeDeExito = _impresion is null
+                    ? "Pago registrado. El pasaje quedó Pagado; el boleto se imprime desde la laptop de la agencia."
+                    : "Pago registrado. El pasaje quedó Pagado.";
+            }
+            else
+            {
+                MensajeDeExito = "Pago registrado.";
+            }
         }
         finally
         {
             EstaCargando = false;
+        }
+
+        // Al quedar pagado se emite el boleto y se imprime, como en la venta (CDU-05).
+        if (boletoPorImprimir is not null && _impresion is not null)
+        {
+            var falla = await ImprimirAsync();
+            if (!string.IsNullOrEmpty(falla))
+            {
+                MensajeDeExito = boletoPorImprimir.Length > 0
+                    ? $"Pago registrado. El pasaje quedó Pagado; boleto N.º {boletoPorImprimir} por imprimir."
+                    : "Pago registrado. El pasaje quedó Pagado; boleto por imprimir.";
+                MensajeDeError = falla;
+            }
         }
     }
 

@@ -462,7 +462,7 @@
                                     </Label.Triggers>
                                 </Label>
 
-                                <Grid ColumnDefinitions="152,152,152" ColumnSpacing="12">
+                                <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
                                     <Border HeightRequest="72" Padding="14,10" BackgroundColor="{DynamicResource Superficie}" Stroke="{DynamicResource Borde}" StrokeThickness="1" StrokeShape="RoundRectangle 8">
                                         <VerticalStackLayout Spacing="4">
                                             <Label Text="Importe" FontSize="13" TextColor="{DynamicResource TextoSuave}" />
@@ -573,7 +573,7 @@
                                             <TapGestureRecognizer Tapped="AlTocarNoSePresento" />
                                         </Border.GestureRecognizers>
                                         <HorizontalStackLayout Spacing="7" VerticalOptions="Center">
-                                            <Path Data="{StaticResource IconoAlertaTriangulo}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource TextoTenue}" VerticalOptions="Center" />
+                                            <Path Data="{StaticResource IconoPersonaX}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource TextoTenue}" VerticalOptions="Center" />
                                             <Label Text="Marcar «No se presentó»" FontFamily="InterSemiBold" FontSize="14" TextColor="{DynamicResource TextoTenue}" VerticalOptions="Center" />
                                         </HorizontalStackLayout>
                                     </Border>
@@ -608,7 +608,7 @@
                             </HorizontalStackLayout>
 
                             <Grid
-                                ColumnDefinitions="152,152,152"
+                                ColumnDefinitions="*,*,*"
                                 ColumnSpacing="12"
                                 IsVisible="{Binding EsGrupo}">
                                 <Border HeightRequest="72" Padding="14,10" BackgroundColor="{DynamicResource Superficie}" Stroke="{DynamicResource Borde}" StrokeThickness="1" StrokeShape="RoundRectangle 8">
@@ -792,7 +792,7 @@
                                         <TapGestureRecognizer Tapped="AlTocarNoSePresento" />
                                     </Border.GestureRecognizers>
                                     <HorizontalStackLayout Spacing="7" VerticalOptions="Center">
-                                        <Path Data="{StaticResource IconoAlertaTriangulo}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource Texto}" VerticalOptions="Center" />
+                                        <Path Data="{StaticResource IconoPersonaX}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource Texto}" VerticalOptions="Center" />
                                         <Label Text="Marcar «No se presentó»" FontFamily="InterSemiBold" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" />
                                     </HorizontalStackLayout>
                                 </Border>

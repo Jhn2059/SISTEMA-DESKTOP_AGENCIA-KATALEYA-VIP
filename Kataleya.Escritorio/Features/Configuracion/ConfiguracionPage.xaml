@@ -108,7 +108,7 @@
                         <HorizontalStackLayout Spacing="10" HorizontalOptions="Center" VerticalOptions="Center">
                             <Path
                                 x:Name="IconoTarifasPestana"
-                                Data="{StaticResource IconoTarifas}"
+                                Data="{StaticResource IconoDinero}"
                                 WidthRequest="20"
                                 HeightRequest="20"
                                 Stroke="{DynamicResource Texto}" />
@@ -426,7 +426,7 @@
                                 StrokeShape="RoundRectangle 10">
                                  <Grid RowDefinitions="Auto,16,Auto" RowSpacing="0">
                                      <HorizontalStackLayout Spacing="10">
-                                         <Path Data="{StaticResource IconoTarifas}" WidthRequest="24" HeightRequest="24" Stroke="{DynamicResource Texto}" />
+                                         <Path Data="{StaticResource IconoConfiguracion}" WidthRequest="24" HeightRequest="24" Stroke="{DynamicResource Texto}" />
                                          <Label Text="Parámetros del negocio" FontFamily="InterSemiBold" FontSize="16" TextColor="{DynamicResource Texto}" VerticalOptions="Center" />
                                      </HorizontalStackLayout>
 

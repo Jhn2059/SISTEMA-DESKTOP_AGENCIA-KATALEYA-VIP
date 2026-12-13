@@ -25,6 +25,16 @@ public partial class InicioDeSesionPage : PaginaMovil
         IconoVer.Data = (Geometry)Application.Current!.Resources["IconoOjo"];
     }
 
+    protected override void OnDisappearing()
+    {
+        base.OnDisappearing();
+
+        // Al entrar con la tecla «Ir» del teclado, el teclado no queda abierto sobre el panel.
+        _ = CampoContrasena.HideSoftInputAsync(CancellationToken.None);
+        CampoUsuario.Unfocus();
+        CampoContrasena.Unfocus();
+    }
+
     private void AlCompletarUsuario(object? remitente, EventArgs argumentos) =>
         CampoContrasena.Focus();
 
