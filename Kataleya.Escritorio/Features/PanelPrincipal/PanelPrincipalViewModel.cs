@@ -93,10 +93,11 @@ public partial class PanelPrincipalViewModel : ObservableObject
 
     public bool TieneAvisoDeReporte => !string.IsNullOrWhiteSpace(AvisoDeReporte);
 
-    /// <summary>Año del reporte anual pendiente (el anterior al actual).</summary>
-    public int AnioDelReporte => DateTime.Today.Year - 1;
-
-    private string ClaveDelReporte => $"reporte_anual_generado_{AnioDelReporte}";
+    /// <summary>
+    /// RF-32: año del reporte anual pendiente, el antepasado (o uno más antiguo que no se generó).
+    /// Lo decide el servidor según los pasajes que aún guarda.
+    /// </summary>
+    public int AnioDelReporte { get; private set; } = DateTime.Today.Year - 2;
 
     public string ReservasRegistradasTexto =>
         ReservasRegistradas.ToString("N0", CultureInfo.GetCultureInfo("es-PE"));
@@ -178,7 +179,7 @@ public partial class PanelPrincipalViewModel : ObservableObject
                 vigentes);
 
             await ActualizarAvisoDeCopiaAsync();
-            ActualizarAvisoDeReporte();
+            await ActualizarAvisoDeReporteAsync();
             ActualizarAvisoDeImpresora();
         }
         finally
@@ -287,15 +288,24 @@ public partial class PanelPrincipalViewModel : ObservableObject
         }
     }
 
-    // En enero, el Administrador ve el reporte anual pendiente hasta que se genere (CDU-12).
-    private void ActualizarAvisoDeReporte()
+    // RF-32 / CDU-12: el Administrador ve el reporte anual pendiente hasta que se genere.
+    // El servidor lo sabe por los pasajes que guarda, así que el aviso es el mismo en cualquier equipo.
+    private async Task ActualizarAvisoDeReporteAsync()
     {
-        AvisoDeReporte =
-            _cliente.EsAdministrador &&
-            DateTime.Today.Month == 1 &&
-            !Preferences.Default.Get(ClaveDelReporte, false)
-                ? $"Hay un reporte anual pendiente: el de {AnioDelReporte}."
-                : string.Empty;
+        AvisoDeReporte = string.Empty;
+
+        if (!_cliente.EsAdministrador)
+        {
+            return;
+        }
+
+        var pendiente = await _cliente.ObtenerReportePendienteAsync();
+
+        if (pendiente.Exito && pendiente.Datos?.Anio is int anio)
+        {
+            AnioDelReporte = anio;
+            AvisoDeReporte = $"Hay un reporte anual pendiente: el de {anio}.";
+        }
     }
 
     public async Task GenerarReporteAnualAsync(string contrasenaPdf)
@@ -333,8 +343,7 @@ public partial class PanelPrincipalViewModel : ObservableObject
                 return;
             }
 
-            Preferences.Default.Set(ClaveDelReporte, true);
-            AvisoDeReporte = string.Empty;
+            await ActualizarAvisoDeReporteAsync();
             MensajeDeExito =
                 $"Reporte de {resultado.Datos.Anio} guardado en Google Drive; se depuraron " +
                 $"{resultado.Datos.CantidadDepurados.ToString("N0", CultureInfo.GetCultureInfo("es-PE"))} pasajes.";

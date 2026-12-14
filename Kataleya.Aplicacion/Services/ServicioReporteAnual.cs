@@ -34,6 +34,21 @@ public sealed class ServicioReporteAnual
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
     }
 
+    /// <summary>
+    /// RF-32: el reporte queda pendiente mientras haya pasajes con salida anterior al año pasado.
+    /// Devuelve el año más antiguo que falta, que es el que se genera primero.
+    /// </summary>
+    public async Task<DatosDeReportePendiente> ObtenerPendienteAsync()
+    {
+        var anioAnterior = ZonaHorariaLima.FechaLocal(_reloj.Ahora).Year - 1;
+        var hastaUtc = ZonaHorariaLima.ALocalAUtc(
+            new DateTime(anioAnterior, 1, 1, 0, 0, 0, DateTimeKind.Unspecified));
+        var primeraSalida = await _pasajes.ObtenerPrimeraSalidaAntesDeAsync(hastaUtc);
+
+        return new DatosDeReportePendiente(
+            primeraSalida is null ? null : ZonaHorariaLima.FechaLocal(primeraSalida.Value).Year);
+    }
+
     public async Task<DatosDelReporteAnual> GenerarAsync(int anio, string contrasenaPdf)
     {
         var anioMaximo = ZonaHorariaLima.FechaLocal(_reloj.Ahora).Year - 2;

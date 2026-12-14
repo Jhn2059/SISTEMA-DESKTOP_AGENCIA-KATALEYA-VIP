@@ -269,6 +269,12 @@ internal sealed class RepositorioPasajesFalso : IRepositorioPasajes
             .ThenBy(pasaje => pasaje.Id)
             .ToList());
 
+    public Task<DateTime?> ObtenerPrimeraSalidaAntesDeAsync(DateTime hastaUtcExclusivo) =>
+        Task.FromResult(Pasajes
+            .Where(pasaje => pasaje.FechaHoraSalida < hastaUtcExclusivo)
+            .Select(pasaje => (DateTime?)pasaje.FechaHoraSalida)
+            .Min());
+
     public Task<int> EliminarDelAnioAsync(
         DateTime desdeUtc,
         DateTime hastaUtcExclusivo)
