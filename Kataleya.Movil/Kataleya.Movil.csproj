@@ -26,7 +26,7 @@
   </PropertyGroup>
 
   <ItemGroup>
-    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" Color="#FFFFFF" />
+    <MauiIcon Include="Resources\AppIcon\appicon.svg" ForegroundFile="Resources\AppIcon\appiconfg.svg" ForegroundScale="1" Color="#0B0B0D" />
     <MauiSplashScreen Include="Resources\Splash\splash.svg" Color="#0D0F13" BaseSize="128,128" />
     <MauiImage Include="..\Kataleya.Escritorio\Resources\Images\*" Link="Resources\Images\%(Filename)%(Extension)" />
     <MauiFont Include="..\Kataleya.Escritorio\Resources\Fonts\*" Link="Resources\Fonts\%(Filename)%(Extension)" />

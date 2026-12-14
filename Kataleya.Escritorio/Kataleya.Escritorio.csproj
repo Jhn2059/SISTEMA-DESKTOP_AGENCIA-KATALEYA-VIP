@@ -17,6 +17,8 @@
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <ApplicationManifest>Platforms\Windows\app.manifest</ApplicationManifest>
+    <!-- Ícono del programa según Penpot («Ícono (programa)»): 16 a 256 px; 32 px o menos con el dibujo simplificado. -->
+    <ApplicationIcon>Resources\AppIcon\kataleya.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
