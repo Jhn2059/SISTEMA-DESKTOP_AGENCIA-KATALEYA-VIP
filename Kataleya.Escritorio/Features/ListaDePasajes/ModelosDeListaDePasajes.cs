@@ -33,9 +33,9 @@ public sealed partial class FilaDePasaje : ObservableObject
         IconoEstado = Icono(datos.Estado switch
         {
             "Pagado" => "IconoCheckCirculo",
-            "ReservadoConAdelanto" => "IconoAlerta",
+            "ReservadoConAdelanto" => "IconoBilletera",
             "Anulado" => "IconoProhibido",
-            "NoSePresento" => "IconoAlerta",
+            "NoSePresento" => "IconoPersonaX",
             _ => "IconoReloj"
         });
     }

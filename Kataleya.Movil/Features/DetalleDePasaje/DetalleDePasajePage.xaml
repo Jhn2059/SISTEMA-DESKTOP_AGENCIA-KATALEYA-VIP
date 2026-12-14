@@ -21,7 +21,29 @@
                                 <Setter Property="BackgroundColor" Value="{DynamicResource AcentoFondo}"/>
                             </DataTrigger>
                         </Border.Triggers>
-                        <Label Text="{Binding EstadoTexto}" FontFamily="InterSemiBold" FontSize="13">
+                        <HorizontalStackLayout Spacing="5">
+                        <Path WidthRequest="13" HeightRequest="13" StrokeThickness="2" Data="{StaticResource IconoReloj}" Stroke="{DynamicResource Texto}" VerticalOptions="Center">
+                            <Path.Triggers>
+                                <DataTrigger TargetType="Path" Binding="{Binding EstadoClave}" Value="Pagado">
+                                    <Setter Property="Data" Value="{StaticResource IconoCheckCirculo}"/>
+                                    <Setter Property="Stroke" Value="{DynamicResource Exito}"/>
+                                </DataTrigger>
+                                <DataTrigger TargetType="Path" Binding="{Binding EstadoClave}" Value="Reservado">
+                                    <Setter Property="Stroke" Value="{DynamicResource AdvertenciaTexto}"/>
+                                </DataTrigger>
+                                <DataTrigger TargetType="Path" Binding="{Binding EstadoClave}" Value="ReservadoConAdelanto">
+                                    <Setter Property="Data" Value="{StaticResource IconoBilletera}"/>
+                                    <Setter Property="Stroke" Value="{DynamicResource AdvertenciaTexto}"/>
+                                </DataTrigger>
+                                <DataTrigger TargetType="Path" Binding="{Binding EstadoClave}" Value="NoSePresento">
+                                    <Setter Property="Data" Value="{StaticResource IconoPersonaX}"/>
+                                </DataTrigger>
+                                <DataTrigger TargetType="Path" Binding="{Binding EstadoClave}" Value="Anulado">
+                                    <Setter Property="Data" Value="{StaticResource IconoProhibido}"/>
+                                </DataTrigger>
+                            </Path.Triggers>
+                        </Path>
+                        <Label Text="{Binding EstadoTexto}" FontFamily="InterSemiBold" FontSize="13" VerticalOptions="Center">
                             <Label.Triggers>
                                 <DataTrigger TargetType="Label" Binding="{Binding EstadoClave}" Value="Pagado">
                                     <Setter Property="TextColor" Value="{DynamicResource Exito}"/>
@@ -34,6 +56,7 @@
                                 </DataTrigger>
                             </Label.Triggers>
                         </Label>
+                        </HorizontalStackLayout>
                     </Border>
                 </Grid>
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="6" HeightRequest="36" BackgroundColor="Transparent" HorizontalOptions="Start">
@@ -61,17 +84,30 @@
                 </HorizontalStackLayout>
                 <Border x:Name="TarjetaDeCobro" Style="{StaticResource TarjetaMovil}" Stroke="{DynamicResource Info}" StrokeThickness="1.5" IsVisible="{Binding MostrarCobro}">
                     <VerticalStackLayout>
-                        <Label Text="Cobrar saldo" Style="{StaticResource TituloDeTarjetaMovil}"/>
+                        <HorizontalStackLayout Spacing="8">
+                            <Path Data="{StaticResource IconoBilletera}" WidthRequest="22" HeightRequest="22" Stroke="{DynamicResource Info}" VerticalOptions="Center"/>
+                            <Label Text="Cobrar saldo" Style="{StaticResource TituloDeTarjetaMovil}" VerticalOptions="Center"/>
+                        </HorizontalStackLayout>
                         <Label Margin="0,6,0,0" Text="{Binding MensajeDeCobro}" Style="{StaticResource SubtituloMovil}"/>
-                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                        <Label Text="Medio de pago *" Style="{StaticResource EtiquetaMovil}"/>
+                        <Border Style="{StaticResource CampoMovil}" Padding="8,0">
+                            <Picker ItemsSource="{Binding MediosDeCobro}" SelectedItem="{Binding MedioDeCobro}" Title="Seleccione"/>
+                        </Border>
+                        <VerticalStackLayout IsVisible="{Binding CobroConUnMedio}">
+                            <Label Text="Monto *" Style="{StaticResource EtiquetaMovil}"/>
+                            <Border Style="{StaticResource CampoMovil}">
+                                <Entry Text="{Binding MontoDelCobro}" Placeholder="S/ 0.00" Keyboard="Numeric"/>
+                            </Border>
+                        </VerticalStackLayout>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding CobroConDosMedios}">
                             <VerticalStackLayout>
-                                <Label Text="Monto efectivo" Style="{StaticResource EtiquetaMovil}"/>
+                                <Label Text="Monto en efectivo *" Style="{StaticResource EtiquetaMovil}"/>
                                 <Border Style="{StaticResource CampoMovil}">
                                     <Entry Text="{Binding MontoEfectivo}" Placeholder="S/ 0.00" Keyboard="Numeric"/>
                                 </Border>
                             </VerticalStackLayout>
                             <VerticalStackLayout Grid.Column="1">
-                                <Label Text="Monto Yape" Style="{StaticResource EtiquetaMovil}"/>
+                                <Label Text="Monto por Yape *" Style="{StaticResource EtiquetaMovil}"/>
                                 <Border Style="{StaticResource CampoMovil}">
                                     <Entry Text="{Binding MontoYape}" Placeholder="S/ 0.00" Keyboard="Numeric"/>
                                 </Border>
@@ -79,8 +115,8 @@
                         </Grid>
                         <Label Margin="0,6,0,0" Text="{Binding ErrorDeCobro}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorDeCobro, Converter={StaticResource TextoNoVacio}}"/>
                         <Grid Margin="0,14,0,0" ColumnDefinitions="*,*" ColumnSpacing="10">
-                            <Button Text="Cancelar" Command="{Binding AlternarCobroCommand}" Style="{StaticResource BotonContornoMovil}"/>
-                            <Button Grid.Column="1" Text="Registrar cobro" Command="{Binding ConfirmarCobroCommand}" Style="{StaticResource BotonPrimarioMovil}"/>
+                            <Button ImageSource="{AppThemeBinding Light=icono_cerrar_claro.png, Dark=icono_cerrar_oscuro.png}" ContentLayout="Left,8" Text="Cancelar" Command="{Binding AlternarCobroCommand}" Style="{StaticResource BotonContornoMovil}"/>
+                            <Button ImageSource="icono_billetera_blanco.png" ContentLayout="Left,8" Grid.Column="1" Text="Registrar cobro" Command="{Binding ConfirmarCobroCommand}" Style="{StaticResource BotonPrimarioMovil}"/>
                         </Grid>
                     </VerticalStackLayout>
                 </Border>
@@ -102,8 +138,8 @@
                         </Border>
                         <Label Margin="0,6,0,0" Text="{Binding ErrorDeModificacion}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorDeModificacion, Converter={StaticResource TextoNoVacio}}"/>
                         <Grid Margin="0,14,0,0" ColumnDefinitions="*,*" ColumnSpacing="10">
-                            <Button Text="Cancelar" Command="{Binding AlternarModificacionCommand}" Style="{StaticResource BotonContornoMovil}"/>
-                            <Button Grid.Column="1" Text="Guardar cambios" Clicked="AlGuardarCambios" Style="{StaticResource BotonPrimarioMovil}"/>
+                            <Button ImageSource="{AppThemeBinding Light=icono_cerrar_claro.png, Dark=icono_cerrar_oscuro.png}" ContentLayout="Left,8" Text="Cancelar" Command="{Binding AlternarModificacionCommand}" Style="{StaticResource BotonContornoMovil}"/>
+                            <Button ImageSource="icono_check_blanco.png" ContentLayout="Left,8" Grid.Column="1" Text="Guardar cambios" Clicked="AlGuardarCambios" Style="{StaticResource BotonPrimarioMovil}"/>
                         </Grid>
                     </VerticalStackLayout>
                 </Border>
@@ -173,7 +209,10 @@
                 </Border>
                 <Border Style="{StaticResource TarjetaMovil}" IsVisible="{Binding NoEsGrupo}">
                     <VerticalStackLayout>
-                        <Label Text="Pagos" Style="{StaticResource TituloDeTarjetaMovil}"/>
+                        <HorizontalStackLayout Spacing="8">
+                            <Path Data="{StaticResource IconoBilletera}" WidthRequest="22" HeightRequest="22" Stroke="{DynamicResource TextoSuave}" VerticalOptions="Center"/>
+                            <Label Text="Pagos" Style="{StaticResource TituloDeTarjetaMovil}" VerticalOptions="Center"/>
+                        </HorizontalStackLayout>
                         <VerticalStackLayout Margin="0,8,0,0" BindableLayout.ItemsSource="{Binding Pagos}">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:FilaDePago">
@@ -223,7 +262,10 @@
                 </Border>
                 <Border Style="{StaticResource TarjetaMovil}" IsVisible="{Binding EsGrupo}">
                     <VerticalStackLayout>
-                        <Label Text="{Binding TituloDeIntegrantes}" Style="{StaticResource TituloDeTarjetaMovil}"/>
+                        <HorizontalStackLayout Spacing="8">
+                            <Path Data="{StaticResource IconoUsuarios}" WidthRequest="22" HeightRequest="22" Stroke="{DynamicResource TextoSuave}" VerticalOptions="Center"/>
+                            <Label Text="{Binding TituloDeIntegrantes}" Style="{StaticResource TituloDeTarjetaMovil}" VerticalOptions="Center"/>
+                        </HorizontalStackLayout>
                         <VerticalStackLayout Margin="0,8,0,0" BindableLayout.ItemsSource="{Binding Integrantes}">
                             <BindableLayout.ItemTemplate>
                                 <DataTemplate x:DataType="vm:FilaDeIntegrante">
@@ -245,13 +287,16 @@
                                 </DataTemplate>
                             </BindableLayout.ItemTemplate>
                         </VerticalStackLayout>
-                        <Button Text="Marcar «No se presentó»" Clicked="AlTocarNoSePresento" IsEnabled="{Binding PuedeMarcarNoSePresento}" Style="{StaticResource BotonContornoMovil}" Margin="0,12,0,0"/>
+                        <Button ImageSource="{AppThemeBinding Light=icono_persona_x_claro.png, Dark=icono_persona_x_oscuro.png}" ContentLayout="Left,8" Text="Marcar «No se presentó»" Clicked="AlTocarNoSePresento" IsEnabled="{Binding PuedeMarcarNoSePresento}" Style="{StaticResource BotonContornoMovil}" Margin="0,12,0,0"/>
                         <Label Margin="0,8,0,0" Text="Se habilita después de la hora de salida. El precio acordado no cambia." Style="{StaticResource NotaMovil}"/>
                     </VerticalStackLayout>
                 </Border>
                 <Border Style="{StaticResource TarjetaMovil}">
                     <VerticalStackLayout Spacing="10">
-                        <Label Text="{Binding TituloDeAcciones}" Style="{StaticResource TituloDeTarjetaMovil}"/>
+                        <HorizontalStackLayout Spacing="8">
+                            <Path Data="{StaticResource IconoPasaje}" WidthRequest="22" HeightRequest="22" Stroke="{DynamicResource TextoSuave}" VerticalOptions="Center"/>
+                            <Label Text="{Binding TituloDeAcciones}" Style="{StaticResource TituloDeTarjetaMovil}" VerticalOptions="Center"/>
+                        </HorizontalStackLayout>
                         <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8" IsVisible="{Binding EsGrupo}">
                             <VerticalStackLayout>
                                 <Label Text="Precio acordado" FontSize="12" TextColor="{DynamicResource TextoSuave}"/>
@@ -275,13 +320,13 @@
                         <Label Text="{Binding DetalleDelPagoTexto}" Style="{StaticResource NotaMovil}" IsVisible="{Binding EsGrupo}"/>
                         <!-- Sin «Imprimir», «Reimprimir» ni «con integrantes» en el celular (IH-07). -->
                         <VerticalStackLayout Spacing="10" IsVisible="{Binding NoEsGrupo}">
-                            <Button Text="Cobrar saldo" Command="{Binding AlternarCobroCommand}" IsVisible="{Binding PuedeCobrar}" Style="{StaticResource BotonPrimarioMovil}"/>
+                            <Button ImageSource="icono_billetera_blanco.png" ContentLayout="Left,8" Text="Cobrar saldo" Command="{Binding AlternarCobroCommand}" IsVisible="{Binding PuedeCobrar}" Style="{StaticResource BotonPrimarioMovil}"/>
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="10" IsVisible="{Binding PuedeModificar}">
-                                <Button Text="Modificar" Clicked="AlTocarModificar" Style="{StaticResource BotonContornoMovil}"/>
-                                <Button Grid.Column="1" Text="Cambiar asiento" Clicked="AlTocarCambiarAsiento" Style="{StaticResource BotonContornoMovil}"/>
+                                <Button ImageSource="{AppThemeBinding Light=icono_editar_claro.png, Dark=icono_editar_oscuro.png}" ContentLayout="Left,8" Text="Modificar" Clicked="AlTocarModificar" Style="{StaticResource BotonContornoMovil}"/>
+                                <Button ImageSource="{AppThemeBinding Light=icono_cambiar_claro.png, Dark=icono_cambiar_oscuro.png}" ContentLayout="Left,8" Grid.Column="1" Text="Cambiar asiento" Clicked="AlTocarCambiarAsiento" Style="{StaticResource BotonContornoMovil}"/>
                             </Grid>
-                            <Button Text="Anular" Clicked="AlTocarAnular" IsVisible="{Binding PuedeAnular}" Style="{StaticResource BotonPeligroMovil}"/>
-                            <Button Text="Marcar «No se presentó»" Clicked="AlTocarNoSePresento" IsEnabled="{Binding PuedeMarcarNoSePresento}" Style="{StaticResource BotonContornoMovil}"/>
+                            <Button ImageSource="{AppThemeBinding Light=icono_prohibido_peligro_claro.png, Dark=icono_prohibido_peligro_oscuro.png}" ContentLayout="Left,8" Text="Anular" Clicked="AlTocarAnular" IsVisible="{Binding PuedeAnular}" Style="{StaticResource BotonPeligroMovil}"/>
+                            <Button ImageSource="{AppThemeBinding Light=icono_persona_x_claro.png, Dark=icono_persona_x_oscuro.png}" ContentLayout="Left,8" Text="Marcar «No se presentó»" Clicked="AlTocarNoSePresento" IsEnabled="{Binding PuedeMarcarNoSePresento}" Style="{StaticResource BotonContornoMovil}"/>
                             <!-- Nota del individual: solo para el Administrador; el Encargado no ve nota. -->
                             <Label Text="«No se presentó» se habilita después de la hora de salida, sin devolución." Style="{StaticResource NotaMovil}" IsVisible="{Binding EsAdministradorPanel}"/>
                             <Border Style="{StaticResource AvisoInfoMovil}" IsVisible="{Binding AvisoDeTiempo, Converter={StaticResource TextoNoVacio}}">
@@ -290,8 +335,8 @@
                         </VerticalStackLayout>
                         <VerticalStackLayout Spacing="10" IsVisible="{Binding EsGrupo}">
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                                <Button Text="Modificar" Clicked="AlTocarModificar" Style="{StaticResource BotonContornoMovil}"/>
-                                <Button Grid.Column="1" Text="Anular" Clicked="AlTocarAnular" Style="{StaticResource BotonPeligroMovil}"/>
+                                <Button ImageSource="{AppThemeBinding Light=icono_editar_claro.png, Dark=icono_editar_oscuro.png}" ContentLayout="Left,8" Text="Modificar" Clicked="AlTocarModificar" Style="{StaticResource BotonContornoMovil}"/>
+                                <Button ImageSource="{AppThemeBinding Light=icono_prohibido_peligro_claro.png, Dark=icono_prohibido_peligro_oscuro.png}" ContentLayout="Left,8" Grid.Column="1" Text="Anular" Clicked="AlTocarAnular" Style="{StaticResource BotonPeligroMovil}"/>
                             </Grid>
                             <Label Text="{Binding NotaDelBoletoDelGrupo}" Style="{StaticResource NotaMovil}"/>
                         </VerticalStackLayout>

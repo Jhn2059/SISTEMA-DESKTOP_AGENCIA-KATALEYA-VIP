@@ -153,6 +153,11 @@ public partial class DetalleDePasajePage : ContentPage
 
     private async void AlGuardarCambios(object? remitente, EventArgs argumentos)
     {
+        if (!_modelo.ValidarModificacion())
+        {
+            return;
+        }
+
         var confirmar = await Dialogo.ConfirmarAsync(
             "¿Guardar los cambios del pasaje?",
             "Se actualizarán los datos del pasaje.",

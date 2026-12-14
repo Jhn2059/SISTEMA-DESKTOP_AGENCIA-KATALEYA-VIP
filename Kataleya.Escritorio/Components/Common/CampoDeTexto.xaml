@@ -9,6 +9,7 @@
     <VerticalStackLayout Spacing="6">
         <Label
             Text="{Binding Etiqueta, Source={x:Reference Raiz}}"
+            IsVisible="{Binding Etiqueta, Source={x:Reference Raiz}, Converter={StaticResource TextoNoVacio}}"
             Style="{StaticResource EtiquetaDeCampo}" />
 
         <Border

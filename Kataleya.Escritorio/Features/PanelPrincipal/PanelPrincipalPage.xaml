@@ -135,6 +135,8 @@
                             <Button
                                 Grid.Column="1"
                                 Text="Generar reporte"
+                                ImageSource="{AppThemeBinding Light=icono_documento_claro.png, Dark=icono_documento_oscuro.png}"
+                                ContentLayout="Left,8"
                                 HeightRequest="32"
                                 Clicked="AlGenerarReporte"
                                 Style="{StaticResource BotonSecundario}" />
@@ -179,7 +181,7 @@
                         StrokeShape="RoundRectangle 8">
                         <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
                             <Path
-                                Data="{StaticResource IconoAlerta}"
+                                Data="{StaticResource IconoAlertaTriangulo}"
                                 WidthRequest="16"
                                 HeightRequest="16"
                                 Stroke="{DynamicResource AdvertenciaTexto}"
@@ -322,14 +324,15 @@
                         StrokeThickness="0"
                         StrokeShape="RoundRectangle 10">
                         <Grid ColumnDefinitions="24,*" RowDefinitions="Auto,Auto" ColumnSpacing="12" RowSpacing="4" Padding="16,18">
-                            <Path
-                                Data="{StaticResource IconoCelular}"
-                                WidthRequest="24"
-                                HeightRequest="24"
-                                Aspect="Uniform"
-                                Stroke="#A855F7"
+                            <!-- Penpot: el logo de Yape (50×26) en lugar del ícono, a 6,12 del borde de la tarjeta. -->
+                            <Image
+                                Source="logo_yape.png"
+                                WidthRequest="50"
+                                HeightRequest="26"
+                                Aspect="AspectFit"
+                                HorizontalOptions="Start"
                                 VerticalOptions="Start"
-                                Margin="0,2,0,0" />
+                                Margin="-10,-6,-26,0" />
                             <Label
                                 Grid.Column="1"
                                 Text="Cobrado por Yape"

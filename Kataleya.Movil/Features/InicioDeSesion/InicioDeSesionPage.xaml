@@ -138,7 +138,7 @@
                         <Grid Margin="0,16,0,0">
                             <Button
                                 Text="Ingresar"
-                                ImageSource="icono_flecha_derecha_blanco.png"
+                                ImageSource="icono_ingresar_blanco.png"
                                 ContentLayout="Left,10"
                                 Command="{Binding IngresarCommand}"
                                 IsEnabled="{Binding PuedeIngresar}"

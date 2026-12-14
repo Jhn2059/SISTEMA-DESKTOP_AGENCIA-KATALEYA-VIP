@@ -35,7 +35,7 @@
                     </Border>
                     <Border x:Name="FormularioDeTarifa" Style="{StaticResource TarjetaMovil}" Stroke="{DynamicResource Info}" StrokeThickness="1.5" IsVisible="{Binding FormularioDeTarifaVisible}">
                         <VerticalStackLayout>
-                            <Label Text="Tarifa programada" Style="{StaticResource TituloDeTarjetaMovil}"/>
+                            <Label Text="{Binding TituloDelFormularioDeTarifa}" Style="{StaticResource TituloDeTarjetaMovil}"/>
                             <Label Style="{StaticResource EtiquetaMovil}">
                                 <Label.FormattedText>
                                     <FormattedString>
@@ -47,6 +47,7 @@
                             <Border Style="{StaticResource CampoMovil}">
                                 <Entry Text="{Binding NombreDeTarifa}" Placeholder="Fiestas Patrias"/>
                             </Border>
+                            <Label Margin="0,4,0,0" Text="{Binding ErrorDeNombreDeTarifa}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorDeNombreDeTarifa, Converter={StaticResource TextoNoVacio}}"/>
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                                 <VerticalStackLayout>
                                     <Label Style="{StaticResource EtiquetaMovil}">
@@ -60,6 +61,7 @@
                                     <Border Style="{StaticResource CampoMovil}">
                                         <Entry Text="{Binding ImporteDeTarifa}" Placeholder="S/ 0.00" Keyboard="Numeric"/>
                                     </Border>
+                                    <Label Margin="0,4,0,0" Text="{Binding ErrorDeImporteDeTarifa}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorDeImporteDeTarifa, Converter={StaticResource TextoNoVacio}}"/>
                                 </VerticalStackLayout>
                                 <VerticalStackLayout Grid.Column="1">
                                     <Label Style="{StaticResource EtiquetaMovil}">
@@ -103,9 +105,10 @@
                                     </Border>
                                 </VerticalStackLayout>
                             </Grid>
+                            <Label Margin="0,4,0,0" Text="{Binding ErrorDeFechasDeTarifa}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorDeFechasDeTarifa, Converter={StaticResource TextoNoVacio}}"/>
                             <Grid Margin="0,14,0,0" ColumnDefinitions="*,*" ColumnSpacing="10">
-                                <Button Text="Cancelar" Command="{Binding CancelarFormularioDeTarifaCommand}" Style="{StaticResource BotonContornoMovil}"/>
-                                <Button Grid.Column="1" Text="Guardar tarifa" Command="{Binding GuardarFormularioDeTarifaCommand}" Style="{StaticResource BotonPrimarioMovil}"/>
+                                <Button ImageSource="{AppThemeBinding Light=icono_cerrar_claro.png, Dark=icono_cerrar_oscuro.png}" ContentLayout="Left,8" Text="Cancelar" Command="{Binding CancelarFormularioDeTarifaCommand}" Style="{StaticResource BotonContornoMovil}"/>
+                                <Button ImageSource="icono_check_blanco.png" ContentLayout="Left,8" Grid.Column="1" Text="Guardar tarifa" Command="{Binding GuardarFormularioDeTarifaCommand}" Style="{StaticResource BotonPrimarioMovil}"/>
                             </Grid>
                         </VerticalStackLayout>
                     </Border>
@@ -117,14 +120,14 @@
                                 <Border Style="{StaticResource CampoMovil}">
                                     <Entry Text="{Binding TarifaRegularIda}" Placeholder="S/ 0.00" Keyboard="Numeric"/>
                                 </Border>
-                                <Button Grid.Column="1" Text="Guardar" Command="{Binding GuardarTarifaRegularIdaCommand}" HeightRequest="44" Padding="16,0" FontSize="14" Style="{StaticResource BotonContornoMovil}"/>
+                                <Button ImageSource="{AppThemeBinding Light=icono_check_claro.png, Dark=icono_check_oscuro.png}" ContentLayout="Left,8" Grid.Column="1" Text="Guardar" Command="{Binding GuardarTarifaRegularIdaCommand}" HeightRequest="44" Padding="16,0" FontSize="14" Style="{StaticResource BotonContornoMovil}"/>
                             </Grid>
                             <Label Text="Ica → Huancayo" Style="{StaticResource EtiquetaMovil}"/>
                             <Grid ColumnDefinitions="*,Auto" ColumnSpacing="10">
                                 <Border Style="{StaticResource CampoMovil}">
                                     <Entry Text="{Binding TarifaRegularVuelta}" Placeholder="S/ 0.00" Keyboard="Numeric"/>
                                 </Border>
-                                <Button Grid.Column="1" Text="Guardar" Command="{Binding GuardarTarifaRegularVueltaCommand}" HeightRequest="44" Padding="16,0" FontSize="14" Style="{StaticResource BotonContornoMovil}"/>
+                                <Button ImageSource="{AppThemeBinding Light=icono_check_claro.png, Dark=icono_check_oscuro.png}" ContentLayout="Left,8" Grid.Column="1" Text="Guardar" Command="{Binding GuardarTarifaRegularVueltaCommand}" HeightRequest="44" Padding="16,0" FontSize="14" Style="{StaticResource BotonContornoMovil}"/>
                             </Grid>
                             <Grid Margin="0,10,0,0" ColumnDefinitions="Auto,*" ColumnSpacing="6">
                                 <Path Data="{StaticResource IconoInfo}" WidthRequest="15" HeightRequest="15" Stroke="{DynamicResource TextoSuave}" VerticalOptions="Start" Margin="0,1,0,0"/>
@@ -181,8 +184,8 @@
                             </VerticalStackLayout>
                             <Grid Margin="0,12,0,0" ColumnDefinitions="*,*,*" ColumnSpacing="8">
                                 <Button Text="Agregar" Command="{Binding AbrirFormularioDeTarifaCommand}" HeightRequest="40" FontSize="14" Padding="4,0" Style="{StaticResource BotonContornoMovil}"/>
-                                <Button Grid.Column="1" Text="Editar" Command="{Binding EditarTarifaCommand}" IsEnabled="{Binding TieneTarifaSeleccionada}" HeightRequest="40" FontSize="14" Padding="4,0" Style="{StaticResource BotonContornoMovil}"/>
-                                <Button Grid.Column="2" Text="Quitar" Clicked="AlQuitarTarifa" IsEnabled="{Binding TieneTarifaSeleccionada}" HeightRequest="40" FontSize="14" Padding="4,0" Style="{StaticResource BotonPeligroMovil}"/>
+                                <Button ImageSource="{AppThemeBinding Light=icono_editar_claro.png, Dark=icono_editar_oscuro.png}" ContentLayout="Left,8" Grid.Column="1" Text="Editar" Command="{Binding EditarTarifaCommand}" IsEnabled="{Binding TieneTarifaSeleccionada}" HeightRequest="40" FontSize="14" Padding="4,0" Style="{StaticResource BotonContornoMovil}"/>
+                                <Button ImageSource="{AppThemeBinding Light=icono_basura_peligro_claro.png, Dark=icono_basura_peligro_oscuro.png}" ContentLayout="Left,8" Grid.Column="2" Text="Quitar" Clicked="AlQuitarTarifa" IsEnabled="{Binding TieneTarifaSeleccionada}" HeightRequest="40" FontSize="14" Padding="4,0" Style="{StaticResource BotonPeligroMovil}"/>
                             </Grid>
                             <Grid Margin="0,10,0,0" ColumnDefinitions="Auto,*" ColumnSpacing="6">
                                 <Path Data="{StaticResource IconoInfo}" WidthRequest="15" HeightRequest="15" Stroke="{DynamicResource TextoSuave}" VerticalOptions="Start" Margin="0,1,0,0"/>
@@ -193,15 +196,27 @@
                     <Border Style="{StaticResource TarjetaMovil}">
                         <VerticalStackLayout>
                             <Label Text="Parámetros del negocio" Style="{StaticResource TituloDeTarjetaMovil}"/>
-                            <Label Text="Plazo máximo de reserva" Style="{StaticResource EtiquetaMovil}"/>
+                            <Label Text="Plazo máximo de reserva *" Style="{StaticResource EtiquetaMovil}"/>
                             <Border Style="{StaticResource CampoMovil}">
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding ErrorDePlazo, Converter={StaticResource TextoNoVacio}}" Value="True">
+                                        <Setter Property="Stroke" Value="{DynamicResource Peligro}"/>
+                                    </DataTrigger>
+                                </Border.Triggers>
                                 <Entry Text="{Binding PlazoMaximoDeReserva}" Placeholder="" Keyboard="Numeric"/>
                             </Border>
-                            <Label Text="Aviso previo para anular o cambiar" Style="{StaticResource EtiquetaMovil}"/>
+                            <Label Margin="0,4,0,0" Text="{Binding ErrorDePlazo}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorDePlazo, Converter={StaticResource TextoNoVacio}}"/>
+                            <Label Text="Aviso previo para anular o cambiar *" Style="{StaticResource EtiquetaMovil}"/>
                             <Border Style="{StaticResource CampoMovil}">
+                                <Border.Triggers>
+                                    <DataTrigger TargetType="Border" Binding="{Binding ErrorDeAviso, Converter={StaticResource TextoNoVacio}}" Value="True">
+                                        <Setter Property="Stroke" Value="{DynamicResource Peligro}"/>
+                                    </DataTrigger>
+                                </Border.Triggers>
                                 <Entry Text="{Binding AvisoPrevioParaAnular}" Placeholder="" Keyboard="Numeric"/>
                             </Border>
-                            <Button Margin="0,14,0,0" Text="Guardar cambios" Command="{Binding GuardarParametrosCommand}" Style="{StaticResource BotonPrimarioMovil}"/>
+                            <Label Margin="0,4,0,0" Text="{Binding ErrorDeAviso}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorDeAviso, Converter={StaticResource TextoNoVacio}}"/>
+                            <Button ImageSource="icono_check_blanco.png" ContentLayout="Left,8" Margin="0,14,0,0" Text="Guardar cambios" Command="{Binding GuardarParametrosCommand}" Style="{StaticResource BotonPrimarioMovil}"/>
                         </VerticalStackLayout>
                     </Border>
                     <Border Style="{StaticResource TarjetaMovil}">
@@ -230,7 +245,7 @@
                                 <Border Style="{StaticResource CampoMovil}">
                                     <Entry Text="{Binding NuevoHorario}" Placeholder="06:00"/>
                                 </Border>
-                                <Button Grid.Column="1" Text="Agregar horario" Command="{Binding AgregarHorarioCommand}" HeightRequest="44" Padding="12,0" FontSize="14" Style="{StaticResource BotonContornoMovil}"/>
+                                <Button ImageSource="{AppThemeBinding Light=icono_mas_claro.png, Dark=icono_mas_oscuro.png}" ContentLayout="Left,8" Grid.Column="1" Text="Agregar horario" Command="{Binding AgregarHorarioCommand}" HeightRequest="44" Padding="12,0" FontSize="14" Style="{StaticResource BotonContornoMovil}"/>
                             </Grid>
                         </VerticalStackLayout>
                     </Border>
@@ -299,10 +314,10 @@
                     <!-- Acciones sobre la cuenta elegida (las mismas de la laptop). -->
                     <Label Text="Toque una cuenta para elegirla." Style="{StaticResource NotaMovil}"/>
                     <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="10" RowSpacing="10">
-                        <Button Text="Reactivar" Command="{Binding Cuentas.ReactivarCommand}" CommandParameter="{Binding Cuentas.CuentaSeleccionada}" HeightRequest="44" FontSize="14" Style="{StaticResource BotonContornoMovil}"/>
-                        <Button Grid.Column="1" Text="Desbloquear" Command="{Binding Cuentas.DesbloquearCommand}" CommandParameter="{Binding Cuentas.CuentaSeleccionada}" HeightRequest="44" FontSize="14" Style="{StaticResource BotonContornoMovil}"/>
-                        <Button Grid.Row="1" Text="Restablecer contraseña" Command="{Binding Cuentas.RestablecerContrasenaCommand}" CommandParameter="{Binding Cuentas.CuentaSeleccionada}" HeightRequest="44" FontSize="13" Padding="4,0" Style="{StaticResource BotonContornoMovil}"/>
-                        <Button Grid.Row="1" Grid.Column="1" Text="Desactivar" Command="{Binding Cuentas.DesactivarCommand}" CommandParameter="{Binding Cuentas.CuentaSeleccionada}" HeightRequest="44" FontSize="14" Style="{StaticResource BotonPeligroMovil}"/>
+                        <Button ImageSource="{AppThemeBinding Light=icono_refrescar_claro.png, Dark=icono_refrescar_oscuro.png}" ContentLayout="Left,8" Text="Reactivar" Command="{Binding Cuentas.ReactivarCommand}" CommandParameter="{Binding Cuentas.CuentaSeleccionada}" HeightRequest="44" FontSize="14" Style="{StaticResource BotonContornoMovil}"/>
+                        <Button ImageSource="{AppThemeBinding Light=icono_candado_abierto_claro.png, Dark=icono_candado_abierto_oscuro.png}" ContentLayout="Left,8" Grid.Column="1" Text="Desbloquear" Command="{Binding Cuentas.DesbloquearCommand}" CommandParameter="{Binding Cuentas.CuentaSeleccionada}" HeightRequest="44" FontSize="14" Style="{StaticResource BotonContornoMovil}"/>
+                        <Button ImageSource="{AppThemeBinding Light=icono_llave_claro.png, Dark=icono_llave_oscuro.png}" ContentLayout="Left,8" Grid.Row="1" Text="Restablecer contraseña" Command="{Binding Cuentas.RestablecerContrasenaCommand}" CommandParameter="{Binding Cuentas.CuentaSeleccionada}" HeightRequest="44" FontSize="13" Padding="4,0" Style="{StaticResource BotonContornoMovil}"/>
+                        <Button ImageSource="{AppThemeBinding Light=icono_prohibido_peligro_claro.png, Dark=icono_prohibido_peligro_oscuro.png}" ContentLayout="Left,8" Grid.Row="1" Grid.Column="1" Text="Desactivar" Command="{Binding Cuentas.DesactivarCommand}" CommandParameter="{Binding Cuentas.CuentaSeleccionada}" HeightRequest="44" FontSize="14" Style="{StaticResource BotonPeligroMovil}"/>
                     </Grid>
                     <Label Text="La cuenta de la administradora no puede desactivarse. Al restablecer una contraseña se cierra la sesión de esa cuenta en todos los equipos." Style="{StaticResource NotaMovil}"/>
                 </VerticalStackLayout>

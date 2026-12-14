@@ -160,7 +160,7 @@
                                     </Label>
                                     <!-- El celular no muestra la marca «Boleto por imprimir» (el boleto se imprime en la laptop). -->
                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="10" Margin="0,4,0,0">
-                                        <Button Text="Abrir detalle" HeightRequest="40" FontSize="14" Padding="8,0" CommandParameter="{Binding .}" Clicked="AlAbrirDetalle" Style="{StaticResource BotonContornoMovil}"/>
+                                        <Button ImageSource="{AppThemeBinding Light=icono_documento_claro.png, Dark=icono_documento_oscuro.png}" ContentLayout="Left,8" Text="Abrir detalle" HeightRequest="40" FontSize="14" Padding="8,0" CommandParameter="{Binding .}" Clicked="AlAbrirDetalle" Style="{StaticResource BotonContornoMovil}"/>
                                         <Button Grid.Column="1" Text="Copiar datos" HeightRequest="40" FontSize="14" Padding="8,0" CommandParameter="{Binding .}" Clicked="AlCopiarDatos" Style="{StaticResource BotonContornoMovil}"/>
                                     </Grid>
                                 </VerticalStackLayout>

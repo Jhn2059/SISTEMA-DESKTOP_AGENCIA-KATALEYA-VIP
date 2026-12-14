@@ -82,7 +82,7 @@
                     </Border>
                     <Border HeightRequest="60" Padding="16,0" BackgroundColor="{DynamicResource TarjetaYape}" StrokeThickness="0" StrokeShape="RoundRectangle 10">
                         <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="12">
-                            <Path Data="{StaticResource IconoCelular}" WidthRequest="22" HeightRequest="22" Aspect="Uniform" Stroke="{DynamicResource TarjetaYapeTexto}" VerticalOptions="Center" />
+                            <Image Source="logo_yape.png" WidthRequest="50" HeightRequest="26" Aspect="AspectFit" Margin="-10,0,0,0" VerticalOptions="Center" />
                             <Label Grid.Column="1" Text="Cobrado por Yape" FontFamily="InterMedium" FontSize="14" TextColor="{DynamicResource TarjetaYapeTexto}" VerticalOptions="Center" />
                             <Label Grid.Column="2" Text="{Binding CobradoYapeTexto}" FontFamily="InterBold" FontSize="20" TextColor="{DynamicResource TarjetaYapeTexto}" VerticalOptions="Center" />
                         </Grid>
