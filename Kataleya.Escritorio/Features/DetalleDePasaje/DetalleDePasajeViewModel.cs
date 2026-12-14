@@ -47,6 +47,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ImporteTexto))]
     [NotifyPropertyChangedFor(nameof(PagadoTexto))]
     [NotifyPropertyChangedFor(nameof(SaldoTexto))]
+    [NotifyPropertyChangedFor(nameof(SaldoCero))]
     [NotifyPropertyChangedFor(nameof(EsGrupo))]
     [NotifyPropertyChangedFor(nameof(PuedeCobrar))]
     [NotifyPropertyChangedFor(nameof(PuedeAnular))]
@@ -70,6 +71,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(ImporteTexto))]
     [NotifyPropertyChangedFor(nameof(PagadoTexto))]
     [NotifyPropertyChangedFor(nameof(SaldoTexto))]
+    [NotifyPropertyChangedFor(nameof(SaldoCero))]
     [NotifyPropertyChangedFor(nameof(UnidadYAsientoTexto))]
     [NotifyPropertyChangedFor(nameof(LugarDeRecojoTexto))]
     [NotifyPropertyChangedFor(nameof(EtiquetaUnidad))]
@@ -91,11 +93,44 @@ public partial class DetalleDePasajeViewModel : ObservableObject
     [ObservableProperty]
     private bool mostrarCobro;
 
+    /// <summary>Medio del cobro del saldo, como en el diseño: uno solo o «Efectivo y Yape».</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CobroConDosMedios))]
+    [NotifyPropertyChangedFor(nameof(CobroConUnMedio))]
+    private string medioDeCobro = MedioDeCobroEfectivo;
+
+    /// <summary>Monto del cobro con un solo medio.</summary>
+    [ObservableProperty]
+    private string montoDelCobro = string.Empty;
+
     [ObservableProperty]
     private string montoEfectivo = string.Empty;
 
     [ObservableProperty]
     private string montoYape = string.Empty;
+
+    private const string MedioDeCobroEfectivo = "Efectivo";
+    private const string MedioDeCobroYape = "Yape";
+    private const string MedioDeCobroAmbos = "Efectivo y Yape";
+
+    public IReadOnlyList<string> MediosDeCobro { get; } =
+        [MedioDeCobroEfectivo, MedioDeCobroYape, MedioDeCobroAmbos];
+
+    public bool CobroConDosMedios => MedioDeCobro == MedioDeCobroAmbos;
+
+    public bool CobroConUnMedio => !CobroConDosMedios;
+
+    partial void OnMedioDeCobroChanged(string? oldValue, string newValue)
+    {
+        // El Picker puede soltar la selección (null) al recrearse: se conserva el medio anterior.
+        if (newValue is null && oldValue is not null)
+        {
+            MedioDeCobro = oldValue;
+            return;
+        }
+
+        ErrorDeCobro = string.Empty;
+    }
 
     [ObservableProperty]
     private string errorDeCobro = string.Empty;
@@ -313,6 +348,8 @@ public partial class DetalleDePasajeViewModel : ObservableObject
         Pagos.Clear();
         Integrantes.Clear();
         MostrarCobro = false;
+        MedioDeCobro = MedioDeCobroEfectivo;
+        MontoDelCobro = string.Empty;
         MontoEfectivo = string.Empty;
         MontoYape = string.Empty;
         ErrorDeCobro = string.Empty;
@@ -395,9 +432,35 @@ public partial class DetalleDePasajeViewModel : ObservableObject
     {
         Pagos.Clear();
 
-        foreach (var pago in datos.Pagos.OrderBy(pago => pago.FechaPago))
+        // Como en el diseño: el pago con que se reservó es el «Adelanto» y el que lo completa, el «Saldo».
+        // Cada cobro es una operación (sus pagos llegan juntos, con dos medios); un único cobro completo es «Pago».
+        var ordenados = datos.Pagos.OrderBy(pago => pago.FechaPago).ToList();
+        var operaciones = new List<List<DatosDePago>>();
+        foreach (var pago in ordenados)
         {
-            Pagos.Add(new FilaDePago(pago));
+            if (operaciones.Count > 0 &&
+                pago.FechaPago - operaciones[^1][^1].FechaPago <= TimeSpan.FromSeconds(5))
+            {
+                operaciones[^1].Add(pago);
+            }
+            else
+            {
+                operaciones.Add([pago]);
+            }
+        }
+
+        var importe = datos.Importe;
+        for (var i = 0; i < operaciones.Count; i++)
+        {
+            var primera = i == 0;
+            var completaSola = operaciones.Count == 1 && operaciones[0].Sum(pago => pago.Monto) >= importe;
+            var tipo = !primera ? "Saldo"
+                : datos.Adelanto > 0 && !completaSola ? "Adelanto"
+                : "Pago";
+            foreach (var pago in operaciones[i])
+            {
+                Pagos.Add(new FilaDePago(pago, EsPagoNormal(pago) ? tipo : null));
+            }
         }
 
         OnPropertyChanged(nameof(DetalleDelPagoTexto));
@@ -437,7 +500,9 @@ public partial class DetalleDePasajeViewModel : ObservableObject
 
         if (MostrarCobro)
         {
-            MontoEfectivo = (Pasaje?.Saldo ?? 0m).ToString("0.00", Cultura);
+            MedioDeCobro = MedioDeCobroEfectivo;
+            MontoDelCobro = (Pasaje?.Saldo ?? 0m).ToString("0.00", Cultura);
+            MontoEfectivo = MontoDelCobro;
             MontoYape = string.Empty;
         }
     }
@@ -453,10 +518,15 @@ public partial class DetalleDePasajeViewModel : ObservableObject
         ErrorDeCobro = string.Empty;
         MensajeDeExito = string.Empty;
 
-        var efectivo = LeerMonto(MontoEfectivo);
-        var yape = LeerMonto(MontoYape);
+        // Con un solo medio se cobra «Monto» con ese medio; con «Efectivo y Yape», los dos montos.
+        var textoEfectivo = CobroConDosMedios ? MontoEfectivo
+            : MedioDeCobro == MedioDeCobroEfectivo ? MontoDelCobro : string.Empty;
+        var textoYape = CobroConDosMedios ? MontoYape
+            : MedioDeCobro == MedioDeCobroYape ? MontoDelCobro : string.Empty;
+        var efectivo = LeerMonto(textoEfectivo);
+        var yape = LeerMonto(textoYape);
 
-        if (!EsMontoValido(MontoEfectivo) || !EsMontoValido(MontoYape))
+        if (!EsMontoValido(textoEfectivo) || !EsMontoValido(textoYape))
         {
             ErrorDeCobro = "Escriba montos válidos con hasta dos decimales.";
             return;
@@ -516,6 +586,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
             GrupoId = resultado.Datos.GrupoId;
             ActualizarPagos(resultado.Datos);
             MostrarCobro = false;
+            MontoDelCobro = string.Empty;
             MontoEfectivo = string.Empty;
             MontoYape = string.Empty;
             ErrorDeCobro = string.Empty;
@@ -556,6 +627,14 @@ public partial class DetalleDePasajeViewModel : ObservableObject
     {
         MostrarModificacion = false;
         ErrorDeModificacion = string.Empty;
+    }
+
+    /// <summary>Revisa los datos antes de pedir la confirmación; deja el error en el formulario.</summary>
+    public bool ValidarModificacion()
+    {
+        var valido = NombreEditado.Trim().Length >= 3 && DocumentoEditado.Trim().Length >= 6;
+        ErrorDeModificacion = valido ? string.Empty : "Escriba el nombre completo y un documento válido.";
+        return valido;
     }
 
     [RelayCommand]
@@ -903,6 +982,9 @@ public partial class DetalleDePasajeViewModel : ObservableObject
             ? monto
             : 0m;
 
+    private static bool EsPagoNormal(DatosDePago pago) =>
+        string.Equals(pago.Tipo, "Pago", StringComparison.OrdinalIgnoreCase);
+
     private static string FormatearSoles(decimal valor) =>
         $"S/ {valor.ToString("N2", Cultura)}";
 }
@@ -911,10 +993,10 @@ public sealed class FilaDePago
 {
     private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-PE");
 
-    public FilaDePago(DatosDePago pago)
+    public FilaDePago(DatosDePago pago, string? tipo = null)
     {
         FechaTexto = pago.FechaPago.ToString("dd/MM/yyyy HH:mm", Cultura);
-        TipoTexto = pago.Tipo;
+        TipoTexto = tipo ?? (pago.Tipo == "Devolucion" ? "Devolución" : pago.Tipo);
         MedioTexto = TraducirMedio(pago.MedioDePago);
         MontoTexto = $"S/ {pago.Monto.ToString("N2", Cultura)}";
         Cobrador = pago.Cobrador;

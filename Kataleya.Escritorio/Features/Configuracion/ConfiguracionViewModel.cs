@@ -40,6 +40,46 @@ public partial class ConfiguracionViewModel : ObservableObject
     [ObservableProperty]
     private string avisoPrevioParaAnular = string.Empty;
 
+    /// <summary>Errores del formulario de tarifa programada, debajo de cada campo (como en el diseño).</summary>
+    [ObservableProperty]
+    private string errorDeNombreDeTarifa = string.Empty;
+
+    [ObservableProperty]
+    private string errorDeImporteDeTarifa = string.Empty;
+
+    [ObservableProperty]
+    private string errorDeFechasDeTarifa = string.Empty;
+
+    [ObservableProperty]
+    private string tituloDelFormularioDeTarifa = "Agregar tarifa programada";
+
+    // Al corregir un campo se quita su error.
+    partial void OnPlazoMaximoDeReservaChanged(string value) => ErrorDePlazo = string.Empty;
+
+    partial void OnAvisoPrevioParaAnularChanged(string value) => ErrorDeAviso = string.Empty;
+
+    partial void OnNombreDeTarifaChanged(string value) => ErrorDeNombreDeTarifa = string.Empty;
+
+    partial void OnImporteDeTarifaChanged(string value) => ErrorDeImporteDeTarifa = string.Empty;
+
+    partial void OnDesdeDeTarifaChanged(DateTime value) => ErrorDeFechasDeTarifa = string.Empty;
+
+    partial void OnHastaDeTarifaChanged(DateTime value) => ErrorDeFechasDeTarifa = string.Empty;
+
+    private void LimpiarErroresDeTarifa()
+    {
+        ErrorDeNombreDeTarifa = string.Empty;
+        ErrorDeImporteDeTarifa = string.Empty;
+        ErrorDeFechasDeTarifa = string.Empty;
+    }
+
+    /// <summary>Errores de cada parámetro, debajo de su campo (como en el diseño).</summary>
+    [ObservableProperty]
+    private string errorDePlazo = string.Empty;
+
+    [ObservableProperty]
+    private string errorDeAviso = string.Empty;
+
     [ObservableProperty]
     private string nuevoHorario = string.Empty;
 
@@ -237,6 +277,8 @@ public partial class ConfiguracionViewModel : ObservableObject
     private void AbrirFormularioDeTarifa()
     {
         LimpiarMensajes();
+        LimpiarErroresDeTarifa();
+        TituloDelFormularioDeTarifa = "Agregar tarifa programada";
         TarifaEnEdicion = null;
         NombreDeTarifa = string.Empty;
         ImporteDeTarifa = string.Empty;
@@ -255,6 +297,8 @@ public partial class ConfiguracionViewModel : ObservableObject
         }
 
         LimpiarMensajes();
+        LimpiarErroresDeTarifa();
+        TituloDelFormularioDeTarifa = "Editar tarifa programada";
         TarifaEnEdicion = TarifaSeleccionada.Id;
         NombreDeTarifa = TarifaSeleccionada.Nombre;
         ImporteDeTarifa = TarifaSeleccionada.Importe.ToString("0.00", Cultura);
@@ -280,21 +324,19 @@ public partial class ConfiguracionViewModel : ObservableObject
     {
         LimpiarMensajes();
 
-        if (string.IsNullOrWhiteSpace(NombreDeTarifa))
-        {
-            MensajeDeError = "Indique un nombre para la tarifa.";
-            return;
-        }
+        // Se revisan todos los campos a la vez; cada error queda bajo su campo.
+        ErrorDeNombreDeTarifa = string.IsNullOrWhiteSpace(NombreDeTarifa)
+            ? "Indique un nombre para la tarifa."
+            : string.Empty;
+        ErrorDeImporteDeTarifa = TryParseImporte(ImporteDeTarifa, out var importe) && importe > 0
+            ? string.Empty
+            : "Escriba un importe mayor que cero.";
+        ErrorDeFechasDeTarifa = DesdeDeTarifa.Date > HastaDeTarifa.Date
+            ? "La fecha final no puede ser anterior a la inicial."
+            : string.Empty;
 
-        if (!TryParseImporte(ImporteDeTarifa, out var importe) || importe <= 0)
+        if (ErrorDeNombreDeTarifa.Length > 0 || ErrorDeImporteDeTarifa.Length > 0 || ErrorDeFechasDeTarifa.Length > 0)
         {
-            MensajeDeError = "Escriba un importe mayor que cero.";
-            return;
-        }
-
-        if (DesdeDeTarifa.Date > HastaDeTarifa.Date)
-        {
-            MensajeDeError = "La fecha final no puede ser anterior a la inicial.";
             return;
         }
 
@@ -347,15 +389,16 @@ public partial class ConfiguracionViewModel : ObservableObject
     {
         LimpiarMensajes();
 
-        if (!int.TryParse(PlazoMaximoDeReserva, out var plazo) || plazo < 1 || plazo > 30)
-        {
-            MensajeDeError = "Escriba un plazo de 1 a 30 días.";
-            return;
-        }
+        // Se revisan los dos campos a la vez y cada error queda bajo su campo.
+        ErrorDePlazo = int.TryParse(PlazoMaximoDeReserva, out var plazo) && plazo is >= 1 and <= 30
+            ? string.Empty
+            : "Escriba un plazo de 1 a 30 días.";
+        ErrorDeAviso = int.TryParse(AvisoPrevioParaAnular, out var aviso) && aviso is >= 0 and <= 24
+            ? string.Empty
+            : "Escriba un aviso de 0 a 24 horas.";
 
-        if (!int.TryParse(AvisoPrevioParaAnular, out var aviso) || aviso < 0 || aviso > 24)
+        if (ErrorDePlazo.Length > 0 || ErrorDeAviso.Length > 0)
         {
-            MensajeDeError = "Escriba un aviso de 0 a 24 horas.";
             return;
         }
 

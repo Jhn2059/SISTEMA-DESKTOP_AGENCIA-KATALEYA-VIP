@@ -488,7 +488,7 @@
                 </Border>
                 <VerticalStackLayout Spacing="10" IsVisible="{Binding EsPaso1}">
                     <Button Text="Siguiente: elegir asiento" ImageSource="icono_flecha_derecha_blanco.png" ContentLayout="Left,8" Command="{Binding IrAlPaso2Command}" Style="{StaticResource BotonPrimarioMovil}"/>
-                    <Button Text="Cancelar" Command="{Binding CancelarCommand}" Style="{StaticResource BotonContornoMovil}"/>
+                    <Button ImageSource="{AppThemeBinding Light=icono_cerrar_claro.png, Dark=icono_cerrar_oscuro.png}" ContentLayout="Left,8" Text="Cancelar" Command="{Binding CancelarCommand}" Style="{StaticResource BotonContornoMovil}"/>
                 </VerticalStackLayout>
                 <VerticalStackLayout Spacing="10" IsVisible="{Binding EsPaso2}">
                     <!-- El celular no imprime (IH-07): «Registrar venta», sin «e imprimir boleto». -->
@@ -496,7 +496,7 @@
                     <Button Text="Guardar reserva" ImageSource="{AppThemeBinding Light=icono_check_claro.png, Dark=icono_check_oscuro.png}" ContentLayout="Left,8" Command="{Binding GuardarReservaCommand}" IsEnabled="{Binding PuedeRegistrar}" Style="{StaticResource BotonContornoMovil}"/>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                         <Button Text="Volver" ImageSource="{AppThemeBinding Light=icono_chevron_izquierda_claro.png, Dark=icono_chevron_izquierda_oscuro.png}" ContentLayout="Left,8" Command="{Binding IrAlPaso1Command}" Style="{StaticResource BotonContornoMovil}"/>
-                        <Button Grid.Column="1" Text="Cancelar" Command="{Binding CancelarCommand}" Style="{StaticResource BotonContornoMovil}"/>
+                        <Button ImageSource="{AppThemeBinding Light=icono_cerrar_claro.png, Dark=icono_cerrar_oscuro.png}" ContentLayout="Left,8" Grid.Column="1" Text="Cancelar" Command="{Binding CancelarCommand}" Style="{StaticResource BotonContornoMovil}"/>
                     </Grid>
                 </VerticalStackLayout>
             </VerticalStackLayout>

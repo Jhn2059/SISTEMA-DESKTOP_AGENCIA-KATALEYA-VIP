@@ -120,11 +120,11 @@
                                         <Setter Property="Stroke" Value="{DynamicResource Exito}" />
                                     </DataTrigger>
                                     <DataTrigger TargetType="Path" Binding="{Binding EstadoClave}" Value="ReservadoConAdelanto">
-                                        <Setter Property="Data" Value="{StaticResource IconoAlerta}" />
+                                        <Setter Property="Data" Value="{StaticResource IconoBilletera}" />
                                         <Setter Property="Stroke" Value="{DynamicResource AdvertenciaTexto}" />
                                     </DataTrigger>
                                     <DataTrigger TargetType="Path" Binding="{Binding EstadoClave}" Value="NoSePresento">
-                                        <Setter Property="Data" Value="{StaticResource IconoAlerta}" />
+                                        <Setter Property="Data" Value="{StaticResource IconoPersonaX}" />
                                         <Setter Property="Stroke" Value="{DynamicResource PeligroTexto}" />
                                     </DataTrigger>
                                     <DataTrigger TargetType="Path" Binding="{Binding EstadoClave}" Value="Anulado">
@@ -414,7 +414,7 @@
                             <VerticalStackLayout Spacing="14">
                                 <HorizontalStackLayout Spacing="8">
                                     <Path
-                                        Data="{StaticResource IconoDinero}"
+                                        Data="{StaticResource IconoBilletera}"
                                         WidthRequest="24"
                                         HeightRequest="24"
                                         Stroke="{DynamicResource TextoSuave}"
@@ -658,7 +658,7 @@
                                         <TapGestureRecognizer Command="{Binding AlternarCobroCommand}" />
                                     </Border.GestureRecognizers>
                                     <HorizontalStackLayout Spacing="7" VerticalOptions="Center">
-                                        <Path Data="{StaticResource IconoDinero}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource BotonPrimarioTexto}" VerticalOptions="Center" />
+                                        <Path Data="{StaticResource IconoBilletera}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource BotonPrimarioTexto}" VerticalOptions="Center" />
                                         <Label Text="Cobrar saldo" FontFamily="InterSemiBold" FontSize="14" TextColor="{DynamicResource BotonPrimarioTexto}" VerticalOptions="Center" />
                                     </HorizontalStackLayout>
                                 </Border>
@@ -692,7 +692,7 @@
                                         <TapGestureRecognizer Tapped="AlTocarCambiarAsiento" />
                                     </Border.GestureRecognizers>
                                     <HorizontalStackLayout Spacing="7" VerticalOptions="Center">
-                                        <Path Data="{StaticResource IconoArmchair}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource Texto}" VerticalOptions="Center" />
+                                        <Path Data="{StaticResource IconoCambiar}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource Texto}" VerticalOptions="Center" />
                                         <Label Text="Cambiar asiento" FontFamily="InterSemiBold" FontSize="14" VerticalOptions="Center" />
                                     </HorizontalStackLayout>
                                 </Border>
@@ -835,7 +835,7 @@
                                         <TapGestureRecognizer Tapped="AlTocarImprimirConIntegrantes" />
                                     </Border.GestureRecognizers>
                                     <HorizontalStackLayout Spacing="7" VerticalOptions="Center">
-                                        <Path Data="{StaticResource IconoImpresora}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource Texto}" VerticalOptions="Center" />
+                                        <Path Data="{StaticResource IconoUsuarios}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource Texto}" VerticalOptions="Center" />
                                         <Label Text="Imprimir con los integrantes" FontFamily="InterSemiBold" FontSize="14" VerticalOptions="Center" />
                                     </HorizontalStackLayout>
                                 </Border>
@@ -947,7 +947,7 @@
                             StrokeThickness="0"
                             StrokeShape="RoundRectangle 8">
                             <Path
-                                Data="{StaticResource IconoDinero}"
+                                Data="{StaticResource IconoBilletera}"
                                 WidthRequest="24"
                                 HeightRequest="24"
                                 Stroke="{DynamicResource Info}"
@@ -967,10 +967,58 @@
                         FontSize="13"
                         TextColor="{DynamicResource TextoSuave}" />
 
-                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                    <!-- Penpot: con un medio, «Monto» y «Medio de pago» en una fila; con «Efectivo y Yape», el medio y debajo los dos montos. -->
+                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding CobroConUnMedio}">
                         <VerticalStackLayout Spacing="4">
-                            <Label Text="Monto efectivo" Style="{StaticResource EtiquetaDeCampo}" />
+                            <Label Text="Monto *" Style="{StaticResource EtiquetaDeCampo}" />
                             <Border
+                                HeightRequest="36"
+                                Padding="10,0"
+                                BackgroundColor="{DynamicResource Superficie}"
+                                Stroke="{DynamicResource BordeControl}"
+                                StrokeThickness="1"
+                                StrokeShape="RoundRectangle 6">
+                                <Entry
+                                    Text="{Binding MontoDelCobro}"
+                                    Keyboard="Numeric"
+                                    Placeholder="S/ 0.00" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <VerticalStackLayout Grid.Column="1" Spacing="4">
+                            <Label Text="Medio de pago *" Style="{StaticResource EtiquetaDeCampo}" />
+                            <Border
+                                HeightRequest="36"
+                                Padding="4,0"
+                                BackgroundColor="{DynamicResource Superficie}"
+                                Stroke="{DynamicResource BordeControl}"
+                                StrokeThickness="1"
+                                StrokeShape="RoundRectangle 6">
+                                <Picker
+                                    ItemsSource="{Binding MediosDeCobro}"
+                                    SelectedItem="{Binding MedioDeCobro}" />
+                            </Border>
+                        </VerticalStackLayout>
+                    </Grid>
+
+                    <VerticalStackLayout Spacing="14" IsVisible="{Binding CobroConDosMedios}">
+                        <VerticalStackLayout Spacing="4" WidthRequest="200" HorizontalOptions="Start">
+                            <Label Text="Medio de pago *" Style="{StaticResource EtiquetaDeCampo}" />
+                            <Border
+                                HeightRequest="36"
+                                Padding="4,0"
+                                BackgroundColor="{DynamicResource Superficie}"
+                                Stroke="{DynamicResource BordeControl}"
+                                StrokeThickness="1"
+                                StrokeShape="RoundRectangle 6">
+                                <Picker
+                                    ItemsSource="{Binding MediosDeCobro}"
+                                    SelectedItem="{Binding MedioDeCobro}" />
+                            </Border>
+                        </VerticalStackLayout>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                            <VerticalStackLayout Spacing="4">
+                                <Label Text="Monto en efectivo *" Style="{StaticResource EtiquetaDeCampo}" />
+                                <Border
                                 HeightRequest="36"
                                 Padding="10,0"
                                 BackgroundColor="{DynamicResource Superficie}"
@@ -980,12 +1028,12 @@
                                 <Entry
                                     Text="{Binding MontoEfectivo}"
                                     Keyboard="Numeric"
-                                    Placeholder="0.00" />
+                                    Placeholder="S/ 0.00" />
                             </Border>
-                        </VerticalStackLayout>
-                        <VerticalStackLayout Grid.Column="1" Spacing="4">
-                            <Label Text="Monto Yape" Style="{StaticResource EtiquetaDeCampo}" />
-                            <Border
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1" Spacing="4">
+                                <Label Text="Monto por Yape *" Style="{StaticResource EtiquetaDeCampo}" />
+                                <Border
                                 HeightRequest="36"
                                 Padding="10,0"
                                 BackgroundColor="{DynamicResource Superficie}"
@@ -995,10 +1043,11 @@
                                 <Entry
                                     Text="{Binding MontoYape}"
                                     Keyboard="Numeric"
-                                    Placeholder="0.00" />
+                                    Placeholder="S/ 0.00" />
                             </Border>
-                        </VerticalStackLayout>
-                    </Grid>
+                            </VerticalStackLayout>
+                        </Grid>
+                    </VerticalStackLayout>
 
                     <Border
                         IsVisible="{Binding ErrorDeCobro, Converter={StaticResource TextoNoVacio}}"
@@ -1016,12 +1065,18 @@
                     <HorizontalStackLayout Spacing="10" HorizontalOptions="End">
                         <Button
                             Text="Cancelar"
+                            ImageSource="{AppThemeBinding Light=icono_cerrar_claro.png, Dark=icono_cerrar_oscuro.png}"
+                            ContentLayout="Left,8"
                             Command="{Binding AlternarCobroCommand}"
                             Style="{StaticResource BotonSecundario}" />
                         <Button
                             Text="Registrar cobro"
+                            ImageSource="icono_billetera_blanco.png"
+                            ContentLayout="Left,8"
                             Command="{Binding ConfirmarCobroCommand}"
-                            Style="{StaticResource EstiloBotonClaro}" />
+                            Style="{StaticResource EstiloBotonClaro}"
+                            BackgroundColor="{DynamicResource BotonPrimario}"
+                            TextColor="{DynamicResource BotonPrimarioTexto}" />
                     </HorizontalStackLayout>
                 </VerticalStackLayout>
             </Border>

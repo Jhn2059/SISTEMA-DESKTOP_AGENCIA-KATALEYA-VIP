@@ -36,7 +36,7 @@
                         <Border Style="{StaticResource CampoDeSoloLecturaMovil}">
                             <Label Text="{Binding Sede}" FontSize="14"/>
                         </Border>
-                        <Button Margin="0,14,0,0" Text="Generar" Command="{Binding CargarCommand}" Style="{StaticResource BotonPrimarioMovil}"/>
+                        <Button ImageSource="icono_calculadora_blanco.png" ContentLayout="Left,8" Margin="0,14,0,0" Text="Generar" Command="{Binding CargarCommand}" Style="{StaticResource BotonPrimarioMovil}"/>
                     </VerticalStackLayout>
                 </Border>
                 <Label Text="No hubo cobros en el periodo." Style="{StaticResource SubtituloMovil}" HorizontalOptions="Center" Margin="0,12" IsVisible="{Binding SinResultados}"/>
@@ -91,7 +91,7 @@
                                         <Label Text="Total neto" FontFamily="InterSemiBold" FontSize="14" VerticalOptions="Center"/>
                                         <Label Grid.Column="1" Text="{Binding TextoTotalNeto}" FontFamily="InterBold" FontSize="20" VerticalOptions="Center"/>
                                     </Grid>
-                                    <Button Text="Ver detalle" HeightRequest="40" FontSize="14" CommandParameter="{Binding .}" Clicked="AlVerDetalle" Style="{StaticResource BotonContornoMovil}"/>
+                                    <Button ImageSource="{AppThemeBinding Light=icono_documento_claro.png, Dark=icono_documento_oscuro.png}" ContentLayout="Left,8" Text="Ver detalle" HeightRequest="40" FontSize="14" CommandParameter="{Binding .}" Clicked="AlVerDetalle" Style="{StaticResource BotonContornoMovil}"/>
                                 </VerticalStackLayout>
                             </Border>
                         </DataTemplate>

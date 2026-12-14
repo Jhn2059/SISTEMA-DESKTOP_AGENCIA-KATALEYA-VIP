@@ -28,10 +28,17 @@ public partial class DialogoDeCuentaViewModel : ObservableObject
     private IReadOnlyList<DatosDeSede> sedes = [];
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SinRol))]
     private DatosDeRol? rolSeleccionado;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SinSede))]
     private DatosDeSede? sedeSeleccionada;
+
+    /// <summary>Muestran el texto guía de los selectores mientras no hay nada elegido.</summary>
+    public bool SinRol => RolSeleccionado is null;
+
+    public bool SinSede => SedeSeleccionada is null;
 
     [ObservableProperty]
     private string errorNombre = string.Empty;

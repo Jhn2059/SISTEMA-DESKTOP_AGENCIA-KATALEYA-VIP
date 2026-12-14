@@ -308,7 +308,7 @@
                     </VerticalStackLayout>
                 </Border>
                 <Button Text="Registrar pasaje diferido" ImageSource="icono_registro_diferido_blanco.png" ContentLayout="Left,8" Command="{Binding RegistrarDiferidoCommand}" IsEnabled="{Binding PuedeRegistrarDiferido}" Style="{StaticResource BotonPrimarioMovil}"/>
-                <Button Text="Cancelar" Command="{Binding CancelarDiferidoCommand}" Style="{StaticResource BotonContornoMovil}"/>
+                <Button ImageSource="{AppThemeBinding Light=icono_cerrar_claro.png, Dark=icono_cerrar_oscuro.png}" ContentLayout="Left,8" Text="Cancelar" Command="{Binding CancelarDiferidoCommand}" Style="{StaticResource BotonContornoMovil}"/>
             </VerticalStackLayout>
         </ScrollView>
         <comp:BarraInferiorMovil Grid.Row="2" Activa="mas"/>

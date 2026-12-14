@@ -316,7 +316,7 @@
                         <Border Margin="0,10,0,0" Style="{StaticResource AvisoAmbarMovil}" IsVisible="{Binding UnidadesLlenas}">
                             <VerticalStackLayout Spacing="8">
                                 <Label Text="{Binding AvisoUnidadesLlenas}" FontSize="13" TextColor="{DynamicResource AdvertenciaTexto}"/>
-                                <Button Text="Agregar unidad" Command="{Binding AgregarUnidadCommand}" IsEnabled="{Binding PuedeAgregarUnidad}" HeightRequest="40" FontSize="14" HorizontalOptions="Start" Style="{StaticResource BotonContornoMovil}"/>
+                                <Button ImageSource="{AppThemeBinding Light=icono_mas_claro.png, Dark=icono_mas_oscuro.png}" ContentLayout="Left,8" Text="Agregar unidad" Command="{Binding AgregarUnidadCommand}" IsEnabled="{Binding PuedeAgregarUnidad}" HeightRequest="40" FontSize="14" HorizontalOptions="Start" Style="{StaticResource BotonContornoMovil}"/>
                             </VerticalStackLayout>
                         </Border>
                         <Button Margin="0,12,0,0" Text="Añadir integrante" ImageSource="{AppThemeBinding Light=icono_usuario_mas_claro.png, Dark=icono_usuario_mas_oscuro.png}" ContentLayout="Left,8" Command="{Binding AbrirNuevoIntegranteCommand}" Style="{StaticResource BotonContornoMovil}"/>
@@ -607,7 +607,7 @@
                 </Border>
                 <VerticalStackLayout Spacing="10" IsVisible="{Binding EsPaso1}">
                     <Button Text="Siguiente: integrantes" ImageSource="icono_flecha_derecha_blanco.png" ContentLayout="Left,8" Command="{Binding IrAlPaso2Command}" Style="{StaticResource BotonPrimarioMovil}"/>
-                    <Button Text="Cancelar" Command="{Binding CancelarRegistroCommand}" Style="{StaticResource BotonContornoMovil}"/>
+                    <Button ImageSource="{AppThemeBinding Light=icono_cerrar_claro.png, Dark=icono_cerrar_oscuro.png}" ContentLayout="Left,8" Text="Cancelar" Command="{Binding CancelarRegistroCommand}" Style="{StaticResource BotonContornoMovil}"/>
                 </VerticalStackLayout>
                 <VerticalStackLayout Spacing="10" IsVisible="{Binding EsPaso2}">
                     <!-- El celular no imprime (IH-07): «Registrar grupo». -->
@@ -621,7 +621,7 @@
                     <Button Text="Guardar reserva" ImageSource="{AppThemeBinding Light=icono_check_claro.png, Dark=icono_check_oscuro.png}" ContentLayout="Left,8" Command="{Binding GuardarReservaDelGrupoCommand}" IsEnabled="{Binding PuedeRegistrar}" Style="{StaticResource BotonContornoMovil}"/>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                         <Button Text="Volver" ImageSource="{AppThemeBinding Light=icono_chevron_izquierda_claro.png, Dark=icono_chevron_izquierda_oscuro.png}" ContentLayout="Left,8" Command="{Binding PasoAnteriorCommand}" Style="{StaticResource BotonContornoMovil}"/>
-                        <Button Grid.Column="1" Text="Cancelar" Command="{Binding CancelarRegistroCommand}" Style="{StaticResource BotonContornoMovil}"/>
+                        <Button ImageSource="{AppThemeBinding Light=icono_cerrar_claro.png, Dark=icono_cerrar_oscuro.png}" ContentLayout="Left,8" Grid.Column="1" Text="Cancelar" Command="{Binding CancelarRegistroCommand}" Style="{StaticResource BotonContornoMovil}"/>
                     </Grid>
                 </VerticalStackLayout>
             </VerticalStackLayout>

@@ -90,8 +90,8 @@
                 </Border>
             </VerticalStackLayout>
             <Grid Margin="0,20,0,0" ColumnDefinitions="*,*" ColumnSpacing="10">
-                <Button Text="Cancelar" Command="{Binding CancelarCommand}" Style="{StaticResource BotonContornoMovil}"/>
-                <Button Grid.Column="1" Text="Crear cuenta" Command="{Binding CrearCommand}" Style="{StaticResource BotonPrimarioMovil}"/>
+                <Button ImageSource="{AppThemeBinding Light=icono_cerrar_claro.png, Dark=icono_cerrar_oscuro.png}" ContentLayout="Left,8" Text="Cancelar" Command="{Binding CancelarCommand}" Style="{StaticResource BotonContornoMovil}"/>
+                <Button ImageSource="icono_usuario_mas_blanco.png" ContentLayout="Left,8" Grid.Column="1" Text="Crear cuenta" Command="{Binding CrearCommand}" Style="{StaticResource BotonPrimarioMovil}"/>
             </Grid>
         </VerticalStackLayout>
     </ScrollView>

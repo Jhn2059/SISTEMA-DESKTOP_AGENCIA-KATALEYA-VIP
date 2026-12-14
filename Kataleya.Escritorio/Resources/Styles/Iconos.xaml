@@ -336,4 +336,20 @@
         <PathGeometry Figures="M 12.00 5.00 L19.00 12.00 L12.00 19.00" />
     </GeometryGroup>
 
+    <GeometryGroup x:Key="IconoBilletera">
+        <PathGeometry Figures="M 19.00 7.00 L19.00 4.00 C19.00 3.45 18.55 3.00 18.00 3.00 L5.00 3.00 C3.90 3.00 3.00 3.90 3.00 5.00 C3.00 6.10 3.90 7.00 5.00 7.00 L20.00 7.00 C20.55 7.00 21.00 7.45 21.00 8.00 L21.00 12.00 L18.00 12.00 C16.90 12.00 16.00 12.90 16.00 14.00 C16.00 15.10 16.90 16.00 18.00 16.00 L21.00 16.00 C21.55 16.00 22.00 15.55 22.00 15.00 L22.00 13.00 C22.00 12.45 21.55 12.00 21.00 12.00" />
+        <PathGeometry Figures="M 3.00 5.00 L3.00 19.00 C3.00 20.10 3.90 21.00 5.00 21.00 L20.00 21.00 C20.55 21.00 21.00 20.55 21.00 20.00 L21.00 16.00" />
+    </GeometryGroup>
+
+    <GeometryGroup x:Key="IconoCambiar">
+        <PathGeometry Figures="M 17.00 2.00 L21.00 6.00 L17.00 10.00" />
+        <PathGeometry Figures="M 3.00 11.00 L3.00 10.00 C3.00 7.79 4.79 6.00 7.00 6.00 L21.00 6.00" />
+        <PathGeometry Figures="M 7.00 22.00 L3.00 18.00 L7.00 14.00" />
+        <PathGeometry Figures="M 21.00 13.00 L21.00 14.00 C21.00 16.21 19.21 18.00 17.00 18.00 L3.00 18.00" />
+    </GeometryGroup>
+
+    <GeometryGroup x:Key="IconoCargando">
+        <PathGeometry Figures="M 21.00 12.00 C21.00 15.90 18.49 19.35 14.78 20.56 C11.07 21.76 7.01 20.44 4.72 17.29 C2.43 14.13 2.43 9.86 4.72 6.71 C7.01 3.55 11.07 2.23 14.78 3.44" />
+    </GeometryGroup>
+
 </ResourceDictionary>
