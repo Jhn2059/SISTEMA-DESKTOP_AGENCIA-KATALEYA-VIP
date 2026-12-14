@@ -29,6 +29,8 @@ OutputBaseFilename=Instalar-Kataleya-{#Version}
 Compression=lzma2/max
 SolidCompression=yes
 WizardStyle=modern
+; Ícono del instalador según Penpot («Ícono (instalador)»): la estrella con la flecha azul.
+SetupIconFile=kataleya-instalador.ico
 UninstallDisplayIcon={app}\Kataleya.Escritorio.exe
 UninstallDisplayName=Kataleya
 CloseApplications=yes
