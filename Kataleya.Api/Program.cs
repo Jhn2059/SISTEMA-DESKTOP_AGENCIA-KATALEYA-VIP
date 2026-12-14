@@ -863,6 +863,10 @@ app.MapGet("/copia-de-datos/estado", async (ServicioCopiaDeDatos servicio) =>
     Results.Ok(await servicio.ObtenerEstadoAsync()))
     .AddEndpointFilter<FiltroDeAdministrador>();
 
+app.MapGet("/reportes-anuales/pendiente", async (ServicioReporteAnual servicio) =>
+    Results.Ok(await servicio.ObtenerPendienteAsync()))
+    .AddEndpointFilter<FiltroDeAdministrador>();
+
 app.MapPost("/reportes-anuales/{anio:int}", async (
     int anio,
     SolicitudDeReporteAnual solicitud,

@@ -41,4 +41,6 @@ public interface IRepositorioPasajes
     Task<int> EliminarDelAnioAsync(
         DateTime desdeUtc,
         DateTime hastaUtcExclusivo);
+
+    Task<DateTime?> ObtenerPrimeraSalidaAntesDeAsync(DateTime hastaUtcExclusivo);
 }

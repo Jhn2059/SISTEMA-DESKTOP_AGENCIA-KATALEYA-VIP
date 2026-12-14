@@ -642,6 +642,13 @@ public sealed class ClienteApi
             null,
             "Consultar estado de la copia de seguridad");
 
+    public Task<ResultadoDeLaApi<DatosDeReportePendiente>> ObtenerReportePendienteAsync() =>
+        EnviarAsync<DatosDeReportePendiente>(
+            HttpMethod.Get,
+            "reportes-anuales/pendiente",
+            null,
+            "Consultar reporte anual pendiente");
+
     public Task<ResultadoDeLaApi<DatosDelReporteAnual>> GenerarReporteAnualAsync(
         int anio,
         string contrasenaPdf) =>

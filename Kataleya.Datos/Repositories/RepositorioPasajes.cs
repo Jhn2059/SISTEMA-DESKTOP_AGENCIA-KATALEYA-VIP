@@ -466,6 +466,25 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
         return lista;
     }
 
+    public async Task<DateTime?> ObtenerPrimeraSalidaAntesDeAsync(DateTime hastaUtcExclusivo)
+    {
+        var conexion = await _contexto.ObtenerConexionAsync();
+        await using var comando = new NpgsqlCommand(
+            """
+            SELECT min(fecha_hora_salida)
+            FROM pasaje
+            WHERE fecha_hora_salida < @hasta
+            """,
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+        comando.Parameters.Add("hasta", NpgsqlDbType.TimestampTz).Value = hastaUtcExclusivo;
+
+        var resultado = await comando.ExecuteScalarAsync();
+        return resultado is DateTime salida ? DateTime.SpecifyKind(salida, DateTimeKind.Utc) : null;
+    }
+
     public async Task<int> EliminarDelAnioAsync(
         DateTime desdeUtc,
         DateTime hastaUtcExclusivo)
