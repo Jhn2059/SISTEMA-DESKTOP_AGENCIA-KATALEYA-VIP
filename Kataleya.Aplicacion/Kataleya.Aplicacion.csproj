@@ -9,11 +9,11 @@
   </ItemGroup>
 
   <ItemGroup>
-    <EmbeddedResource Include="..\Kataleya.Escritorio\Resources\Fonts\Inter-Regular.ttf" Link="Resources\Inter-Regular.ttf" />
-    <EmbeddedResource Include="..\Kataleya.Escritorio\Resources\Fonts\Inter-Medium.ttf" Link="Resources\Inter-Medium.ttf" />
-    <EmbeddedResource Include="..\Kataleya.Escritorio\Resources\Fonts\Inter-SemiBold.ttf" Link="Resources\Inter-SemiBold.ttf" />
-    <EmbeddedResource Include="..\Kataleya.Escritorio\Resources\Fonts\Inter-Bold.ttf" Link="Resources\Inter-Bold.ttf" />
-    <EmbeddedResource Include="..\Kataleya.Escritorio\Resources\Images\logo_kataleya.png" Link="Resources\logo_kataleya.png" />
+    <EmbeddedResource Include="Resources\Inter-Regular.ttf" />
+    <EmbeddedResource Include="Resources\Inter-Medium.ttf" />
+    <EmbeddedResource Include="Resources\Inter-SemiBold.ttf" />
+    <EmbeddedResource Include="Resources\Inter-Bold.ttf" />
+    <EmbeddedResource Include="Resources\logo_kataleya.png" />
   </ItemGroup>
 
   <ItemGroup>
