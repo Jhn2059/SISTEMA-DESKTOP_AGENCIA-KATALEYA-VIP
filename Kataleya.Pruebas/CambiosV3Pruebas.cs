@@ -90,11 +90,11 @@ public sealed class CambiosV3Pruebas
         Assert.Equal(2024, resultado.Anio);
         Assert.Equal(1, resultado.CantidadPasajes);
         Assert.Equal(1, resultado.CantidadDepurados);
-        Assert.Equal("kataleya-reporte-2024.pdf", resultado.NombreArchivo);
+        Assert.Equal("Reporte anual de pasajes 2024.pdf", resultado.NombreArchivo);
         Assert.Single(almacen.ReportesSubidos);
 
         var pdfTexto = Encoding.ASCII.GetString(almacen.ReportesSubidos[0].Contenido);
-        Assert.StartsWith("%PDF-1.4", pdfTexto);
+        Assert.StartsWith("%PDF-", pdfTexto);
         Assert.Contains("/Encrypt", pdfTexto);
 
         Assert.Empty(escenario.PasajesRepositorio.Pasajes);

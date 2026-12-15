@@ -28,7 +28,7 @@ public sealed class ServicioDeLlaves
         }
 
         _clave = Encoding.UTF8.GetBytes(configuracion.ClaveSecreta);
-        _validez = TimeSpan.FromHours(configuracion.HorasDeValidez > 0 ? configuracion.HorasDeValidez : 12);
+        _validez = TimeSpan.FromHours(configuracion.HorasDeValidez > 0 ? configuracion.HorasDeValidez : 24);
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
     }
 

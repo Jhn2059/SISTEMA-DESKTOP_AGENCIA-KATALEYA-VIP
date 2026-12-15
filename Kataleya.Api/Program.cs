@@ -2,6 +2,7 @@ using System.Globalization;
 using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Serialization;
+using System.Threading.RateLimiting;
 using Kataleya.Api.Copia;
 using Kataleya.Api.Session;
 using Kataleya.Aplicacion;
@@ -13,7 +14,9 @@ using Kataleya.Contratos.Bitacora;
 using Kataleya.Contratos.Configuracion;
 using Kataleya.Contratos.Cuadre;
 using Kataleya.Contratos.Cuentas;
+using Kataleya.Contratos.Seguridad;
 using Kataleya.Contratos.Session;
+using Kataleya.Contratos.Versiones;
 using Kataleya.Datos;
 using Kataleya.Datos.Repositories;
 using Kataleya.Dominio.DataObjects;
@@ -21,6 +24,7 @@ using Kataleya.Dominio.Entities;
 using Kataleya.Dominio.Enums;
 using Kataleya.Dominio.Interfaces;
 using Microsoft.AspNetCore.Diagnostics;
+using Microsoft.AspNetCore.HttpOverrides;
 using Npgsql;
 
 var builder = WebApplication.CreateBuilder(args);
@@ -52,12 +56,63 @@ var opcionesDeGoogleDrive = builder.Configuration
 builder.Services.ConfigureHttpJsonOptions(opciones =>
     opciones.SerializerOptions.Converters.Add(new JsonStringEnumConverter()));
 
+builder.Services.Configure<ForwardedHeadersOptions>(opciones =>
+{
+    opciones.ForwardedHeaders = ForwardedHeaders.XForwardedFor | ForwardedHeaders.XForwardedProto;
+    opciones.KnownIPNetworks.Clear();
+    opciones.KnownProxies.Clear();
+});
+
+builder.Services.AddRateLimiter(opciones =>
+{
+    opciones.RejectionStatusCode = StatusCodes.Status429TooManyRequests;
+    opciones.AddPolicy("inicio-de-sesion", http =>
+        RateLimitPartition.GetFixedWindowLimiter(
+            ObtenerIp(http),
+            _ => new FixedWindowRateLimiterOptions
+            {
+                PermitLimit = 10,
+                Window = TimeSpan.FromMinutes(1)
+            }));
+    opciones.OnRejected = async (contexto, cancelacion) =>
+    {
+        var ip = ObtenerIp(contexto.HttpContext);
+        try
+        {
+            using var alcance = contexto.HttpContext.RequestServices.CreateScope();
+            var accesos = alcance.ServiceProvider.GetRequiredService<IRepositorioAccesosFallidos>();
+            var reloj = alcance.ServiceProvider.GetRequiredService<IReloj>();
+            var reciente = await accesos.ExisteFrenadoRecienteAsync(
+                ip,
+                reloj.Ahora.AddMinutes(-1),
+                cancelacion);
+
+            if (!reciente)
+            {
+                await accesos.AgregarAsync(
+                    new AccesoFallido(null, ip, frenadoPorLimite: true),
+                    cancelacion);
+            }
+        }
+        catch
+        {
+            // No bloquear la respuesta 429 si falla el registro auxiliar.
+        }
+
+        await Results.Problem(
+                statusCode: StatusCodes.Status429TooManyRequests,
+                title: "Hay demasiados intentos de ingreso desde este equipo. Espere un minuto y vuelva a intentarlo.")
+            .ExecuteAsync(contexto.HttpContext);
+    };
+});
+
 builder.Services.AddProblemDetails();
 builder.Services.AddSingleton<IReloj, RelojDelSistema>();
 builder.Services.AddSingleton(new FuenteDeDatos(cadenaDeConexion));
 builder.Services.AddScoped<ContextoDeBaseDeDatos>();
 builder.Services.AddScoped<ContextoDeOperacion>();
 builder.Services.AddScoped<IRepositorioUsuarios, RepositorioUsuarios>();
+builder.Services.AddScoped<IRepositorioAccesosFallidos, RepositorioAccesosFallidos>();
 builder.Services.AddScoped<IRepositorioCatalogos, RepositorioCatalogos>();
 builder.Services.AddScoped<IRepositorioPreferencias, RepositorioPreferencias>();
 builder.Services.AddScoped<IRepositorioBitacora, RepositorioBitacora>();
@@ -71,9 +126,23 @@ builder.Services.AddScoped<IRepositorioBoletos, RepositorioBoletos>();
 builder.Services.AddScoped<IRepositorioCopias, RepositorioCopias>();
 builder.Services.AddScoped<ICopiaDeLaBase>(servicios => new CopiaDeLaBase(
     servicios.GetRequiredService<FuenteDeDatos>(),
+    builder.Configuration["Copias:Clave"] ?? string.Empty,
     opcionesDeCopia.ClaveDeCifrado));
+builder.Services.AddSingleton<ISelloDeDiferidos>(
+    new SelloDeDiferidos(builder.Configuration["Sello:ClavePrivada"]));
 builder.Services.AddHttpClient<IAlmacenDeCopias, AlmacenEnGoogleDrive>((http, _) =>
     new AlmacenEnGoogleDrive(http, opcionesDeGoogleDrive));
+builder.Services.AddHttpClient<IFuenteDeInstaladores, InstaladoresEnGitHub>((http, _) =>
+    new InstaladoresEnGitHub(
+        http,
+        builder.Configuration["Versiones:Repositorio"] ?? string.Empty,
+        builder.Configuration["Versiones:Token"] ?? string.Empty));
+builder.Services.AddSingleton(new DatosDeEmpresa(
+    builder.Configuration["Empresa:RazonSocial"] ?? "Agencia Kataleya VIP",
+    builder.Configuration["Empresa:Ruc"] ?? string.Empty));
+builder.Services.AddSingleton(
+    builder.Configuration.GetSection(OpcionesDeSeguridad.Seccion).Get<OpcionesDeSeguridad>()
+    ?? new OpcionesDeSeguridad());
 builder.Services.AddScoped<IUnidadDeTrabajo, UnidadDeTrabajo>();
 builder.Services.AddScoped<ServicioBitacora>();
 builder.Services.AddScoped<ServicioSesion>();
@@ -91,6 +160,8 @@ builder.Services.AddScoped<ServicioGestionDePasajes>();
 builder.Services.AddScoped<ServicioCuadre>();
 builder.Services.AddScoped<ServicioCopiaDeDatos>();
 builder.Services.AddScoped<ServicioReporteAnual>();
+builder.Services.AddScoped<ServicioVersiones>();
+builder.Services.AddScoped<ServicioSeguridad>();
 builder.Services.AddSingleton<EjecutorDeCopias>();
 builder.Services.AddHostedService(servicios => servicios.GetRequiredService<EjecutorDeCopias>());
 builder.Services.AddOptions<OpcionesDeSesion>()
@@ -161,6 +232,11 @@ app.UseExceptionHandler(manejador =>
 
         contexto.Response.StatusCode = estado;
 
+        if (excepcion?.Data["solicitudEscrita"] is SolicitudDePasaje escrita)
+        {
+            extensiones["solicitudEscrita"] = escrita;
+        }
+
         if (codigo is not null)
         {
             extensiones["code"] = codigo;
@@ -176,7 +252,11 @@ app.UseExceptionHandler(manejador =>
     });
 });
 
+app.UseForwardedHeaders();
+app.UseRateLimiter();
 app.UseMiddleware<MiddlewareDeSesion>();
+
+app.MapGet("/", () => Results.Ok());
 
 app.MapPost("/sesiones", async (
     HttpContext contexto,
@@ -203,17 +283,20 @@ app.MapPost("/sesiones", async (
         return Results.ValidationProblem(errores);
     }
 
-    var resultado = await servicio.IniciarSesionAsync(solicitud.NombreUsuario.Trim(), solicitud.Contrasena);
+    var resultado = await servicio.IniciarSesionAsync(
+        solicitud.NombreUsuario.Trim(),
+        solicitud.Contrasena,
+        ObtenerIp(contexto));
 
     if (resultado.Cuenta is not null)
     {
         var (llave, vence) = llaves.Crear(resultado.Cuenta);
         resultado.Llave = llave;
-        resultado.VenceLlave = vence;
+        resultado.VencimientoDeLlave = vence;
     }
 
     return Results.Ok(resultado);
-});
+}).RequireRateLimiting("inicio-de-sesion");
 
 var cuentas = app.MapGroup("/cuentas")
     .AddEndpointFilter<FiltroDeAdministrador>();
@@ -361,13 +444,13 @@ app.MapGet("/tarifas/vigente", async (
 {
     var tarifa = await servicio.ObtenerTarifaVigenteAsync(fecha, sentido);
     return Results.Ok(MapearTarifa(tarifa));
-});
+}).AddEndpointFilter<FiltroDeVentas>();
 
 app.MapGet("/tipos-de-vehiculo", async (ServicioParametros servicio) =>
 {
     var tipos = await servicio.ObtenerTiposDeVehiculoAsync();
     return Results.Ok(tipos.Select(MapearTipoDeVehiculo).ToList());
-});
+}).AddEndpointFilter<FiltroDeVentas>();
 
 app.MapGet("/destinos", async (ServicioParametros servicio) =>
 {
@@ -380,7 +463,7 @@ app.MapGet("/destinos", async (ServicioParametros servicio) =>
             Orden = destino.Orden
         })
         .ToList());
-});
+}).AddEndpointFilter<FiltroDeVentas>();
 
 var tarifas = app.MapGroup("/tarifas")
     .AddEndpointFilter<FiltroDeAdministrador>();
@@ -481,9 +564,25 @@ soloAdministrador.MapGet("/cantidad", async (string hora, ServicioConsultas serv
 
 soloAdministrador.MapPut("/{id:long}", async (
     long id,
-    SolicitudDeModificacionDePasaje solicitud,
+    CambiosDelPasaje cambios,
     ServicioGestionDePasajes servicio) =>
 {
+    var padres = string.Join(
+        " / ",
+        new[] { cambios.NombrePadre?.Trim(), cambios.NombreMadre?.Trim() }
+            .Where(s => !string.IsNullOrWhiteSpace(s)));
+    var solicitud = new SolicitudDeModificacionDePasaje(
+        cambios.IdUnidadDeSalida,
+        cambios.NumeroAsiento,
+        cambios.NombrePasajero,
+        cambios.TipoDocumento,
+        cambios.NumeroDocumento,
+        cambios.Telefono,
+        cambios.EsMenorSinPadres,
+        string.IsNullOrWhiteSpace(padres) ? null : padres,
+        cambios.MotivoViajeMenor,
+        cambios.PagosAdicionales,
+        cambios.FechaHoraSalida);
     var resultado = await servicio.ModificarAsync(id, solicitud);
     var datos = MapearPasaje(resultado.Pasaje);
     datos.RequiereReimpresion = resultado.RequiereReimpresion;
@@ -827,6 +926,45 @@ app.MapGet("/copia-de-datos/estado", async (ServicioCopiaDeDatos servicio) =>
     Results.Ok(await servicio.ObtenerEstadoAsync()))
     .AddEndpointFilter<FiltroDeAdministrador>();
 
+pasajesDiferidos.MapPost("/sellados", async (
+    DiferidoSellado sellado,
+    ContextoDeOperacion operacion,
+    ServicioReservasYVentas servicio) =>
+{
+    if (operacion.ClaveDeOperacion is null && sellado.ClaveDeOperacion != Guid.Empty)
+    {
+        operacion.ClaveDeOperacion = sellado.ClaveDeOperacion;
+    }
+
+    var pasaje = await servicio.RegistrarDiferidoSelladoAsync(sellado);
+    return Results.Ok(MapearPasaje(pasaje));
+});
+
+app.MapGet("/versiones/{plataforma}/ultima", async (
+    Plataforma plataforma,
+    ServicioVersiones servicio) =>
+{
+    var ultima = await servicio.ObtenerUltimaAsync(plataforma);
+    return ultima is null ? Results.NotFound() : Results.Ok(ultima);
+});
+
+app.MapGet("/versiones/{plataforma}/instalador", async (
+    Plataforma plataforma,
+    ServicioVersiones servicio) =>
+{
+    var bytes = await servicio.DescargarInstaladorAsync(plataforma);
+    var nombre = plataforma == Plataforma.Android
+        ? "kataleya.apk"
+        : "kataleya-instalador.exe";
+    return Results.File(bytes, "application/octet-stream", nombre);
+});
+
+app.MapGet("/seguridad", async (
+    PeriodoDeSeguridad? periodo,
+    ServicioSeguridad servicio) =>
+    Results.Ok(await servicio.ObtenerResumenAsync(periodo ?? PeriodoDeSeguridad.Ultimos7Dias)))
+    .AddEndpointFilter<FiltroDeSoporte>();
+
 app.MapPost("/reportes-anuales/{anio:int}", async (
     int anio,
     SolicitudDeReporteAnual solicitud,
@@ -835,6 +973,9 @@ app.MapPost("/reportes-anuales/{anio:int}", async (
     .AddEndpointFilter<FiltroDeAdministrador>();
 
 app.Run();
+
+static string ObtenerIp(HttpContext http) =>
+    http.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1";
 
 static DatosDeUnidad MapearUnidad(UnidadDeSalidaDisponible unidad)
 {
@@ -885,6 +1026,7 @@ static DatosDePasaje MapearPasaje(Pasaje pasaje) => new()
     Estado = pasaje.Estado.ToString(),
     TipoRegistro = pasaje.TipoRegistro.ToString(),
     EsDiferido = pasaje.EsDiferido,
+    EscritoSinConexion = pasaje.EscritoSinConexion,
     EsResponsable = pasaje.EsResponsable,
     Emisor = pasaje.Emisor,
     EsMenor = pasaje.EsMenor,

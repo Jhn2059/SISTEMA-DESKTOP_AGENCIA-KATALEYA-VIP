@@ -109,6 +109,19 @@ public sealed class ServicioGestionDePasajes
                 "fechaHoraSalida");
         }
 
+        var fechaSolicitadaUtc = solicitud.FechaHoraSalida is { } fechaNueva
+            ? (fechaNueva.Kind == DateTimeKind.Utc ? fechaNueva : ZonaHorariaLima.ALocalAUtc(fechaNueva))
+            : (DateTime?)null;
+        var cambioDeFechaUHorario = unidad.FechaHoraSalida != pasaje.FechaHoraSalida ||
+            (fechaSolicitadaUtc is { } solicitada && solicitada != pasaje.FechaHoraSalida);
+        if (cambioDeFechaUHorario &&
+            (solicitud.UnidadDeSalidaId is null || solicitud.NumeroAsiento is null))
+        {
+            throw new ReglaDeNegocioException(
+                "Elija un asiento.",
+                "numeroAsiento");
+        }
+
         var nuevoAsiento = solicitud.NumeroAsiento ?? pasaje.NumeroAsiento ?? 0;
         var nuevoNombre = solicitud.NombrePasajero ?? pasaje.NombrePasajero;
         var nuevoTipoDocumento = solicitud.TipoDocumento ?? pasaje.TipoDocumento;
@@ -124,7 +137,6 @@ public sealed class ServicioGestionDePasajes
             nuevoMotivoMenor = null;
         }
 
-        var cambioDeFechaUHorario = unidad.FechaHoraSalida != pasaje.FechaHoraSalida;
         var avisoPrevio = await _servicioParametros.ObtenerAvisoPrevioAsync();
         var pagosAdicionales = ValidarPagosAdicionales(solicitud.PagosAdicionales);
         var montoAdicional = pagosAdicionales.Sum(pago => pago.Importe);
@@ -239,7 +251,8 @@ public sealed class ServicioGestionDePasajes
         {
             throw new ReglaDeNegocioException(
                 "Ese asiento ya está ocupado para esta salida. Actualice el mapa de asientos.",
-                "numeroAsiento");
+                "numeroAsiento",
+                "VAL-02");
         }
 
         var anterior = CrearGuardado(pasaje);
@@ -569,6 +582,15 @@ public sealed class ServicioGestionDePasajes
             solicitud.Origen,
             solicitud.Destino,
             fechaHoraSalida).Normalizar();
+
+        if (!string.Equals(viaje.Origen, grupo.Viaje.Origen, StringComparison.OrdinalIgnoreCase) ||
+            !string.Equals(viaje.Destino, grupo.Viaje.Destino, StringComparison.OrdinalIgnoreCase) ||
+            solicitud.PrecioAcordado != grupo.PrecioAcordado)
+        {
+            throw new ReglaDeNegocioException(
+                "El origen, el destino y el precio del grupo no se modifican.",
+                null);
+        }
 
         var integrantes = solicitud.Integrantes as IReadOnlyList<IntegranteDeGrupo>
             ?? solicitud.Integrantes?.ToList()

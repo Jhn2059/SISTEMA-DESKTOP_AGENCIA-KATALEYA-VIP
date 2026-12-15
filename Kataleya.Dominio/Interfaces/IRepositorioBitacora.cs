@@ -16,4 +16,8 @@ public interface IRepositorioBitacora
     Task<IReadOnlyList<RegistroDeBitacora>> ListarHistoriaDeAsync(IReadOnlyCollection<long> pasajeIds);
 
     Task EliminarHistoriaDeAsync(IReadOnlyCollection<long> pasajeIds);
+
+    Task<IReadOnlyList<RegistroDeBitacora>> BuscarBloqueosAsync(
+        DateTime desdeUtc,
+        DateTime hastaUtcExclusivo);
 }

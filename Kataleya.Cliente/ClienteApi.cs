@@ -10,7 +10,9 @@ using Kataleya.Contratos.Bitacora;
 using Kataleya.Contratos.Configuracion;
 using Kataleya.Contratos.Cuadre;
 using Kataleya.Contratos.Cuentas;
+using Kataleya.Contratos.Seguridad;
 using Kataleya.Contratos.Session;
+using Kataleya.Contratos.Versiones;
 using Kataleya.Dominio.DataObjects;
 using Kataleya.Dominio.Enums;
 using Kataleya.Dominio.Interfaces;
@@ -91,6 +93,11 @@ public sealed class ClienteApi
                     },
                     null));
 
+            if (respuesta.StatusCode == HttpStatusCode.TooManyRequests)
+            {
+                return Rechazo(MotivoDeRechazo.DemasiadosIntentos);
+            }
+
             if (!respuesta.IsSuccessStatusCode)
             {
                 await RegistrarAsync(
@@ -114,7 +121,7 @@ public sealed class ClienteApi
             if (resultado.Cuenta is not null && !string.IsNullOrWhiteSpace(resultado.Llave))
             {
                 _llave = resultado.Llave;
-                _venceLlave = resultado.VenceLlave;
+                _venceLlave = resultado.VencimientoDeLlave;
                 CuentaActual = resultado.Cuenta;
             }
 
@@ -460,13 +467,22 @@ public sealed class ClienteApi
             null,
             "Consultar pasaje");
 
+    public Task<ResultadoDeLaApi<DatosDePasaje>> EnviarDiferidoSelladoAsync(
+        DiferidoSellado sellado) =>
+        EnviarAsync<DatosDePasaje>(
+            HttpMethod.Post,
+            "pasajes-diferidos/sellados",
+            sellado,
+            "Registrar pasaje diferido sellado",
+            idempotente: true);
+
     public Task<ResultadoDeLaApi<DatosDePasaje>> ModificarPasajeAsync(
         long idPasaje,
-        SolicitudDeModificacionDePasaje solicitud) =>
+        CambiosDelPasaje cambios) =>
         EnviarAsync<DatosDePasaje>(
             HttpMethod.Put,
             $"pasajes/{idPasaje}",
-            solicitud,
+            cambios,
             "Modificar pasaje",
             idempotente: true);
 
@@ -515,6 +531,71 @@ public sealed class ClienteApi
             new SolicitudDeReporteAnual(contrasenaPdf),
             "Generar reporte anual y depurar",
             idempotente: true);
+
+    public async Task<VersionDisponible?> ObtenerUltimaVersionAsync(Plataforma plataforma)
+    {
+        try
+        {
+            using var respuesta = await _http.SendAsync(
+                CrearSolicitud(
+                    HttpMethod.Get,
+                    $"versiones/{plataforma.ToString().ToLowerInvariant()}/ultima",
+                    null,
+                    null));
+
+            if (!respuesta.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            return await respuesta.Content.ReadFromJsonAsync<VersionDisponible>(Formato);
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public async Task<string?> DescargarInstaladorAsync(VersionDisponible version)
+    {
+        ArgumentNullException.ThrowIfNull(version);
+
+        try
+        {
+            using var respuesta = await _http.SendAsync(
+                CrearSolicitud(
+                    HttpMethod.Get,
+                    $"versiones/{version.Plataforma.ToString().ToLowerInvariant()}/instalador",
+                    null,
+                    null));
+
+            if (!respuesta.IsSuccessStatusCode)
+            {
+                return null;
+            }
+
+            var extension = version.Plataforma == Plataforma.Android ? ".apk" : ".exe";
+            var ruta = Path.Combine(
+                Path.GetTempPath(),
+                $"kataleya-{version.Numero}{extension}");
+
+            await using var archivo = File.Create(ruta);
+            await respuesta.Content.CopyToAsync(archivo);
+            return ruta;
+        }
+        catch
+        {
+            return null;
+        }
+    }
+
+    public Task<ResultadoDeLaApi<ResumenDeSeguridad>> ObtenerSeguridadAsync(
+        PeriodoDeSeguridad periodo = PeriodoDeSeguridad.Ultimos7Dias) =>
+        EnviarAsync<ResumenDeSeguridad>(
+            HttpMethod.Get,
+            $"seguridad?periodo={periodo}",
+            null,
+            "Consultar seguridad");
 
     public void CerrarSesion()
     {

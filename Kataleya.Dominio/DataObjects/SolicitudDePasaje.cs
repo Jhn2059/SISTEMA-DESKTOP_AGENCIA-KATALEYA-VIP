@@ -18,4 +18,5 @@ public sealed record SolicitudDePasaje(
     IReadOnlyList<PagoSolicitado>? Pagos,
     NumeroDeBoleto? Talonario = null,
     DateTime? FechaHoraEmisionTalonario = null,
-    DateTime? FechaHoraSalida = null);
+    DateTime? FechaHoraSalida = null,
+    bool EscritoSinConexion = false);

@@ -18,7 +18,8 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
         p.emisor, p.es_menor, p.nombre_padre_madre, p.motivo_menor,
         p.es_responsable, p.motivo_anulacion, p.fecha_anulacion,
         (SELECT g.codigo FROM grupo g WHERE g.id = p.grupo_id),
-        p.es_diferido
+        p.es_diferido,
+        p.escrito_sin_conexion
         """;
 
     private const string ColumnasDeCuadre =
@@ -47,13 +48,13 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
                  tipo_documento, numero_documento, celular, origen, destino,
                  fecha_hora_salida, fecha_venta, importe, estado,
                  tipo_registro, emisor_id, emisor, es_menor, nombre_padre_madre,
-                 motivo_menor, es_responsable, es_diferido)
+                 motivo_menor, es_responsable, es_diferido, escrito_sin_conexion)
             VALUES
                 (@unidad_salida_id, @grupo_id, @numero_asiento, @nombre_pasajero,
                  @tipo_documento, @numero_documento, @celular, @origen, @destino,
                  @fecha_hora_salida, @fecha_venta, @importe, @estado,
                  @tipo_registro, @emisor_id, @emisor, @es_menor, @nombre_padre_madre,
-                 @motivo_menor, @es_responsable, @es_diferido)
+                 @motivo_menor, @es_responsable, @es_diferido, @escrito_sin_conexion)
             RETURNING id
             """,
             conexion)
@@ -89,6 +90,8 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
             pasaje.EsResponsable;
         comando.Parameters.Add("es_diferido", NpgsqlDbType.Boolean).Value =
             pasaje.EsDiferido;
+        comando.Parameters.Add("escrito_sin_conexion", NpgsqlDbType.Boolean).Value =
+            pasaje.EscritoSinConexion;
 
         var idResultado = await comando.ExecuteScalarAsync();
         return idResultado is long id ? id : 0;
@@ -279,6 +282,8 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
             (object?)pasaje.FechaDeAnulacion ?? DBNull.Value;
         comando.Parameters.Add("es_diferido", NpgsqlDbType.Boolean).Value =
             pasaje.EsDiferido;
+        comando.Parameters.Add("escrito_sin_conexion", NpgsqlDbType.Boolean).Value =
+            pasaje.EscritoSinConexion;
         comando.Parameters.Add("id", NpgsqlDbType.Bigint).Value = pasaje.Id;
 
         await comando.ExecuteNonQueryAsync();
@@ -526,5 +531,6 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
             lector.IsDBNull(23) ? null : lector.GetString(23),
             lector.IsDBNull(21) ? null : lector.GetString(21),
             lector.IsDBNull(22) ? null : lector.GetFieldValue<DateTime>(22),
-            lector.GetBoolean(24)));
+            lector.GetBoolean(24),
+            lector.GetBoolean(25)));
 }
