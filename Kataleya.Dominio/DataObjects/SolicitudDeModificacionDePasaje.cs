@@ -12,4 +12,5 @@ public sealed record SolicitudDeModificacionDePasaje(
     bool? EsMenor = null,
     string? NombrePadreMadre = null,
     string? MotivoMenor = null,
-    IReadOnlyList<PagoSolicitado>? PagosAdicionales = null);
+    IReadOnlyList<PagoSolicitado>? PagosAdicionales = null,
+    DateTime? FechaHoraSalida = null);

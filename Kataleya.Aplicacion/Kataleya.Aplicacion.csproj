@@ -5,6 +5,18 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <PackageReference Include="PDFsharp" Version="6.2.4" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <EmbeddedResource Include="..\Kataleya.Escritorio\Resources\Fonts\Inter-Regular.ttf" Link="Resources\Inter-Regular.ttf" />
+    <EmbeddedResource Include="..\Kataleya.Escritorio\Resources\Fonts\Inter-Medium.ttf" Link="Resources\Inter-Medium.ttf" />
+    <EmbeddedResource Include="..\Kataleya.Escritorio\Resources\Fonts\Inter-SemiBold.ttf" Link="Resources\Inter-SemiBold.ttf" />
+    <EmbeddedResource Include="..\Kataleya.Escritorio\Resources\Fonts\Inter-Bold.ttf" Link="Resources\Inter-Bold.ttf" />
+    <EmbeddedResource Include="..\Kataleya.Escritorio\Resources\Images\logo_kataleya.png" Link="Resources\logo_kataleya.png" />
+  </ItemGroup>
+
+  <ItemGroup>
     <ProjectReference Include="..\Kataleya.Contratos\Kataleya.Contratos.csproj" />
     <ProjectReference Include="..\Kataleya.Dominio\Kataleya.Dominio.csproj" />
   </ItemGroup>

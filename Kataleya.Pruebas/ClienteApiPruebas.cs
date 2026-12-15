@@ -1,6 +1,7 @@
 using System.Net;
 using System.Text;
 using Kataleya.Cliente;
+using Kataleya.Contratos;
 using Kataleya.Contratos.Cuentas;
 using Kataleya.Dominio.DataObjects;
 using Kataleya.Dominio.Enums;
@@ -301,7 +302,7 @@ public sealed class ClienteApiPruebas
 
         var resultado = await CrearCliente(manejador).ModificarPasajeAsync(
             7,
-            new SolicitudDeModificacionDePasaje(
+            new CambiosDelPasaje(
                 NumeroAsiento: 3));
 
         Assert.True(resultado.Exito);

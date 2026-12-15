@@ -14,22 +14,36 @@ public sealed class CopiaDeDatosPruebas
     private static readonly DateTime Domingo = new(2026, 10, 25, 8, 0, 0, DateTimeKind.Utc);
 
     [Fact]
-    public void La_copia_cifrada_se_descifra_con_la_misma_clave()
+    public void La_copia_cifrada_KTLY2_se_descifra_con_la_misma_clave()
     {
         var datos = Encoding.UTF8.GetBytes("pasaje,1,Huancayo");
+        var clave = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
 
-        var cifrado = CopiaDeLaBase.Cifrar(datos, "clave-de-prueba");
+        var cifrado = CopiaDeLaBase.Cifrar(datos, clave);
 
+        Assert.StartsWith("KTLY2", Encoding.ASCII.GetString(cifrado, 0, 5));
         Assert.NotEqual(datos, cifrado[^datos.Length..]);
-        Assert.Equal(datos, CopiaDeLaBase.Descifrar(cifrado, "clave-de-prueba"));
+        Assert.Equal(datos, CopiaDeLaBase.Descifrar(cifrado, clave));
     }
 
     [Fact]
-    public void Con_otra_clave_la_copia_no_se_descifra()
+    public void Con_otra_clave_la_copia_KTLY2_no_se_descifra()
     {
-        var cifrado = CopiaDeLaBase.Cifrar([1, 2, 3], "clave-de-prueba");
+        var clave1 = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        var clave2 = Convert.ToBase64String(RandomNumberGenerator.GetBytes(32));
+        var cifrado = CopiaDeLaBase.Cifrar([1, 2, 3], clave1);
 
-        Assert.ThrowsAny<CryptographicException>(() => CopiaDeLaBase.Descifrar(cifrado, "otra-clave"));
+        Assert.ThrowsAny<CryptographicException>(() => CopiaDeLaBase.Descifrar(cifrado, clave2));
+    }
+
+    [Fact]
+    public void La_copia_legacy_KTLY1_sigue_siendo_compatible_para_lectura()
+    {
+        var datos = Encoding.UTF8.GetBytes("pasaje,1,Huancayo");
+        var cifrado = CopiaDeLaBase.CifrarLegacy(datos, "clave-de-prueba");
+
+        Assert.StartsWith("KTLY1", Encoding.ASCII.GetString(cifrado, 0, 5));
+        Assert.Equal(datos, CopiaDeLaBase.Descifrar(cifrado, "clave-de-prueba"));
     }
 
     [Fact]

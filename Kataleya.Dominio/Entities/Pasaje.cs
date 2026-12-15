@@ -47,7 +47,8 @@ public sealed class Pasaje
             solicitud.MotivoMenor,
             false,
             null,
-            esDiferido: esDiferido)
+            esDiferido: esDiferido,
+            escritoSinConexion: solicitud.EscritoSinConexion)
     {
     }
 
@@ -111,7 +112,8 @@ public sealed class Pasaje
         string? codigoDeGrupo,
         string? motivoDeAnulacion = null,
         DateTime? fechaDeAnulacion = null,
-        bool esDiferido = false)
+        bool esDiferido = false,
+        bool escritoSinConexion = false)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(emisor);
 
@@ -142,6 +144,7 @@ public sealed class Pasaje
             : motivoDeAnulacion.Trim();
         FechaDeAnulacion = fechaDeAnulacion;
         EsDiferido = esDiferido;
+        EscritoSinConexion = escritoSinConexion;
     }
 
     public long Id { get; private set; }
@@ -193,6 +196,8 @@ public sealed class Pasaje
     public DateTime? FechaDeAnulacion { get; }
 
     public bool EsDiferido { get; }
+
+    public bool EscritoSinConexion { get; }
 
     public bool EsDeGrupo => TipoRegistro == TipoDeRegistroDePasaje.Grupo;
 
@@ -419,6 +424,7 @@ public sealed class Pasaje
             guardado.CodigoDeGrupo,
             guardado.MotivoDeAnulacion,
             guardado.FechaDeAnulacion,
-            guardado.EsDiferido);
+            guardado.EsDiferido,
+            guardado.EscritoSinConexion);
     }
 }

@@ -12,5 +12,5 @@ public sealed class ResultadoDeInicioDeSesion
 
     public string? Llave { get; set; }
 
-    public DateTime? VenceLlave { get; set; }
+    public DateTime? VencimientoDeLlave { get; set; }
 }

@@ -17,6 +17,8 @@ public sealed class ServicioReporteAnual
     private readonly ServicioBitacora _bitacora;
     private readonly IUnidadDeTrabajo _unidadDeTrabajo;
     private readonly IReloj _reloj;
+    private readonly ContextoDeOperacion? _contexto;
+    private readonly DatosDeEmpresa? _empresa;
 
     public ServicioReporteAnual(
         IRepositorioPasajes pasajes,
@@ -24,7 +26,9 @@ public sealed class ServicioReporteAnual
         IAlmacenDeCopias almacen,
         ServicioBitacora bitacora,
         IUnidadDeTrabajo unidadDeTrabajo,
-        IReloj reloj)
+        IReloj reloj,
+        ContextoDeOperacion? contexto = null,
+        DatosDeEmpresa? empresa = null)
     {
         _pasajes = pasajes ?? throw new ArgumentNullException(nameof(pasajes));
         _registros = registros ?? throw new ArgumentNullException(nameof(registros));
@@ -32,6 +36,8 @@ public sealed class ServicioReporteAnual
         _bitacora = bitacora ?? throw new ArgumentNullException(nameof(bitacora));
         _unidadDeTrabajo = unidadDeTrabajo ?? throw new ArgumentNullException(nameof(unidadDeTrabajo));
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
+        _contexto = contexto;
+        _empresa = empresa;
     }
 
     public async Task<DatosDelReporteAnual> GenerarAsync(int anio, string contrasenaPdf)
@@ -66,7 +72,16 @@ public sealed class ServicioReporteAnual
         var ids = pasajes.Select(p => p.Id).ToArray();
         var historia = await _registros.ListarHistoriaDeAsync(ids);
 
-        var pdf = GeneradorPdfReporteAnual.Generar(anio, pasajes, historia, contrasenaPdf.Trim());
+        var fechaGeneracion = ZonaHorariaLima.AHoraLocal(_reloj.Ahora);
+        var nombreUsuario = _contexto?.Usuario?.NombreUsuario ?? "admin";
+        var pdf = GeneradorPdfReporteAnual.Generar(
+            anio,
+            pasajes,
+            historia,
+            contrasenaPdf.Trim(),
+            fechaGeneracion,
+            nombreUsuario,
+            _empresa);
 
         string archivo;
         try

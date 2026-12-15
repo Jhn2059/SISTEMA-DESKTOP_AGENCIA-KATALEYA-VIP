@@ -1,217 +1,429 @@
 using System.Globalization;
-using System.Security.Cryptography;
-using System.Text;
+using System.Reflection;
 using Kataleya.Dominio.DataObjects;
 using Kataleya.Dominio.Entities;
+using Kataleya.Dominio.Enums;
+using PdfSharp.Drawing;
+using PdfSharp.Fonts;
+using PdfSharp.Pdf;
+using PdfSharp.Pdf.Security;
 
 namespace Kataleya.Aplicacion.Services;
 
+public sealed record DatosDeEmpresa(string RazonSocial, string Ruc);
+
 internal static class GeneradorPdfReporteAnual
 {
-    private static readonly byte[] RellenoPdf =
-    [
-        0x28, 0xBF, 0x4E, 0x5E, 0x4E, 0x75, 0x8A, 0x41,
-        0x64, 0x00, 0x4E, 0x56, 0xFF, 0xFA, 0x01, 0x08,
-        0x2E, 0x2E, 0x00, 0xB6, 0xD0, 0x68, 0x3E, 0x80,
-        0x2F, 0x0C, 0xA9, 0xFE, 0x64, 0x53, 0x69, 0x7A
-    ];
+    private const double MargenIzquierdo = 36;
+    private const double MargenDerecho = 36;
+    private const double InicioContenidoY = 104;
+    private const double FinContenidoY = 786;
+
+    private static readonly XColor ColorNegro = XColor.FromArgb(17, 24, 39);
+    private static readonly XColor ColorRojoLogo = XColor.FromArgb(180, 20, 26);
+    private static readonly XColor ColorGrisTexto = XColor.FromArgb(85, 91, 101);
+    private static readonly XColor ColorFondoCabeceraTabla = XColor.FromArgb(243, 244, 246);
+    private static readonly XColor ColorBorde = XColor.FromArgb(209, 213, 219);
+    private static readonly XColor ColorVerde = XColor.FromArgb(21, 128, 61);
+    private static readonly XColor ColorAzul = XColor.FromArgb(37, 99, 235);
+    private static readonly XColor ColorAmbar = XColor.FromArgb(180, 83, 9);
+
+    private static readonly object BloqueoFuentes = new();
+    private static bool _fuentesInicializadas;
 
     public static ArchivoProtegido Generar(
         int anio,
         IReadOnlyList<Pasaje> pasajes,
         IReadOnlyList<RegistroDeBitacora> historia,
-        string contrasenaPdf)
+        string contrasenaPdf,
+        DateTime fechaGeneracionLocal,
+        string nombreUsuario,
+        DatosDeEmpresa? empresa = null)
     {
-        var lineas = ConstruirLineas(anio, pasajes, historia);
-        var contenidoStream = ConstruirStreamTexto(lineas);
+        AsegurarFuentes();
 
-        var fileId = MD5.HashData(Encoding.UTF8.GetBytes($"kataleya-{anio}-{pasajes.Count}-{historia.Count}"));
-        var claveUsuario = AjustarClave(contrasenaPdf);
-        var clavePropietario = AjustarClave(contrasenaPdf + "-admin");
-        var entradaO = CalcularEntradaO(claveUsuario, clavePropietario);
-        var claveCifrado = CalcularClaveCifrado(claveUsuario, entradaO, -4, fileId);
-        var entradaU = CalcularEntradaU(claveCifrado);
+        var datosEmpresa = empresa ?? new DatosDeEmpresa("Agencia Kataleya VIP", string.Empty);
+        var documento = new PdfDocument();
+        documento.Info.Title = $"Reporte anual de pasajes {anio}";
+        documento.Info.Author = datosEmpresa.RazonSocial;
+        documento.Info.Creator = "Sistema Kataleya VIP";
 
-        var streamCifrado = AplicarRc4(claveObjeto(claveCifrado, 4, 0), contenidoStream);
+        var fuenteTitulo = new XFont("Inter", 14, XFontStyleEx.Bold);
+        var fuenteSeccion = new XFont("Inter", 12, XFontStyleEx.Bold);
+        var fuenteSubtitulo = new XFont("Inter", 9.5, XFontStyleEx.Bold);
+        var fuenteNormal = new XFont("Inter", 8.5, XFontStyleEx.Regular);
+        var fuenteNegrita = new XFont("Inter", 8.5, XFontStyleEx.Bold);
+        var fuentePequena = new XFont("Inter", 7.5, XFontStyleEx.Regular);
+
+        var paginas = new List<PdfPage>();
+        PdfPage? paginaActual = null;
+        XGraphics? gfx = null;
+        double y = InicioContenidoY;
+
+        void NuevaPagina()
+        {
+            gfx?.Dispose();
+            paginaActual = documento.AddPage();
+            paginaActual.Size = PdfSharp.PageSize.A4;
+            paginaActual.Orientation = PdfSharp.PageOrientation.Portrait;
+            paginas.Add(paginaActual);
+            gfx = XGraphics.FromPdfPage(paginaActual);
+            y = InicioContenidoY;
+        }
+
+        void AsegurarEspacio(double altoNecesario)
+        {
+            if (paginaActual is null || y + altoNecesario > FinContenidoY)
+            {
+                NuevaPagina();
+            }
+        }
+
+        void EscribirTituloSeccion(string titulo, string marcador)
+        {
+            NuevaPagina();
+            documento.Outlines.Add(marcador, paginaActual!, true);
+            gfx!.DrawString(titulo, fuenteSeccion, new XSolidBrush(ColorRojoLogo), MargenIzquierdo, y);
+            y += 6;
+            gfx.DrawLine(new XPen(ColorRojoLogo, 1.2), MargenIzquierdo, y, 595 - MargenDerecho, y);
+            y += 14;
+        }
+
+        void EscribirLinea(string texto, XFont fuente, XColor color, double salto = 13, double indent = 0)
+        {
+            AsegurarEspacio(salto);
+            gfx!.DrawString(texto, fuente, new XSolidBrush(color), MargenIzquierdo + indent, y);
+            y += salto;
+        }
+
+        // 1. Resumen del año
+        EscribirTituloSeccion($"1. Resumen del año {anio}", "1. Resumen del año");
+
+        var individuales = pasajes.Where(p => p.TipoRegistro == TipoDeRegistroDePasaje.Individual).ToList();
+        var deGrupo = pasajes.Where(p => p.TipoRegistro == TipoDeRegistroDePasaje.Grupo).ToList();
+        var pagados = pasajes.Count(p => p.Estado == EstadoPasaje.Pagado);
+        var reservados = pasajes.Count(p => p.Estado == EstadoPasaje.Reservado);
+        var anulados = pasajes.Count(p => p.Estado == EstadoPasaje.Anulado);
+        var noSePresento = pasajes.Count(p => p.Estado == EstadoPasaje.NoSePresento);
+        var totalImporteVigente = pasajes
+            .Where(p => p.Estado is EstadoPasaje.Pagado or EstadoPasaje.Reservado)
+            .Sum(p => p.Importe);
+
+        var incidentesBitacora = historia
+            .Where(h => h.Operacion.Contains("Anular", StringComparison.OrdinalIgnoreCase) ||
+                        h.Operacion.Contains("No se presentó", StringComparison.OrdinalIgnoreCase) ||
+                        h.Operacion.Contains("Modificar", StringComparison.OrdinalIgnoreCase) ||
+                        h.Operacion.Contains("Cambiar", StringComparison.OrdinalIgnoreCase))
+            .ToList();
+
+        DibujarFilaTabla(gfx!, ref y, ["Indicador", "Valor"], fuenteNegrita, ColorRojoLogo, ColorFondoCabeceraTabla);
+        DibujarFilaTabla(gfx!, ref y, ["Total de pasajes registrados", pasajes.Count.ToString(CultureInfo.InvariantCulture)], fuenteNormal, ColorNegro, null);
+        DibujarFilaTabla(gfx!, ref y, ["Pasajes individuales", individuales.Count.ToString(CultureInfo.InvariantCulture)], fuenteNormal, ColorNegro, null);
+        DibujarFilaTabla(gfx!, ref y, ["Pasajes en grupo", deGrupo.Count.ToString(CultureInfo.InvariantCulture)], fuenteNormal, ColorNegro, null);
+        DibujarFilaTabla(gfx!, ref y, ["Pagados", pagados.ToString(CultureInfo.InvariantCulture)], fuenteNormal, ColorVerde, null);
+        DibujarFilaTabla(gfx!, ref y, ["Reservados", reservados.ToString(CultureInfo.InvariantCulture)], fuenteNormal, ColorAzul, null);
+        DibujarFilaTabla(gfx!, ref y, ["Anulados", anulados.ToString(CultureInfo.InvariantCulture)], fuenteNormal, ColorRojoLogo, null);
+        DibujarFilaTabla(gfx!, ref y, ["No se presentó", noSePresento.ToString(CultureInfo.InvariantCulture)], fuenteNormal, ColorAmbar, null);
+        DibujarFilaTabla(gfx!, ref y, ["Importe acumulado vigente", $"S/ {totalImporteVigente:0.00}"], fuenteNegrita, ColorNegro, null);
+        DibujarFilaTabla(gfx!, ref y, ["Incidentes registrados", (anulados + noSePresento + incidentesBitacora.Count).ToString(CultureInfo.InvariantCulture)], fuenteNormal, ColorNegro, null);
+
+        y += 10;
+        EscribirLinea("Contenido del documento:", fuenteSubtitulo, ColorNegro, 14);
+        EscribirLinea("• Sección 1: Resumen del año (pasajes, cobros e incidentes).", fuenteNormal, ColorGrisTexto, 12, 8);
+        EscribirLinea("• Sección 2: Incidentes (anulaciones con motivo, no se presentó y modificaciones).", fuenteNormal, ColorGrisTexto, 12, 8);
+        EscribirLinea("• Sección 3: Pasajes individuales ordenados por fecha y hora de salida.", fuenteNormal, ColorGrisTexto, 12, 8);
+        EscribirLinea("• Sección 4: Grupos, responsables, integrantes e historia.", fuenteNormal, ColorGrisTexto, 12, 8);
+
+        // 2. Incidentes
+        EscribirTituloSeccion("2. Incidentes", "2. Incidentes");
+
+        var pasajesIncidentes = pasajes
+            .Where(p => p.Estado is EstadoPasaje.Anulado or EstadoPasaje.NoSePresento)
+            .OrderBy(p => p.FechaHoraSalida)
+            .ToList();
+
+        if (pasajesIncidentes.Count == 0 && incidentesBitacora.Count == 0)
+        {
+            EscribirLinea("No se registraron incidentes en este año.", fuenteNormal, ColorGrisTexto);
+        }
+        else
+        {
+            foreach (var p in pasajesIncidentes)
+            {
+                var estadoTexto = p.Estado == EstadoPasaje.Anulado ? "Anulado" : "No se presentó";
+                var colorEstado = p.Estado == EstadoPasaje.Anulado ? ColorRojoLogo : ColorAmbar;
+                var motivo = string.IsNullOrWhiteSpace(p.MotivoDeAnulacion) ? "-" : p.MotivoDeAnulacion;
+                EscribirLinea(
+                    $"P-{p.Id:D4} | {estadoTexto} | {p.NombrePasajero} ({p.NumeroDocumento}) | Salida: {p.FechaHoraSalida:dd/MM/yyyy HH:mm}",
+                    fuenteNegrita,
+                    colorEstado,
+                    12);
+                EscribirLinea($"Motivo: {motivo}", fuentePequena, ColorGrisTexto, 11, 10);
+            }
+
+            if (incidentesBitacora.Count > 0)
+            {
+                y += 6;
+                EscribirLinea("Modificaciones y cambios en bitácora:", fuenteSubtitulo, ColorNegro, 13);
+                foreach (var reg in incidentesBitacora.OrderBy(r => r.FechaHora))
+                {
+                    EscribirLinea(
+                        $"{reg.FechaHora:dd/MM/yyyy HH:mm} | {reg.Operacion} | Pasaje: {(reg.PasajeId is null ? "-" : $"P-{reg.PasajeId:D4}")} | Por: {reg.Usuario.NombreUsuario}",
+                        fuentePequena,
+                        ColorNegro,
+                        11,
+                        6);
+                }
+            }
+        }
+
+        // 3. Pasajes
+        EscribirTituloSeccion("3. Pasajes", "3. Pasajes");
+
+        var pasajesOrdenados = individuales.OrderBy(p => p.FechaHoraSalida).ThenBy(p => p.Id).ToList();
+        if (pasajesOrdenados.Count == 0)
+        {
+            EscribirLinea("No hay pasajes individuales registrados en este año.", fuenteNormal, ColorGrisTexto);
+        }
+        else
+        {
+            var historiaPorPasaje = historia
+                .Where(h => h.PasajeId is not null)
+                .GroupBy(h => h.PasajeId!.Value)
+                .ToDictionary(g => g.Key, g => g.OrderBy(x => x.FechaHora).ToList());
+
+            foreach (var p in pasajesOrdenados)
+            {
+                var colorEstado = p.Estado switch
+                {
+                    EstadoPasaje.Pagado => ColorVerde,
+                    EstadoPasaje.Reservado => ColorAzul,
+                    EstadoPasaje.Anulado => ColorRojoLogo,
+                    _ => ColorAmbar
+                };
+
+                AsegurarEspacio(34);
+                EscribirLinea(
+                    $"P-{p.Id:D4} | {p.FechaHoraSalida:dd/MM/yyyy HH:mm} | {p.Origen} -> {p.Destino} | Asiento: {p.NumeroAsiento?.ToString(CultureInfo.InvariantCulture) ?? "-"} | S/ {p.Importe:0.00} | {p.Estado}",
+                    fuenteNegrita,
+                    colorEstado,
+                    12);
+                EscribirLinea(
+                    $"Pasajero: {p.NombrePasajero} ({p.TipoDocumento} {p.NumeroDocumento}) | Emisor: {p.Emisor}",
+                    fuentePequena,
+                    ColorNegro,
+                    10,
+                    8);
+
+                if (p.Pagos.Count > 0)
+                {
+                    var resumenPagos = string.Join(", ", p.Pagos.Select(pg => $"{pg.MedioDePago}: S/ {pg.Monto:0.00} ({pg.Tipo})"));
+                    EscribirLinea($"Pagos: {resumenPagos}", fuentePequena, ColorGrisTexto, 10, 8);
+                }
+
+                if (historiaPorPasaje.TryGetValue(p.Id, out var eventos) && eventos.Count > 0)
+                {
+                    foreach (var ev in eventos)
+                    {
+                        EscribirLinea(
+                            $"• {ev.FechaHora:dd/MM/yyyy HH:mm} - {ev.Operacion} ({ev.Usuario.NombreUsuario})",
+                            fuentePequena,
+                            ColorGrisTexto,
+                            10,
+                            14);
+                    }
+                }
+
+                y += 3;
+            }
+        }
+
+        // 4. Grupos
+        EscribirTituloSeccion("4. Grupos", "4. Grupos");
+
+        var grupos = deGrupo
+            .GroupBy(p => p.CodigoDeGrupo ?? $"G-{p.GrupoId ?? 0:D4}")
+            .OrderBy(g => g.Min(p => p.FechaHoraSalida))
+            .ToList();
+
+        if (grupos.Count == 0)
+        {
+            EscribirLinea("No hay grupos registrados en este año.", fuenteNormal, ColorGrisTexto);
+        }
+        else
+        {
+            foreach (var grupo in grupos)
+            {
+                var primero = grupo.First();
+                var responsable = grupo.FirstOrDefault(p => p.EsResponsable) ?? primero;
+                AsegurarEspacio(30);
+                EscribirLinea(
+                    $"Grupo {grupo.Key} | Salida: {primero.FechaHoraSalida:dd/MM/yyyy HH:mm} | {primero.Origen} -> {primero.Destino} | Integrantes: {grupo.Count()}",
+                    fuenteNegrita,
+                    ColorNegro,
+                    12);
+                EscribirLinea(
+                    $"Responsable: {responsable.NombrePasajero} ({responsable.NumeroDocumento})",
+                    fuentePequena,
+                    ColorGrisTexto,
+                    10,
+                    8);
+
+                foreach (var integrante in grupo)
+                {
+                    EscribirLinea(
+                        $"- {integrante.NombrePasajero} ({integrante.TipoDocumento} {integrante.NumeroDocumento}) | {integrante.Estado}",
+                        fuentePequena,
+                        ColorNegro,
+                        10,
+                        12);
+                }
+
+                y += 4;
+            }
+        }
+
+        gfx?.Dispose();
+
+        // Segunda pasada: encabezado y pie en cada página con el total N
+        var logo = CargarLogo();
+        var totalPaginas = paginas.Count;
+        for (var i = 0; i < totalPaginas; i++)
+        {
+            using var g = XGraphics.FromPdfPage(paginas[i], XGraphicsPdfPageOptions.Append);
+
+            if (logo is not null)
+            {
+                g.DrawImage(logo, MargenIzquierdo, 22, 42, 42);
+            }
+
+            var xTexto = logo is not null ? MargenIzquierdo + 50 : MargenIzquierdo;
+            g.DrawString(datosEmpresa.RazonSocial, fuenteNegrita, new XSolidBrush(ColorNegro), xTexto, 32);
+            if (!string.IsNullOrWhiteSpace(datosEmpresa.Ruc))
+            {
+                g.DrawString($"RUC: {datosEmpresa.Ruc}", fuentePequena, new XSolidBrush(ColorGrisTexto), xTexto, 44);
+            }
+
+            g.DrawString($"Reporte anual de pasajes {anio}", fuenteTitulo, new XSolidBrush(ColorRojoLogo), xTexto, 60);
+            g.DrawString(
+                $"Generado el {fechaGeneracionLocal:dd/MM/yyyy} a las {fechaGeneracionLocal:HH:mm} por {nombreUsuario}",
+                fuentePequena,
+                new XSolidBrush(ColorGrisTexto),
+                MargenIzquierdo,
+                82);
+
+            g.DrawLine(new XPen(ColorBorde, 0.75), MargenIzquierdo, 90, 595 - MargenDerecho, 90);
+
+            // Pie de página
+            g.DrawLine(new XPen(ColorBorde, 0.75), MargenIzquierdo, 804, 595 - MargenDerecho, 804);
+            g.DrawString(
+                "Contiene datos personales (Ley N.º 29733): no lo comparta ni lo deje a la vista.",
+                fuentePequena,
+                new XSolidBrush(ColorGrisTexto),
+                MargenIzquierdo,
+                818);
+            g.DrawString(
+                $"Página {i + 1} de {totalPaginas}",
+                fuentePequena,
+                new XSolidBrush(ColorNegro),
+                new XRect(MargenIzquierdo, 808, 595 - MargenIzquierdo - MargenDerecho, 14),
+                XStringFormats.CenterRight);
+        }
+
+        documento.SecuritySettings.UserPassword = contrasenaPdf;
+        documento.SecuritySettings.OwnerPassword = $"{contrasenaPdf}-kataleya";
+        documento.SecuritySettings.PermitPrint = true;
+        documento.SecuritySettings.PermitExtractContent = false;
+        documento.SecuritySettings.PermitModifyDocument = false;
 
         using var memoria = new MemoryStream();
-        void EscribirAscii(string texto)
-        {
-            var bytes = Encoding.ASCII.GetBytes(texto);
-            memoria.Write(bytes, 0, bytes.Length);
-        }
-
-        EscribirAscii("%PDF-1.4\n%\xE2\xE3\xCF\xD3\n");
-
-        var offsets = new List<long> { 0 };
-
-        void IniciarObjeto(int numero)
-        {
-            offsets.Add(memoria.Position);
-            EscribirAscii($"{numero} 0 obj\n");
-        }
-
-        // 1: Catalog
-        IniciarObjeto(1);
-        EscribirAscii("<< /Type /Catalog /Pages 2 0 R >>\nendobj\n");
-
-        // 2: Pages
-        IniciarObjeto(2);
-        EscribirAscii("<< /Type /Pages /Kids [3 0 R] /Count 1 >>\nendobj\n");
-
-        // 3: Page
-        IniciarObjeto(3);
-        EscribirAscii("<< /Type /Page /Parent 2 0 R /MediaBox [0 0 595 842] /Resources << /Font << /F1 5 0 R >> >> /Contents 4 0 R >>\nendobj\n");
-
-        // 4: Contents stream (encrypted)
-        IniciarObjeto(4);
-        EscribirAscii($"<< /Length {streamCifrado.Length} >>\nstream\n");
-        memoria.Write(streamCifrado, 0, streamCifrado.Length);
-        EscribirAscii("\nendstream\nendobj\n");
-
-        // 5: Font
-        IniciarObjeto(5);
-        EscribirAscii("<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>\nendobj\n");
-
-        // 6: Encrypt dictionary (Standard RC4 40-bit, R=2)
-        IniciarObjeto(6);
-        EscribirAscii($"<< /Filter /Standard /V 1 /R 2 /P -4 /O <{Convert.ToHexString(entradaO)}> /U <{Convert.ToHexString(entradaU)}> >>\nendobj\n");
-
-        var xrefInicio = memoria.Position;
-        EscribirAscii($"xref\n0 {offsets.Count}\n0000000000 65535 f \n");
-        for (var i = 1; i < offsets.Count; i++)
-        {
-            EscribirAscii($"{offsets[i]:D10} 00000 n \n");
-        }
-
-        EscribirAscii($"trailer\n<< /Size {offsets.Count} /Root 1 0 R /Encrypt 6 0 R /ID [<{Convert.ToHexString(fileId)}> <{Convert.ToHexString(fileId)}>] >>\nstartxref\n{xrefInicio}\n%%EOF\n");
+        documento.Save(memoria, false);
 
         return new ArchivoProtegido(
-            $"kataleya-reporte-{anio}.pdf",
+            $"Reporte anual de pasajes {anio}.pdf",
             memoria.ToArray());
     }
 
-    private static List<string> ConstruirLineas(
-        int anio,
-        IReadOnlyList<Pasaje> pasajes,
-        IReadOnlyList<RegistroDeBitacora> historia)
+    private static void DibujarFilaTabla(
+        XGraphics gfx,
+        ref double y,
+        string[] columnas,
+        XFont fuente,
+        XColor colorTexto,
+        XColor? fondo)
     {
-        var lineas = new List<string>
+        var anchoTotal = 595 - MargenIzquierdo - MargenDerecho;
+        if (fondo is not null)
         {
-            $"AGENCIA KATALEYA VIP - REPORTE ANUAL {anio}",
-            $"Total de pasajes: {pasajes.Count} | Registros de bitacora: {historia.Count}",
-            "----------------------------------------------------------------"
-        };
-
-        foreach (var p in pasajes.Take(40))
-        {
-            lineas.Add(
-                $"P-{p.Id:D4} | {p.FechaHoraSalida:dd/MM/yyyy HH:mm} | {p.NombrePasajero} | {p.Origen}->{p.Destino} | S/ {p.Importe:0.00} | {p.Estado}");
+            gfx.DrawRectangle(new XSolidBrush(fondo.Value), MargenIzquierdo, y - 10, anchoTotal, 15);
         }
 
-        if (pasajes.Count > 40)
-        {
-            lineas.Add($"... y {pasajes.Count - 40} pasajes adicionales.");
-        }
-
-        return lineas;
+        gfx.DrawRectangle(new XPen(ColorBorde, 0.5), MargenIzquierdo, y - 10, anchoTotal, 15);
+        gfx.DrawString(columnas[0], fuente, new XSolidBrush(colorTexto), MargenIzquierdo + 6, y);
+        gfx.DrawString(columnas[1], fuente, new XSolidBrush(colorTexto), MargenIzquierdo + 340, y);
+        y += 15;
     }
 
-    private static byte[] ConstruirStreamTexto(IReadOnlyList<string> lineas)
+    private static XImage? CargarLogo()
     {
-        var sb = new StringBuilder();
-        sb.AppendLine("BT");
-        sb.AppendLine("/F1 10 Tf");
-        sb.AppendLine("40 800 Td");
-        sb.AppendLine("14 TL");
-
-        foreach (var linea in lineas)
+        var ensamblado = typeof(GeneradorPdfReporteAnual).Assembly;
+        var nombre = ensamblado.GetManifestResourceNames()
+            .FirstOrDefault(n => n.EndsWith("logo_kataleya.png", StringComparison.OrdinalIgnoreCase));
+        if (nombre is null)
         {
-            var limpia = linea
-                .Replace("\\", "\\\\", StringComparison.Ordinal)
-                .Replace("(", "\\(", StringComparison.Ordinal)
-                .Replace(")", "\\)", StringComparison.Ordinal);
-            sb.AppendLine($"({limpia}) Tj T*");
+            return null;
         }
 
-        sb.AppendLine("ET");
-        return Encoding.ASCII.GetBytes(sb.ToString());
+        using var stream = ensamblado.GetManifestResourceStream(nombre);
+        return stream is null ? null : XImage.FromStream(stream);
     }
 
-    private static byte[] AjustarClave(string contrasena)
+    private static void AsegurarFuentes()
     {
-        var origen = Encoding.ASCII.GetBytes(contrasena);
-        var salida = new byte[32];
-        var copia = Math.Min(origen.Length, 32);
-        Array.Copy(origen, 0, salida, 0, copia);
-        if (copia < 32)
+        if (_fuentesInicializadas)
         {
-            Array.Copy(RellenoPdf, 0, salida, copia, 32 - copia);
+            return;
         }
 
-        return salida;
-    }
-
-    private static byte[] CalcularEntradaO(byte[] claveUsuario, byte[] clavePropietario)
-    {
-        var hash = MD5.HashData(clavePropietario);
-        return AplicarRc4(hash[..5], claveUsuario);
-    }
-
-    private static byte[] CalcularClaveCifrado(byte[] claveUsuario, byte[] entradaO, int permisos, byte[] fileId)
-    {
-        var entrada = new byte[32 + 32 + 4 + fileId.Length];
-        Array.Copy(claveUsuario, 0, entrada, 0, 32);
-        Array.Copy(entradaO, 0, entrada, 32, 32);
-        var pBytes = BitConverter.GetBytes(permisos);
-        Array.Copy(pBytes, 0, entrada, 64, 4);
-        Array.Copy(fileId, 0, entrada, 68, fileId.Length);
-
-        var hash = MD5.HashData(entrada);
-        return hash[..5];
-    }
-
-    private static byte[] CalcularEntradaU(byte[] claveCifrado) =>
-        AplicarRc4(claveCifrado, RellenoPdf);
-
-    private static byte[] claveObjeto(byte[] claveBase, int numeroObjeto, int generacion)
-    {
-        var entrada = new byte[claveBase.Length + 5];
-        Array.Copy(claveBase, 0, entrada, 0, claveBase.Length);
-        entrada[claveBase.Length] = (byte)(numeroObjeto & 0xFF);
-        entrada[claveBase.Length + 1] = (byte)((numeroObjeto >> 8) & 0xFF);
-        entrada[claveBase.Length + 2] = (byte)((numeroObjeto >> 16) & 0xFF);
-        entrada[claveBase.Length + 3] = (byte)(generacion & 0xFF);
-        entrada[claveBase.Length + 4] = (byte)((generacion >> 8) & 0xFF);
-        return MD5.HashData(entrada)[..10];
-    }
-
-    private static byte[] AplicarRc4(byte[] clave, byte[] datos)
-    {
-        var s = new byte[256];
-        for (var i = 0; i < 256; i++)
+        lock (BloqueoFuentes)
         {
-            s[i] = (byte)i;
+            if (_fuentesInicializadas)
+            {
+                return;
+            }
+
+            GlobalFontSettings.FontResolver ??= new FuenteInterResolver();
+            _fuentesInicializadas = true;
+        }
+    }
+
+    private sealed class FuenteInterResolver : IFontResolver
+    {
+        public byte[]? GetFont(string faceName)
+        {
+            var ensamblado = typeof(FuenteInterResolver).Assembly;
+            var recurso = ensamblado.GetManifestResourceNames()
+                .FirstOrDefault(n => n.EndsWith(faceName, StringComparison.OrdinalIgnoreCase));
+            if (recurso is null)
+            {
+                return null;
+            }
+
+            using var stream = ensamblado.GetManifestResourceStream(recurso);
+            if (stream is null)
+            {
+                return null;
+            }
+
+            using var ms = new MemoryStream();
+            stream.CopyTo(ms);
+            return ms.ToArray();
         }
 
-        var j = 0;
-        for (var i = 0; i < 256; i++)
+        public FontResolverInfo? ResolveTypeface(string familyName, bool isBold, bool isItalic)
         {
-            j = (j + s[i] + clave[i % clave.Length]) & 0xFF;
-            (s[i], s[j]) = (s[j], s[i]);
+            var archivo = isBold ? "Inter-Bold.ttf" : "Inter-Regular.ttf";
+            return new FontResolverInfo(archivo);
         }
-
-        var salida = new byte[datos.Length];
-        var x = 0;
-        var y = 0;
-        for (var k = 0; k < datos.Length; k++)
-        {
-            x = (x + 1) & 0xFF;
-            y = (y + s[x]) & 0xFF;
-            (s[x], s[y]) = (s[y], s[x]);
-            salida[k] = (byte)(datos[k] ^ s[(s[x] + s[y]) & 0xFF]);
-        }
-
-        return salida;
     }
 }

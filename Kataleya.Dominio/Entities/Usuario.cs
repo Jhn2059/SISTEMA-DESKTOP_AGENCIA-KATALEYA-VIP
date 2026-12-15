@@ -6,7 +6,7 @@ namespace Kataleya.Dominio.Entities;
 public sealed class Usuario
 {
     private const int IntentosParaBloquear = 5;
-    private const int MinutosDeBloqueo = 3;
+    private const int MinutosDeBloqueo = 5;
     public const int LongitudMinimaDeContrasena = 8;
     public const int LongitudMaximaDelNombre = 100;
     public const int LongitudMaximaDelNombreUsuario = 30;
@@ -71,8 +71,20 @@ public sealed class Usuario
 
     public Sede Sede { get; private set; } = null!;
 
-    public bool VerificarContrasena(string contrasena) =>
-        HuellaDeContrasena.Verificar(contrasena, ResumenContrasena, Sal);
+    public bool VerificarContrasena(string contrasena)
+    {
+        if (!HuellaDeContrasena.Verificar(contrasena, ResumenContrasena, Sal, out var requiereActualizacion))
+        {
+            return false;
+        }
+
+        if (requiereActualizacion)
+        {
+            FijarContrasena(contrasena);
+        }
+
+        return true;
+    }
 
     public bool EstaBloqueada(DateTime ahora) =>
         Estado == EstadoCuenta.Bloqueada && FinBloqueo > ahora;

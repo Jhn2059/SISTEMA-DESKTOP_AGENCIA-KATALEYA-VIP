@@ -27,4 +27,5 @@ public sealed record PasajeGuardado(
     string? CodigoDeGrupo,
     string? MotivoDeAnulacion = null,
     DateTime? FechaDeAnulacion = null,
-    bool EsDiferido = false);
+    bool EsDiferido = false,
+    bool EscritoSinConexion = false);

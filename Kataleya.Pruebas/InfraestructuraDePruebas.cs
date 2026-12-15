@@ -110,6 +110,22 @@ internal sealed class RepositorioBitacoraFalso : IRepositorioBitacora
         return Task.FromResult(resultado);
     }
 
+    public Task<IReadOnlyList<RegistroDeBitacora>> BuscarBloqueosAsync(
+        DateTime desdeUtc,
+        DateTime hastaUtcExclusivo)
+    {
+        IReadOnlyList<RegistroDeBitacora> resultado = Registros
+            .Where(r =>
+                r.FechaHora >= desdeUtc &&
+                r.FechaHora < hastaUtcExclusivo &&
+                r.Operacion.Contains("se bloqueó por", StringComparison.OrdinalIgnoreCase))
+            .OrderByDescending(r => r.FechaHora)
+            .ThenByDescending(r => r.Id)
+            .ToList();
+
+        return Task.FromResult(resultado);
+    }
+
     public Task<IReadOnlyList<RegistroDeBitacora>> ListarHistoriaDeAsync(
         IReadOnlyCollection<long> pasajeIds)
     {
@@ -183,6 +199,7 @@ internal sealed class Escenario
         Usuarios.Sembrar(Administradora);
         Contexto.Usuario = Administradora;
 
+        AccesosFallidos = new RepositorioAccesosFallidosFalso(Reloj);
         var servicioBitacora = new ServicioBitacora(Bitacora, Contexto);
         var unidad = new UnidadDeTrabajoFalsa();
 
@@ -195,6 +212,7 @@ internal sealed class Escenario
             Contexto);
         Sesion = new ServicioSesion(
             Usuarios,
+            AccesosFallidos,
             Preferencias,
             servicioBitacora,
             unidad,
@@ -208,6 +226,8 @@ internal sealed class Escenario
 
     public RepositorioUsuariosFalso Usuarios { get; }
 
+    public RepositorioAccesosFallidosFalso AccesosFallidos { get; }
+
     public RepositorioCatalogosFalso Catalogos { get; }
 
     public RepositorioBitacoraFalso Bitacora { get; }
@@ -219,6 +239,77 @@ internal sealed class Escenario
     public ServicioCuentas Cuentas { get; }
 
     public ServicioSesion Sesion { get; }
+
+    internal sealed class RepositorioAccesosFallidosFalso : IRepositorioAccesosFallidos
+    {
+        private readonly RelojFalso _reloj;
+        private long _siguienteId = 1;
+
+        public RepositorioAccesosFallidosFalso(RelojFalso reloj) => _reloj = reloj;
+
+        public List<AccesoFallido> Registros { get; } = [];
+
+        public Task AgregarAsync(AccesoFallido acceso, CancellationToken cancelacion = default)
+        {
+            Registros.Add(AccesoFallido.Reconstruir(
+                _siguienteId++,
+                _reloj.Ahora,
+                acceso.UsuarioId,
+                acceso.NombreUsuario,
+                acceso.DireccionIp,
+                acceso.FrenadoPorLimite));
+            return Task.CompletedTask;
+        }
+
+        public Task<bool> ExisteFrenadoRecienteAsync(
+            string direccionIp,
+            DateTime desdeUtc,
+            CancellationToken cancelacion = default) =>
+            Task.FromResult(Registros.Any(r =>
+                r.DireccionIp == direccionIp &&
+                r.FrenadoPorLimite &&
+                r.FechaHora >= desdeUtc));
+
+        public Task<IReadOnlyList<AccesoFallido>> ListarAsync(
+            DateTime desdeUtc,
+            DateTime hastaUtc,
+            CancellationToken cancelacion = default)
+        {
+            IReadOnlyList<AccesoFallido> resultado = Registros
+                .Where(r => r.FechaHora >= desdeUtc && r.FechaHora < hastaUtc)
+                .OrderByDescending(r => r.FechaHora)
+                .ThenByDescending(r => r.Id)
+                .ToList();
+            return Task.FromResult(resultado);
+        }
+
+        public Task<IReadOnlyList<DireccionSospechosa>> BuscarDireccionesSospechosasAsync(
+            DateTime desdeUtc,
+            DateTime hastaUtc,
+            int limitePorHora,
+            CancellationToken cancelacion = default)
+        {
+            IReadOnlyList<DireccionSospechosa> resultado = Registros
+                .Where(r => r.FechaHora >= desdeUtc && r.FechaHora < hastaUtc)
+                .GroupBy(r => new
+                {
+                    r.DireccionIp,
+                    Hora = new DateTime(
+                        r.FechaHora.Year,
+                        r.FechaHora.Month,
+                        r.FechaHora.Day,
+                        r.FechaHora.Hour,
+                        0,
+                        0,
+                        DateTimeKind.Utc)
+                })
+                .Where(g => g.Count() > limitePorHora)
+                .Select(g => new DireccionSospechosa(g.Key.DireccionIp, g.Key.Hora, g.Count()))
+                .OrderByDescending(d => d.Cantidad)
+                .ToList();
+            return Task.FromResult(resultado);
+        }
+    }
 
     public Usuario AgregarUsuario(
         string nombreUsuario,
