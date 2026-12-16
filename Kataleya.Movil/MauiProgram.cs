@@ -26,11 +26,9 @@ public static class MauiProgram
 
         // Las dependencias del cliente, como en la laptop, y nada de impresión (IH-07):
         // los modelos de vista reciben IImpresionDeBoletos nulo.
-        builder.Services.AddSingleton(_ => new HttpClient
-        {
-            BaseAddress = ConfiguracionMovil.DireccionApi,
-            Timeout = ConfiguracionMovil.TiempoDeEspera
-        });
+        builder.Services.AddSingleton(_ => ConexionHttp.Crear(
+            ConfiguracionMovil.DireccionApi,
+            ConfiguracionMovil.TiempoDeEspera));
         builder.Services.AddSingleton<IRegistroTecnico, RegistroTecnico>();
         builder.Services.AddSingleton(sp => new ClienteApi(
             sp.GetRequiredService<HttpClient>(),

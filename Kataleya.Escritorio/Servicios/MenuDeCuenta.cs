@@ -6,41 +6,48 @@ namespace Kataleya.Escritorio.Servicios;
 
 public static class MenuDeCuenta
 {
-    private const string TemaClaro = "Tema claro";
-    private const string TemaOscuro = "Tema oscuro";
     private const string AcercaDelSistema = "Acerca del sistema";
     private const string CerrarSesion = "Cerrar sesión";
 
+    /// <summary>
+    /// Menú de la cuenta (arriba a la derecha): «Acerca del sistema» y «Cerrar sesión», cada una con
+    /// su ícono y con los colores de los diálogos de Kataleya. El tema se cambia con el interruptor
+    /// claro/oscuro que está al lado, así que ya no se repite aquí.
+    /// </summary>
     public static async Task MostrarAsync(
         Page pagina,
         ClienteApi cliente,
         TemaServicio tema,
         Func<Task> cerrarSesion)
     {
+#if WINDOWS
+        var barra = pagina.GetVisualTreeDescendants()
+            .OfType<Components.Layout.BarraSuperior>()
+            .FirstOrDefault();
+        if (barra is null)
+        {
+            return;
+        }
+
+        var opcion = await Plataforma.MenuDeCuentaKataleya.MostrarAsync(
+            barra.AnclaDeCuenta,
+            [
+                (AcercaDelSistema, "IconoInfo"),
+                (CerrarSesion, "IconoSalir")
+            ]);
+#else
         var opcion = await pagina.DisplayActionSheetAsync(
             "Cuenta",
             "Cancelar",
             null,
-            TemaClaro,
-            TemaOscuro,
             AcercaDelSistema,
             CerrarSesion);
+#endif
 
         switch (opcion)
         {
-            case TemaClaro:
-                await CambiarTemaAsync(pagina, cliente, tema, Tema.Claro);
-                break;
-            case TemaOscuro:
-                await CambiarTemaAsync(pagina, cliente, tema, Tema.Oscuro);
-                break;
             case AcercaDelSistema:
-                await pagina.DisplayAlertAsync(
-                    "Acerca del sistema",
-                    $"Sistema de la Agencia Kataleya VIP{Environment.NewLine}" +
-                    $"Versión {AppInfo.Current.VersionString} ({AppInfo.Current.BuildString}){Environment.NewLine}{Environment.NewLine}" +
-                    "Empresa Turismo VIP Kataleya S.V. E.I.R.L.",
-                    "Aceptar");
+                await Components.Common.Dialogo.MostrarAcercaDelSistemaAsync();
                 break;
             case CerrarSesion:
                 await cerrarSesion();

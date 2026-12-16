@@ -53,6 +53,13 @@ public sealed class NavegacionMovil : INavegacion
         await Pila.PushAsync(pagina);
     }
 
+    public async Task IrAModificarGrupoAsync(long grupoId, Action<string>? alGuardar)
+    {
+        var pagina = _servicios.GetRequiredService<RegistroDeGrupoPage>();
+        pagina.PrepararModificacion(grupoId, alGuardar);
+        await Pila.PushAsync(pagina);
+    }
+
     public Task VolverAsync() =>
         Pila.NavigationStack.Count > 1 ? Pila.PopAsync() : Task.CompletedTask;
 

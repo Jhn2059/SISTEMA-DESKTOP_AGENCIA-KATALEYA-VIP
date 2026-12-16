@@ -14,11 +14,11 @@
     <SingleProject>true</SingleProject>
     <ImplicitUsings>enable</ImplicitUsings>
     <Nullable>enable</Nullable>
-    <ApplicationTitle>Kataleya</ApplicationTitle>
+    <ApplicationTitle>Kataleya VIP</ApplicationTitle>
     <!-- El mismo identificador en todas las versiones y un número mayor en cada entrega (IS-B05). -->
     <ApplicationId>pe.kataleya.movil</ApplicationId>
-    <ApplicationDisplayVersion>1.0.2</ApplicationDisplayVersion>
-    <ApplicationVersion>3</ApplicationVersion>
+    <ApplicationDisplayVersion>$(KataleyaVersion)</ApplicationDisplayVersion>
+    <ApplicationVersion>$(KataleyaCompilacion)</ApplicationVersion>
     <!-- Android 5.0 o superior (ERS 0111, 1.4). -->
     <SupportedOSPlatformVersion>21.0</SupportedOSPlatformVersion>
     <AndroidPackageFormat Condition="'$(Configuration)' == 'Release'">apk</AndroidPackageFormat>

@@ -6,6 +6,7 @@ using Kataleya.Cliente;
 using Kataleya.Contratos;
 using Kataleya.Dominio.DataObjects;
 using Kataleya.Dominio.Enums;
+using Kataleya.Dominio.ValueObjects;
 using Kataleya.Escritorio.Servicios;
 using Kataleya.Escritorio.Servicios.Impresion;
 
@@ -63,6 +64,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(TituloDelGrupoTexto))]
     [NotifyPropertyChangedFor(nameof(MensajeDeCobro))]
     [NotifyPropertyChangedFor(nameof(EtiquetaUnidad))]
+    [NotifyPropertyChangedFor(nameof(PuedeModificarGrupo))]
     private DatosDePasaje? pasaje;
 
     [ObservableProperty]
@@ -79,6 +81,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(PuedeImprimirDelGrupo))]
     [NotifyPropertyChangedFor(nameof(TextoBotonDelGrupo))]
     [NotifyPropertyChangedFor(nameof(NotaDelBoletoDelGrupo))]
+    [NotifyPropertyChangedFor(nameof(PuedeModificarGrupo))]
     private DatosDeGrupo? grupo;
 
     [ObservableProperty]
@@ -149,6 +152,83 @@ public partial class DetalleDePasajeViewModel : ObservableObject
 
     [ObservableProperty]
     private string errorDeModificacion = string.Empty;
+
+    // Modificar (RF-03): además de los datos del pasajero, la fecha, el horario y el asiento,
+    // con el cobro adicional opcional cuando faltan menos de 3 horas para la salida.
+    private const string NombreDeHorarios = "horarios_salida";
+    private const string NombreDelPlazo = "plazo_maximo_reserva_dias";
+    private const string HorariosPredeterminados = "06:00,10:00,13:00,15:00,20:00";
+    private bool _preparandoModificacion;
+    private int _turnoDeAsientos;
+
+    public IReadOnlyList<OpcionDeDocumentoEditable> TiposDeDocumentoEditables { get; } =
+    [
+        new(TipoDocumento.DNI, "DNI"),
+        new(TipoDocumento.Pasaporte, "Pasaporte"),
+        new(TipoDocumento.CarneExtranjeria, "Carné de extranjería")
+    ];
+
+    [ObservableProperty]
+    private OpcionDeDocumentoEditable? tipoDocumentoEditado;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CambiaFechaUHorario))]
+    [NotifyPropertyChangedFor(nameof(PideCobroAdicional))]
+    private DateTime fechaEditada = DateTime.Today;
+
+    [ObservableProperty]
+    private DateTime fechaMaximaEditable = DateTime.Today.AddDays(7);
+
+    public DateTime FechaMinimaEditable => DateTime.Today;
+
+    public ObservableCollection<string> HorariosEditables { get; } = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CambiaFechaUHorario))]
+    [NotifyPropertyChangedFor(nameof(PideCobroAdicional))]
+    private string? horarioEditado;
+
+    public ObservableCollection<OpcionDeAsientoEditable> AsientosEditables { get; } = [];
+
+    [ObservableProperty]
+    private OpcionDeAsientoEditable? asientoEditado;
+
+    [ObservableProperty]
+    private bool cargandoAsientos;
+
+    [ObservableProperty]
+    private string montoAdicional = string.Empty;
+
+    public IReadOnlyList<string> MediosAdicionales { get; } = [MedioDeCobroEfectivo, MedioDeCobroYape];
+
+    [ObservableProperty]
+    private string medioAdicional = MedioDeCobroEfectivo;
+
+    /// <summary>Fecha y hora de salida elegidas en «Modificar», o null si el horario no es válido.</summary>
+    public DateTime? FechaHoraEditada =>
+        TimeOnly.TryParseExact(HorarioEditado, ["H:mm", "HH:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var hora)
+            ? FechaEditada.Date.Add(hora.ToTimeSpan())
+            : null;
+
+    public bool CambiaFechaUHorario =>
+        Pasaje is not null &&
+        FechaHoraEditada is DateTime nueva &&
+        nueva != Pasaje.FechaHoraSalida;
+
+    /// <summary>El cobro adicional solo corresponde al cambiar la fecha o el horario a menos de 3 horas.</summary>
+    public bool PideCobroAdicional => CambiaFechaUHorario && FaltanMenosDeTresHoras;
+
+    partial void OnFechaEditadaChanged(DateTime value) => _ = CargarAsientosEditablesAsync();
+
+    partial void OnHorarioEditadoChanged(string? value) => _ = CargarAsientosEditablesAsync();
+
+    partial void OnMedioAdicionalChanged(string? oldValue, string newValue)
+    {
+        if (newValue is null && oldValue is not null)
+        {
+            MedioAdicional = oldValue;
+        }
+    }
 
     public DetalleDePasajeViewModel(
         ClienteApi cliente,
@@ -274,6 +354,30 @@ public partial class DetalleDePasajeViewModel : ObservableObject
         Pasaje.Estado is not ("Anulado" or "NoSePresento") &&
         Pasaje.FechaHoraSalida > DateTime.Now;
 
+    /// <summary>
+    /// RF-31: el Administrador modifica un grupo guardado antes de su salida, con los mismos pasos
+    /// de su registro. El servidor solo lo permite a ese rol.
+    /// </summary>
+    public bool PuedeModificarGrupo =>
+        EsGrupo &&
+        Grupo is not null &&
+        _cliente.EsAdministrador &&
+        Grupo.Estado is not ("Anulado" or "NoSePresento") &&
+        Grupo.FechaHoraSalida > DateTime.Now;
+
+    public Task AbrirModificacionDelGrupoAsync()
+    {
+        if (!PuedeModificarGrupo || Grupo is null)
+        {
+            return Task.CompletedTask;
+        }
+
+        MensajeDeError = string.Empty;
+        MensajeDeExito = string.Empty;
+        // Al volver, el detalle se recarga solo (al aparecer) y muestra el aviso verde.
+        return _navegacion.IrAModificarGrupoAsync(Grupo.Id, mensaje => MensajeDeExito = mensaje);
+    }
+
     // Punto 29: «Imprimir boleto» imprime el que todavía no se imprimió; después, «Reimprimir».
     /// <summary>La laptop imprime; el celular no (punto 27).</summary>
     public bool ImprimeEnEsteEquipo => _impresion is not null;
@@ -306,7 +410,9 @@ public partial class DetalleDePasajeViewModel : ObservableObject
 
     public string TextoBotonDelGrupo => BoletoPorImprimir ? "Imprimir boleto" : "Reimprimir boleto";
 
-    public string NotaDelBoletoDelGrupo => NoImprimeEnEsteEquipo
+    public string NotaDelBoletoDelGrupo => BoletoDelGrupo is null
+        ? "El boleto del grupo se emite cuando los pagos cubren el precio acordado."
+        : NoImprimeEnEsteEquipo
         ? "El boleto del grupo, con el responsable o con la lista de integrantes, se imprime desde la laptop de la agencia."
         : BoletoPorImprimir
         ? "El boleto todavía no se imprimió: se registró en el celular o falló la impresora. «Imprimir boleto» lo imprime con el responsable; «Imprimir con los integrantes», con la lista de nombres."
@@ -369,11 +475,157 @@ public partial class DetalleDePasajeViewModel : ObservableObject
             return;
         }
 
-        NombreEditado = Pasaje.NombrePasajero;
-        DocumentoEditado = Pasaje.NumeroDocumento;
-        CelularEditado = Pasaje.Celular ?? string.Empty;
-        ErrorDeModificacion = string.Empty;
+        _preparandoModificacion = true;
+        try
+        {
+            NombreEditado = Pasaje.NombrePasajero;
+            TipoDocumentoEditado = TiposDeDocumentoEditables.FirstOrDefault(opcion => opcion.Valor == Pasaje.TipoDocumento)
+                ?? TiposDeDocumentoEditables[0];
+            DocumentoEditado = Pasaje.NumeroDocumento;
+            CelularEditado = Pasaje.Celular ?? string.Empty;
+            MontoAdicional = string.Empty;
+            MedioAdicional = MedioDeCobroEfectivo;
+            ErrorDeModificacion = string.Empty;
+
+            var hora = Pasaje.FechaHoraSalida.ToString("HH:mm", CultureInfo.InvariantCulture);
+            HorariosEditables.Clear();
+            HorariosEditables.Add(hora);
+            HorarioEditado = hora;
+            FechaEditada = Pasaje.FechaHoraSalida.Date;
+        }
+        finally
+        {
+            _preparandoModificacion = false;
+        }
+
         MostrarModificacion = true;
+        _ = CargarHorariosEditablesAsync();
+        _ = CargarAsientosEditablesAsync();
+    }
+
+    // Los horarios y el plazo se leen de los parámetros; si no se pueden leer, se usan los de siempre.
+    private async Task CargarHorariosEditablesAsync()
+    {
+        var valor = HorariosPredeterminados;
+        var parametros = await _cliente.ObtenerParametrosAsync();
+
+        if (parametros.Exito && parametros.Datos is not null)
+        {
+            var configurado = parametros.Datos.FirstOrDefault(parametro => parametro.Nombre == NombreDeHorarios)?.Valor;
+            if (!string.IsNullOrWhiteSpace(configurado))
+            {
+                valor = configurado;
+            }
+
+            var plazo = parametros.Datos.FirstOrDefault(parametro => parametro.Nombre == NombreDelPlazo)?.Valor;
+            if (int.TryParse(plazo, out var dias) && dias > 0)
+            {
+                FechaMaximaEditable = DateTime.Today.AddDays(dias);
+            }
+        }
+
+        var actual = HorarioEditado;
+        var horas = valor
+            .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
+            .Select(texto => TimeOnly.TryParseExact(texto, ["H:mm", "HH:mm"], CultureInfo.InvariantCulture, DateTimeStyles.None, out var hora)
+                ? hora.ToString("HH:mm", CultureInfo.InvariantCulture)
+                : null)
+            .Where(texto => texto is not null)
+            .Select(texto => texto!)
+            .Append(actual ?? string.Empty)
+            .Where(texto => texto.Length > 0)
+            .Distinct()
+            .OrderBy(texto => texto, StringComparer.Ordinal)
+            .ToList();
+
+        _preparandoModificacion = true;
+        try
+        {
+            HorariosEditables.Clear();
+            foreach (var hora in horas)
+            {
+                HorariosEditables.Add(hora);
+            }
+
+            HorarioEditado = actual;
+        }
+        finally
+        {
+            _preparandoModificacion = false;
+        }
+    }
+
+    // Asientos libres de la salida elegida, por unidad. El asiento actual del pasaje cuenta como libre.
+    private async Task CargarAsientosEditablesAsync()
+    {
+        if (_preparandoModificacion || Pasaje is null || FechaHoraEditada is not DateTime fechaHora)
+        {
+            return;
+        }
+
+        if (!DatosDelViaje.TryDeterminarSentido(Pasaje.Origen, Pasaje.Destino, out var sentido))
+        {
+            return;
+        }
+
+        var turno = ++_turnoDeAsientos;
+        CargandoAsientos = true;
+
+        try
+        {
+            var resultado = await _cliente.ObtenerAsientosAsync(sentido, fechaHora);
+            if (turno != _turnoDeAsientos)
+            {
+                return;
+            }
+
+            AsientosEditables.Clear();
+            AsientoEditado = null;
+
+            if (!resultado.Exito || resultado.Datos is null)
+            {
+                ErrorDeModificacion = DescribirError(resultado, "No se pudieron consultar los asientos de esa salida.");
+                return;
+            }
+
+            ErrorDeModificacion = string.Empty;
+            foreach (var unidad in resultado.Datos.OrderBy(unidad => unidad.Numero))
+            {
+                foreach (var asiento in unidad.Asientos.OrderBy(asiento => asiento.Numero))
+                {
+                    var esElActual = unidad.Id != 0 &&
+                        unidad.Id == Pasaje.UnidadDeSalidaId &&
+                        asiento.Numero == Pasaje.NumeroAsiento;
+
+                    if (!asiento.Ocupado || esElActual)
+                    {
+                        AsientosEditables.Add(new OpcionDeAsientoEditable(
+                            unidad.Id,
+                            unidad.Numero,
+                            unidad.TipoVehiculoId,
+                            asiento.Numero,
+                            $"Unidad {unidad.Numero} · N.º {asiento.Numero}" + (esElActual ? " (actual)" : string.Empty)));
+                    }
+                }
+            }
+
+            AsientoEditado =
+                AsientosEditables.FirstOrDefault(opcion => opcion.UnidadDeSalidaId == Pasaje.UnidadDeSalidaId && opcion.NumeroAsiento == Pasaje.NumeroAsiento)
+                ?? AsientosEditables.FirstOrDefault(opcion => opcion.NumeroAsiento == Pasaje.NumeroAsiento)
+                ?? AsientosEditables.FirstOrDefault();
+
+            if (AsientosEditables.Count == 0)
+            {
+                ErrorDeModificacion = "No quedan asientos libres en esa salida. Elija otra fecha u horario.";
+            }
+        }
+        finally
+        {
+            if (turno == _turnoDeAsientos)
+            {
+                CargandoAsientos = false;
+            }
+        }
     }
 
     [RelayCommand]
@@ -632,9 +884,58 @@ public partial class DetalleDePasajeViewModel : ObservableObject
     /// <summary>Revisa los datos antes de pedir la confirmación; deja el error en el formulario.</summary>
     public bool ValidarModificacion()
     {
-        var valido = NombreEditado.Trim().Length >= 3 && DocumentoEditado.Trim().Length >= 6;
-        ErrorDeModificacion = valido ? string.Empty : "Escriba el nombre completo y un documento válido.";
-        return valido;
+        ErrorDeModificacion = ErrorDeLaModificacion() ?? string.Empty;
+        return ErrorDeModificacion.Length == 0;
+    }
+
+    private string? ErrorDeLaModificacion()
+    {
+        var documento = DocumentoEditado.Trim();
+        var celular = CelularEditado.Trim();
+
+        if (NombreEditado.Trim().Length < 3)
+        {
+            return "Escriba el nombre completo del pasajero.";
+        }
+
+        if ((TipoDocumentoEditado?.Valor ?? TipoDocumento.DNI) == TipoDocumento.DNI)
+        {
+            if (documento.Length != 8 || !documento.All(char.IsAsciiDigit))
+            {
+                return "El DNI tiene 8 dígitos, sin espacios ni guiones.";
+            }
+        }
+        else if (documento.Length is 0 or > 12 || !documento.All(char.IsAsciiLetterOrDigit))
+        {
+            return "El pasaporte o el carné de extranjería tiene hasta 12 letras o números.";
+        }
+
+        if (celular.Length > 0 && (celular.Length != 9 || celular[0] != '9' || !celular.All(char.IsAsciiDigit)))
+        {
+            return "El celular tiene 9 dígitos y empieza con 9.";
+        }
+
+        if (FechaHoraEditada is null)
+        {
+            return "Elija el horario de salida.";
+        }
+
+        if (CargandoAsientos)
+        {
+            return "Espere a que se carguen los asientos de esa salida.";
+        }
+
+        if (AsientoEditado is null)
+        {
+            return "Elija un asiento libre.";
+        }
+
+        if (MontoAdicional.Trim().Length > 0 && (!EsMontoValido(MontoAdicional) || LeerMonto(MontoAdicional) <= 0))
+        {
+            return "Escriba un cobro adicional válido, con hasta dos decimales, o déjelo vacío.";
+        }
+
+        return null;
     }
 
     [RelayCommand]
@@ -645,29 +946,65 @@ public partial class DetalleDePasajeViewModel : ObservableObject
             return;
         }
 
-        ErrorDeModificacion = string.Empty;
+        if (!ValidarModificacion() || AsientoEditado is not { } asiento || FechaHoraEditada is not DateTime fechaHora)
+        {
+            return;
+        }
 
         var nombre = NombreEditado.Trim();
         var documento = DocumentoEditado.Trim();
-
-        if (nombre.Length < 3 || documento.Length < 6)
-        {
-            ErrorDeModificacion = "Escriba el nombre completo y un documento válido.";
-            return;
-        }
+        var cambiaAsiento = asiento.UnidadDeSalidaId != Pasaje.UnidadDeSalidaId ||
+            asiento.NumeroAsiento != Pasaje.NumeroAsiento;
+        var pagosAdicionales = PideCobroAdicional && LeerMonto(MontoAdicional) > 0
+            ? new List<PagoSolicitado>
+            {
+                new(MedioAdicional == MedioDeCobroYape ? MedioPago.Yape : MedioPago.Efectivo, LeerMonto(MontoAdicional))
+            }
+            : null;
 
         EstaCargando = true;
 
         try
         {
+            var unidadDeSalidaId = asiento.UnidadDeSalidaId;
+
+            // La salida no tiene unidades todavía: se abre la unidad propuesta (Unidad 1) antes del cambio.
+            if (cambiaAsiento && unidadDeSalidaId == 0)
+            {
+                if (!DatosDelViaje.TryDeterminarSentido(Pasaje.Origen, Pasaje.Destino, out var sentido))
+                {
+                    ErrorDeModificacion = "No se pudo determinar el sentido del viaje.";
+                    return;
+                }
+
+                var abierta = await _cliente.AbrirUnidadAsync(sentido, fechaHora, asiento.TipoVehiculoId);
+                if (abierta.SesionExpirada)
+                {
+                    await CerrarSesionAsync();
+                    return;
+                }
+
+                if (!abierta.Exito || abierta.Datos is null)
+                {
+                    ErrorDeModificacion = DescribirError(abierta, "No se pudo abrir la unidad de esa salida.");
+                    return;
+                }
+
+                unidadDeSalidaId = abierta.Datos.Id;
+            }
+
             var resultado = await _cliente.ModificarPasajeAsync(
                 Pasaje.Id,
                 new SolicitudDeModificacionDePasaje(
+                    UnidadDeSalidaId: cambiaAsiento ? unidadDeSalidaId : null,
+                    NumeroAsiento: cambiaAsiento ? asiento.NumeroAsiento : null,
                     NombrePasajero: nombre,
+                    TipoDocumento: TipoDocumentoEditado?.Valor,
                     NumeroDocumento: documento,
                     Celular: string.IsNullOrWhiteSpace(CelularEditado)
                         ? null
-                        : CelularEditado.Trim()));
+                        : CelularEditado.Trim(),
+                    PagosAdicionales: pagosAdicionales));
 
             if (resultado.SesionExpirada)
             {
@@ -687,7 +1024,13 @@ public partial class DetalleDePasajeViewModel : ObservableObject
             GrupoId = resultado.Datos.GrupoId;
             ActualizarPagos(resultado.Datos);
             MostrarModificacion = false;
-            MensajeDeExito = "Cambios del pasaje guardados.";
+            MensajeDeExito = !resultado.Datos.RequiereReimpresion
+                ? "Cambios del pasaje guardados."
+                : !ImprimeEnEsteEquipo
+                    ? "Cambios del pasaje guardados. Los datos del boleto cambiaron: imprímalo de nuevo desde la laptop de la agencia."
+                : PuedeReimprimir
+                    ? "Cambios del pasaje guardados. Los datos del boleto cambiaron: pulse «Reimprimir» para entregar el boleto actualizado."
+                    : "Cambios del pasaje guardados. El boleto todavía no se imprimió: pulse «Imprimir boleto» para entregarlo con los datos nuevos.";
         }
         finally
         {
@@ -933,9 +1276,15 @@ public partial class DetalleDePasajeViewModel : ObservableObject
             ? "unidad"
             : unidad.TipoVehiculoNombre.ToLower(Cultura);
 
-        return Grupo.Unidades.Count == 1
-            ? $"1 {tipo} de {unidad.CantidadAsientos}"
-            : $"{Grupo.Unidades.Count} unidades · {Grupo.Unidades.Sum(item => item.CantidadAsientos)} asientos";
+        // El nombre del tipo ya trae los asientos («Auto de 4»): no se repite («1 auto de 4 de 4»).
+        if (Grupo.Unidades.Count == 1)
+        {
+            return tipo.Any(char.IsDigit)
+                ? $"1 {tipo}"
+                : $"1 {tipo} de {unidad.CantidadAsientos} asientos";
+        }
+
+        return $"{Grupo.Unidades.Count} unidades · {Grupo.Unidades.Sum(item => item.CantidadAsientos)} asientos";
     }
 
     private static string TraducirEstado(string estado) => estado switch
@@ -987,6 +1336,21 @@ public partial class DetalleDePasajeViewModel : ObservableObject
 
     private static string FormatearSoles(decimal valor) =>
         $"S/ {valor.ToString("N2", Cultura)}";
+}
+
+public sealed record OpcionDeDocumentoEditable(TipoDocumento Valor, string Texto)
+{
+    public override string ToString() => Texto;
+}
+
+public sealed record OpcionDeAsientoEditable(
+    long UnidadDeSalidaId,
+    int NumeroUnidad,
+    short TipoVehiculoId,
+    int NumeroAsiento,
+    string Texto)
+{
+    public override string ToString() => Texto;
 }
 
 public sealed class FilaDePago

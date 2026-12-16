@@ -14,7 +14,6 @@ public partial class ConfiguracionPage : ContentPage
     private readonly ClienteApi _cliente;
     private readonly INavegacion _navegacion;
     private readonly TemaServicio _tema;
-    private bool _lateralVisible = true;
 
     public ConfiguracionPage(
         ConfiguracionViewModel modelo,
@@ -32,6 +31,7 @@ public partial class ConfiguracionPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        Lateral.AjustarA(Raiz);
 
         var cuenta = _cliente.CuentaActual;
 
@@ -63,12 +63,8 @@ public partial class ConfiguracionPage : ContentPage
     private void AlSolicitarMenu(object? remitente, EventArgs argumentos) =>
         AlternarLateral();
 
-    private void AlternarLateral()
-    {
-        _lateralVisible = !_lateralVisible;
-        Raiz.ColumnDefinitions[0].Width = _lateralVisible ? new GridLength(232) : new GridLength(0);
-        Lateral.IsVisible = _lateralVisible;
-    }
+    private void AlternarLateral() =>
+        Lateral.Alternar(Raiz);
 
     private void AlTocarPestanaDeTarifas(object? remitente, TappedEventArgs argumentos) =>
         CambiarPestana(0);
@@ -206,23 +202,29 @@ public partial class ConfiguracionPage : ContentPage
         if (BindingContext is not ConfiguracionViewModel modelo ||
             modelo.Cuentas.CuentaSeleccionada is not CuentaEnLista cuenta)
         {
-            await DisplayAlertAsync(
+            await Kataleya.Escritorio.Components.Common.Dialogo.MostrarErrorAsync(
                 "Editar cuenta",
-                "Seleccione una cuenta de la tabla para editarla.",
-                "Entendido");
+                "Seleccione una cuenta de la tabla para editarla.");
             return;
         }
 
-        var abrir = await DisplayAlertAsync(
-            "Editar cuenta",
-            $"Puede administrar los datos y el estado de «{cuenta.NombreUsuario}» desde la gestión de cuentas.",
-            "Abrir gestión",
-            "Cancelar");
-
-        if (abrir)
+        if (await modelo.Cuentas.ObtenerRolesParaEditarAsync() is not { Count: > 0 } roles)
         {
-            await _navegacion.IrAGestionDeUsuariosAsync();
+            return;
         }
+
+        var nombres = roles.Select(rol => rol.Nombre).ToList();
+        var indice = nombres.FindIndex(nombre => nombre.Equals(cuenta.Rol, StringComparison.OrdinalIgnoreCase));
+
+        // IU-P10 editar cuenta (y confirmar rol si cambia); el aviso verde lo pone el modelo.
+        await Kataleya.Escritorio.Components.Common.Dialogo.EditarCuentaAsync(
+            cuenta.NombreUsuario,
+            cuenta.Sede,
+            cuenta.Nombre,
+            nombres,
+            indice,
+            rolFijo: cuenta.EsAdministradora,
+            (nombre, elegido) => modelo.Cuentas.GuardarCambiosDeCuentaAsync(cuenta, nombre, roles[elegido]));
     }
 
     private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos)
@@ -268,11 +270,7 @@ public partial class ConfiguracionPage : ContentPage
 
     private async Task ConfirmarCierreDeSesionAsync()
     {
-        var confirmar = await DisplayAlertAsync(
-            "Cerrar sesión",
-            "¿Desea cerrar la sesión actual?",
-            "Cerrar sesión",
-            "Cancelar");
+        var confirmar = await Kataleya.Escritorio.Components.Common.Dialogo.ConfirmarCierreDeSesionAsync();
 
         if (confirmar && BindingContext is ConfiguracionViewModel modelo)
         {

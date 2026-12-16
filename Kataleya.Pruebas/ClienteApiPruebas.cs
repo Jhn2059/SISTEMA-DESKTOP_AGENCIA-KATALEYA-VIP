@@ -133,6 +133,19 @@ public sealed class ClienteApiPruebas
     }
 
     [Fact]
+    public async Task Reintenta_si_la_conexion_se_corta_al_cambiar_de_red()
+    {
+        var manejador = new ManejadorFalso()
+            .CortarConexion()
+            .Encolar(HttpStatusCode.OK, "[]");
+
+        var resultado = await CrearCliente(manejador).ObtenerCuentasAsync();
+
+        Assert.True(resultado.Exito);
+        Assert.Equal(2, manejador.Envios.Count);
+    }
+
+    [Fact]
     public async Task Agota_los_tres_reintentos_ante_errores_transitorios()
     {
         var manejador = new ManejadorFalso()
@@ -496,7 +509,14 @@ public sealed class ClienteApiPruebas
 
     private sealed class ManejadorFalso : HttpMessageHandler
     {
-        private readonly Queue<HttpResponseMessage> _respuestas = new();
+        private readonly Queue<HttpResponseMessage?> _respuestas = new();
+
+        /// <summary>La siguiente solicitud falla como una conexión vieja tras cambiar de red.</summary>
+        public ManejadorFalso CortarConexion()
+        {
+            _respuestas.Enqueue(null);
+            return this;
+        }
 
         public List<Envio> Envios { get; } = [];
 
@@ -536,7 +556,9 @@ public sealed class ClienteApiPruebas
                 throw new InvalidOperationException("No hay más respuestas preparadas.");
             }
 
-            return respuesta;
+            return respuesta ?? throw new HttpRequestException(
+                "Se cerró la conexión.",
+                new IOException("Unable to read data from the transport connection."));
         }
     }
 

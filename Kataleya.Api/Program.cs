@@ -421,14 +421,18 @@ tarifas.MapDelete("/{id:int}", async (int id, ServicioTarifas servicio) =>
     return Results.NoContent();
 });
 
-var parametros = app.MapGroup("/parametros")
-    .AddEndpointFilter<FiltroDeAdministrador>();
-
-parametros.MapGet("", async (ServicioParametros servicio) =>
+// Leer los parámetros (horarios de salida, plazo, aviso previo) lo necesitan también las cuentas
+// que venden: con ellos se arman los horarios del registro y de «Modificar». Cambiarlos sigue
+// siendo solo del Administrador (RNF-21).
+app.MapGet("/parametros", async (ServicioParametros servicio) =>
 {
     var lista = await servicio.ListarParametrosAsync();
     return Results.Ok(lista.Select(MapearParametro).ToList());
-});
+})
+    .AddEndpointFilter<FiltroDeVentas>();
+
+var parametros = app.MapGroup("/parametros")
+    .AddEndpointFilter<FiltroDeAdministrador>();
 
 parametros.MapPut("/{nombre}", async (
     string nombre,

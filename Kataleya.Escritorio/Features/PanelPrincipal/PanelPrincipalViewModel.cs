@@ -26,6 +26,12 @@ public partial class PanelPrincipalViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(PuedeActualizar))]
     private bool estaCargando;
 
+    // Solo para «deslizar para actualizar» del celular. No se liga a EstaCargando: el RefreshView
+    // ejecuta su comando cada vez que IsRefreshing pasa a true, y como cada carga pone
+    // EstaCargando en true, el panel se volvía a consultar sin parar.
+    [ObservableProperty]
+    private bool estaRefrescando;
+
     [ObservableProperty]
     private string mensajeDeError = string.Empty;
 
@@ -112,6 +118,19 @@ public partial class PanelPrincipalViewModel : ObservableObject
     public string AdelantosPorCobrarTexto => FormatearSoles(AdelantosPorCobrar);
 
     [RelayCommand]
+    private async Task RefrescarAsync()
+    {
+        try
+        {
+            await ActualizarAsync();
+        }
+        finally
+        {
+            EstaRefrescando = false;
+        }
+    }
+
+    [RelayCommand]
     private async Task ActualizarAsync()
     {
         await _turnoDeCarga.WaitAsync();
@@ -148,8 +167,10 @@ public partial class PanelPrincipalViewModel : ObservableObject
                 return;
             }
 
+            // Los parámetros solo dan los horarios de salida: si no llegan, el resumen se muestra
+            // igual con los horarios predeterminados (no se bloquea todo el panel por ellos).
             var parametros = await parametrosTask;
-            if (!parametros.Exito || parametros.Datos is null)
+            if (parametros.SesionExpirada)
             {
                 await ManejarErrorAsync(parametros);
                 return;
@@ -168,7 +189,7 @@ public partial class PanelPrincipalViewModel : ObservableObject
             CobradoYape = cuadre.Datos.Totales.CobradoYape;
             AdelantosPorCobrar = cuadre.Datos.Totales.ImporteAdelantosPendientes;
 
-            var valorHorarios = parametros.Datos
+            var valorHorarios = parametros.Datos?
                 .FirstOrDefault(parametro => parametro.Nombre == NombreDeHorarios)
                 ?.Valor;
 
