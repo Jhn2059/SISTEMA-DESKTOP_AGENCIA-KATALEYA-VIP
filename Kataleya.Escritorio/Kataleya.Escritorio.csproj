@@ -7,10 +7,12 @@
     <UseMaui>true</UseMaui>
     <SingleProject>true</SingleProject>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <ApplicationTitle>Kataleya</ApplicationTitle>
+    <ApplicationTitle>Kataleya VIP</ApplicationTitle>
     <ApplicationId>com.kataleya.escritorio</ApplicationId>
-    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
-    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>$(KataleyaVersion)</ApplicationDisplayVersion>
+    <ApplicationVersion>$(KataleyaCompilacion)</ApplicationVersion>
+    <Version>$(KataleyaVersion)</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <WindowsPackageType>None</WindowsPackageType>

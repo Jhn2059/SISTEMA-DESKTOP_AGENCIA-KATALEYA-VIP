@@ -12,7 +12,6 @@ public partial class RegistroDiferidoPage : ContentPage
     private readonly ClienteApi _cliente;
     private readonly INavegacion _navegacion;
     private readonly TemaServicio _tema;
-    private bool _lateralVisible = true;
 
     public RegistroDiferidoPage(
         RegistroDePasajeViewModel modelo,
@@ -30,6 +29,7 @@ public partial class RegistroDiferidoPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        Lateral.AjustarA(Raiz);
 
         var cuenta = _cliente.CuentaActual;
 
@@ -47,12 +47,8 @@ public partial class RegistroDiferidoPage : ContentPage
     private void AlSolicitarMenu(object? remitente, EventArgs argumentos) =>
         AlternarLateral();
 
-    private void AlternarLateral()
-    {
-        _lateralVisible = !_lateralVisible;
-        Raiz.ColumnDefinitions[0].Width = _lateralVisible ? new GridLength(232) : new GridLength(0);
-        Lateral.IsVisible = _lateralVisible;
-    }
+    private void AlternarLateral() =>
+        Lateral.Alternar(Raiz);
 
     private async void AlCambiarOrigen(object? remitente, EventArgs argumentos)
     {
@@ -134,11 +130,7 @@ public partial class RegistroDiferidoPage : ContentPage
 
     private async Task ConfirmarCierreDeSesionAsync()
     {
-        var confirmar = await DisplayAlertAsync(
-            "Cerrar sesión",
-            "¿Desea cerrar la sesión actual?",
-            "Cerrar sesión",
-            "Cancelar");
+        var confirmar = await Kataleya.Escritorio.Components.Common.Dialogo.ConfirmarCierreDeSesionAsync();
 
         if (confirmar && BindingContext is RegistroDePasajeViewModel modelo)
         {

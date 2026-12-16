@@ -91,6 +91,9 @@ public partial class DetalleDePasajePage : PaginaMovil
     private void AlTocarModificar(object? remitente, EventArgs argumentos) =>
         _modelo.AbrirModificacion();
 
+    private async void AlTocarModificarGrupo(object? remitente, EventArgs argumentos) =>
+        await _modelo.AbrirModificacionDelGrupoAsync();
+
     private async void AlTocarCambiarAsiento(object? remitente, EventArgs argumentos)
     {
         var texto = await DisplayPromptAsync(

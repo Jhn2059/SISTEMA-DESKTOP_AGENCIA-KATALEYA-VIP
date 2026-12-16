@@ -23,6 +23,34 @@ public static class Dialogo
         MostrarAsync(TipoDeDialogo.Confirmacion, titulo, mensaje, textoSi, textoNo);
 
     /// <summary>
+    /// Confirmación de una acción que no destruye nada (IU-P02 cerrar sesión, IU-P05 confirmar
+    /// asiento, IU-P10 confirmar rol): ícono azul en el círculo, el botón secundario enfocado y
+    /// el principal en azul. Devuelve true con el botón principal.
+    /// </summary>
+    public static Task<bool> ConfirmarAccionAsync(
+        string titulo,
+        string mensaje,
+        string textoSi,
+        string textoNo,
+        string icono) =>
+        MostrarAsync(TipoDeDialogo.Accion, titulo, mensaje, textoSi, textoNo, icono: icono);
+
+    /// <summary>Confirmación del cierre de sesión con el usuario de la sesión abierta.</summary>
+    public static Task<bool> ConfirmarCierreDeSesionAsync() =>
+        ConfirmarCierreDeSesionAsync(
+            (IPlatformApplication.Current?.Services.GetService(typeof(Kataleya.Cliente.ClienteApi)) as Kataleya.Cliente.ClienteApi)
+                ?.CuentaActual?.NombreUsuario);
+
+    /// <summary>«¿Cerrar la sesión de admin01?» (Mensajes comunes a todas las pantallas).</summary>
+    public static Task<bool> ConfirmarCierreDeSesionAsync(string? nombreUsuario) =>
+        ConfirmarAccionAsync(
+            string.IsNullOrWhiteSpace(nombreUsuario) ? "¿Cerrar la sesión?" : $"¿Cerrar la sesión de {nombreUsuario}?",
+            "Lo que no haya guardado se perderá.",
+            "Cerrar sesión",
+            "Cancelar",
+            "IconoSalir");
+
+    /// <summary>
     /// Confirmación con un campo obligatorio, como IU-P05 anular: «Motivo de la anulación *».
     /// Devuelve el texto escrito o null si se pulsa «No, volver».
     /// </summary>
@@ -46,7 +74,8 @@ public static class Dialogo
         string mensaje,
         string botonPrincipal,
         string? botonSecundario,
-        CampoDeDialogo? campo = null)
+        CampoDeDialogo? campo = null,
+        string? icono = null)
     {
         var pagina = Shell.Current?.CurrentPage ?? Application.Current?.Windows.FirstOrDefault()?.Page;
         var contenedor = ObtenerContenedor(pagina);
@@ -64,7 +93,7 @@ public static class Dialogo
                 : await pagina.DisplayAlertAsync(titulo, mensaje, botonPrincipal, botonSecundario);
         }
 
-        var capa = new CapaDeDialogo(tipo, titulo, mensaje, botonPrincipal, botonSecundario, campo);
+        var capa = new CapaDeDialogo(tipo, titulo, mensaje, botonPrincipal, botonSecundario, campo, icono);
         if (contenedor.RowDefinitions.Count > 1)
         {
             Grid.SetRowSpan(capa, contenedor.RowDefinitions.Count);
@@ -87,6 +116,307 @@ public static class Dialogo
         }
     }
 
+    /// <summary>
+    /// IU-P10 editar cuenta: el usuario y la sede se ven pero no cambian; se corrigen el nombre
+    /// de la persona y el rol. Si el rol cambia, pide «¿Cambiar el rol de …?» antes de guardar
+    /// (si solo cambió el nombre, no la pide). <paramref name="guardar"/> devuelve null si se
+    /// guardó, vacío si el error ya se muestra en la pantalla o el mensaje para el diálogo.
+    /// Devuelve true si la cuenta se guardó.
+    /// </summary>
+    public static async Task<bool> EditarCuentaAsync(
+        string usuario,
+        string sede,
+        string nombre,
+        IReadOnlyList<string> roles,
+        int indiceDelRol,
+        bool rolFijo,
+        Func<string, int, Task<string?>> guardar)
+    {
+        var pagina = Shell.Current?.CurrentPage ?? Application.Current?.Windows.FirstOrDefault()?.Page;
+        if (ObtenerContenedor(pagina) is not Grid contenedor)
+        {
+            return false;
+        }
+
+        var resultado = new TaskCompletionSource<bool>();
+        var capa = new Grid { ZIndex = 100 };
+        capa.Children.Add(new BoxView
+        {
+            Color = Colors.Black,
+            Opacity = Application.Current?.RequestedTheme == AppTheme.Dark ? 0.6 : 0.38
+        });
+
+        Label Etiqueta(string texto, bool obligatorio = false)
+        {
+            var etiqueta = new Label { FontFamily = "InterMedium", FontSize = 13, Margin = new Thickness(0, 0, 0, 6) };
+            var spans = new FormattedString { Spans = { new Span { Text = texto } } };
+            if (obligatorio)
+            {
+                var asterisco = new Span { Text = " *" };
+                asterisco.SetDynamicResource(Span.TextColorProperty, "Peligro");
+                spans.Spans.Add(asterisco);
+            }
+
+            etiqueta.FormattedText = spans;
+            etiqueta.SetDynamicResource(Label.TextColorProperty, "TextoSuave");
+            return etiqueta;
+        }
+
+        Border CajaDeSoloLectura(string valor)
+        {
+            var caja = new Border
+            {
+                HeightRequest = 36,
+                Padding = new Thickness(12, 0),
+                StrokeThickness = 0,
+                StrokeShape = new RoundRectangle { CornerRadius = 6 },
+                Content = new Label { Text = valor, FontSize = 14, VerticalOptions = LayoutOptions.Center }
+            };
+            caja.SetDynamicResource(VisualElement.BackgroundColorProperty, "SuperficieActiva");
+            ((Label)caja.Content).SetDynamicResource(Label.TextColorProperty, "Texto");
+            return caja;
+        }
+
+        var icono = new Border
+        {
+            WidthRequest = 44,
+            HeightRequest = 44,
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = 22 },
+            Content = new Microsoft.Maui.Controls.Shapes.Path
+            {
+                Data = Recurso<Geometry>("IconoEditar"),
+                WidthRequest = 22,
+                HeightRequest = 22,
+                StrokeThickness = 2,
+                HorizontalOptions = LayoutOptions.Center,
+                VerticalOptions = LayoutOptions.Center
+            }
+        };
+        icono.SetDynamicResource(VisualElement.BackgroundColorProperty, "Seleccion");
+        ((Microsoft.Maui.Controls.Shapes.Path)icono.Content).SetDynamicResource(Shape.StrokeProperty, "SeleccionBorde");
+
+        var titulo = new Label { Text = "Editar cuenta", FontFamily = "InterSemiBold", FontSize = 16, VerticalOptions = LayoutOptions.Center };
+        titulo.SetDynamicResource(Label.TextColorProperty, "Texto");
+        var encabezado = new Grid { ColumnDefinitions = { new ColumnDefinition(44), new ColumnDefinition(GridLength.Star) }, ColumnSpacing = 14 };
+        encabezado.Add(icono, 0);
+        encabezado.Add(titulo, 1);
+
+        var fijos = new Grid
+        {
+            ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) },
+            ColumnSpacing = 12,
+            Margin = new Thickness(0, 20, 0, 0)
+        };
+        var columnaUsuario = new VerticalStackLayout { Etiqueta("Nombre de usuario"), CajaDeSoloLectura(usuario) };
+        var columnaSede = new VerticalStackLayout { Etiqueta("Sede"), CajaDeSoloLectura(sede) };
+        fijos.Add(columnaUsuario, 0);
+        fijos.Add(columnaSede, 1);
+
+        var nota = new Label
+        {
+            Text = "El usuario no se cambia: identifica quién hizo cada venta en la bitácora y en el cuadre.",
+            FontSize = 12,
+            Margin = new Thickness(0, 8, 0, 0)
+        };
+        nota.SetDynamicResource(Label.TextColorProperty, "TextoSuave");
+
+        var entrada = new Entry { Text = nombre, MaxLength = 100, HeightRequest = 36 };
+        entrada.SetDynamicResource(Entry.TextColorProperty, "Texto");
+        var marcoNombre = new Border
+        {
+            HeightRequest = 36,
+            Padding = new Thickness(10, 0),
+            StrokeThickness = 1,
+            StrokeShape = new RoundRectangle { CornerRadius = 6 },
+            Content = entrada
+        };
+        marcoNombre.SetDynamicResource(VisualElement.BackgroundColorProperty, "Superficie");
+        marcoNombre.SetDynamicResource(Border.StrokeProperty, "BordeControl");
+
+        View campoRol;
+        Picker? listaDeRoles = null;
+        if (rolFijo)
+        {
+            // La cuenta de la administradora conserva su rol: caja gris de solo lectura.
+            campoRol = CajaDeSoloLectura(indiceDelRol >= 0 && indiceDelRol < roles.Count ? roles[indiceDelRol] : string.Empty);
+        }
+        else
+        {
+            listaDeRoles = new Picker { ItemsSource = roles.ToList(), SelectedIndex = indiceDelRol, HeightRequest = 34 };
+            var marcoRol = new Border
+            {
+                HeightRequest = 36,
+                Padding = new Thickness(4, 0),
+                StrokeThickness = 1,
+                StrokeShape = new RoundRectangle { CornerRadius = 6 },
+                Content = listaDeRoles
+            };
+            marcoRol.SetDynamicResource(VisualElement.BackgroundColorProperty, "SuperficieElevada");
+            marcoRol.SetDynamicResource(Border.StrokeProperty, "BordeControl");
+            campoRol = marcoRol;
+        }
+
+        var filaRol = new Grid { ColumnDefinitions = { new ColumnDefinition(GridLength.Star), new ColumnDefinition(GridLength.Star) }, ColumnSpacing = 12 };
+        filaRol.Add(campoRol, 0);
+
+        var error = new Label { FontSize = 12, IsVisible = false, Margin = new Thickness(0, 8, 0, 0), LineBreakMode = LineBreakMode.WordWrap };
+        error.SetDynamicResource(Label.TextColorProperty, "PeligroTexto");
+
+        var cancelar = CapaDeDialogo.CrearBotonDeDialogo("Cancelar", principal: false);
+        cancelar.HeightRequest = 40;
+        cancelar.CornerRadius = 8;
+        var guardarCambios = CapaDeDialogo.CrearBotonDeDialogo("Guardar cambios", principal: true);
+        guardarCambios.HeightRequest = 40;
+        guardarCambios.CornerRadius = 8;
+        var botones = new HorizontalStackLayout { Spacing = 12, HorizontalOptions = LayoutOptions.End, Margin = new Thickness(0, 24, 0, 0), Children = { cancelar, guardarCambios } };
+
+        cancelar.Clicked += (_, _) => resultado.TrySetResult(false);
+        guardarCambios.Clicked += async (_, _) =>
+        {
+            var texto = entrada.Text?.Trim() ?? string.Empty;
+            if (texto.Length == 0)
+            {
+                error.Text = "Escriba el nombre.";
+                error.IsVisible = true;
+                marcoNombre.SetDynamicResource(Border.StrokeProperty, "Peligro");
+                entrada.Focus();
+                return;
+            }
+
+            var indice = listaDeRoles?.SelectedIndex ?? indiceDelRol;
+            if (indice < 0)
+            {
+                error.Text = "Elija un rol.";
+                error.IsVisible = true;
+                return;
+            }
+
+            if (indice != indiceDelRol &&
+                !await ConfirmarAccionAsync(
+                    $"¿Cambiar el rol de {usuario} de {roles[indiceDelRol]} a {roles[indice]}?",
+                    string.Empty,
+                    "Sí, cambiar el rol",
+                    "No, volver",
+                    "IconoCambiar"))
+            {
+                return;
+            }
+
+            guardarCambios.IsEnabled = false;
+            try
+            {
+                var mensaje = await guardar(texto, indice);
+                if (mensaje is null)
+                {
+                    resultado.TrySetResult(true);
+                }
+                else if (mensaje.Length == 0)
+                {
+                    resultado.TrySetResult(false);
+                }
+                else
+                {
+                    error.Text = mensaje;
+                    error.IsVisible = true;
+                }
+            }
+            finally
+            {
+                guardarCambios.IsEnabled = true;
+            }
+        };
+
+        var contenido = new VerticalStackLayout
+        {
+            encabezado,
+            fijos,
+            nota,
+            Etiqueta("Nombre de la persona", obligatorio: true).Margin(new Thickness(0, 16, 0, 6)),
+            marcoNombre,
+            Etiqueta("Rol", obligatorio: true).Margin(new Thickness(0, 14, 0, 6)),
+            filaRol,
+            error,
+            botones
+        };
+
+        var tarjeta = new Border
+        {
+            WidthRequest = 560,
+            Padding = new Thickness(24),
+            StrokeThickness = 1,
+            StrokeShape = new RoundRectangle { CornerRadius = 12 },
+            HorizontalOptions = LayoutOptions.Center,
+            VerticalOptions = LayoutOptions.Center,
+            Content = contenido,
+            Shadow = new Shadow { Brush = Brush.Black, Opacity = 0.18f, Radius = 24, Offset = new Point(0, 8) }
+        };
+        tarjeta.SetDynamicResource(VisualElement.BackgroundColorProperty, "Superficie");
+        tarjeta.SetDynamicResource(Border.StrokeProperty, "Borde");
+        capa.Children.Add(tarjeta);
+
+        AjustarAlContenedor(contenedor, capa);
+        contenedor.Children.Add(capa);
+
+        try
+        {
+            return await resultado.Task;
+        }
+        finally
+        {
+            contenedor.Children.Remove(capa);
+        }
+    }
+
+    private static void AjustarAlContenedor(Grid contenedor, View capa)
+    {
+        if (contenedor.RowDefinitions.Count > 1)
+        {
+            Grid.SetRowSpan(capa, contenedor.RowDefinitions.Count);
+        }
+
+        if (contenedor.ColumnDefinitions.Count > 1)
+        {
+            Grid.SetColumnSpan(capa, contenedor.ColumnDefinitions.Count);
+        }
+    }
+
+    /// <summary>
+    /// «Acerca del sistema» (menú de la cuenta): el mismo diálogo de las alertas, con el ícono de
+    /// información. La versión sale del programa (KataleyaVersion), así que cambia en cada entrega.
+    /// </summary>
+    public static Task MostrarAcercaDelSistemaAsync() =>
+        MostrarAsync(
+            TipoDeDialogo.Accion,
+            "Acerca del sistema",
+            $"Sistema de la Agencia Kataleya VIP{Environment.NewLine}" +
+            $"Versión {VersionDelSistema}{Environment.NewLine}{Environment.NewLine}" +
+            "Empresa Turismo VIP Kataleya S.V. E.I.R.L.",
+            "Aceptar",
+            null,
+            icono: "IconoInfo");
+
+    /// <summary>Versión del programa en formato 1.0.7.</summary>
+    public static string VersionDelSistema
+    {
+        get
+        {
+            var version = System.Reflection.Assembly.GetEntryAssembly()?.GetName().Version;
+            return version is null
+                ? AppInfo.Current.VersionString
+                : $"{version.Major}.{version.Minor}.{Math.Max(0, version.Build)}";
+        }
+    }
+
+    private static T? Recurso<T>(string clave) where T : class =>
+        Application.Current?.Resources.TryGetValue(clave, out var valor) == true ? valor as T : null;
+
+    private static Label Margin(this Label etiqueta, Thickness margen)
+    {
+        etiqueta.Margin = margen;
+        return etiqueta;
+    }
+
     private static Grid? ObtenerContenedor(Page? pagina)
     {
         if (pagina is not ContentPage contenido)
@@ -106,7 +436,8 @@ public static class Dialogo
 internal enum TipoDeDialogo
 {
     Error,
-    Confirmacion
+    Confirmacion,
+    Accion
 }
 
 /// <summary>Campo opcional del diálogo (motivo) y su recuadro ámbar de aviso.</summary>
@@ -138,9 +469,11 @@ internal sealed class CapaDeDialogo : Grid
         string mensaje,
         string botonPrincipal,
         string? botonSecundario,
-        CampoDeDialogo? campo = null)
+        CampoDeDialogo? campo = null,
+        string? clavedeIcono = null)
     {
         ZIndex = 100;
+        var esAccion = tipo == TipoDeDialogo.Accion;
         var oscuro = Application.Current?.RequestedTheme == AppTheme.Dark;
 
         Children.Add(new BoxView
@@ -157,7 +490,9 @@ internal sealed class CapaDeDialogo : Grid
             StrokeShape = new RoundRectangle { CornerRadius = 22 },
             Content = new Microsoft.Maui.Controls.Shapes.Path
             {
-                Data = Recurso<Geometry>(tipo == TipoDeDialogo.Error ? "IconoAlerta" : "IconoAlertaTriangulo"),
+                Data = Recurso<Geometry>(esAccion
+                    ? clavedeIcono ?? "IconoInfo"
+                    : tipo == TipoDeDialogo.Error ? "IconoAlerta" : "IconoAlertaTriangulo"),
                 WidthRequest = 22,
                 HeightRequest = 22,
                 StrokeThickness = 2,
@@ -165,10 +500,10 @@ internal sealed class CapaDeDialogo : Grid
                 VerticalOptions = LayoutOptions.Center
             }
         };
-        icono.SetDynamicResource(BackgroundColorProperty, tipo == TipoDeDialogo.Error ? "AcentoFondo" : "AdvertenciaFondo");
+        icono.SetDynamicResource(BackgroundColorProperty, esAccion ? "Seleccion" : tipo == TipoDeDialogo.Error ? "AcentoFondo" : "AdvertenciaFondo");
         ((Microsoft.Maui.Controls.Shapes.Path)icono.Content).SetDynamicResource(
             Shape.StrokeProperty,
-            tipo == TipoDeDialogo.Error ? "Peligro" : "Advertencia");
+            esAccion ? "SeleccionBorde" : tipo == TipoDeDialogo.Error ? "Peligro" : "Advertencia");
 
         var etiquetaTitulo = new Label
         {
@@ -193,7 +528,8 @@ internal sealed class CapaDeDialogo : Grid
             Text = mensaje,
             FontSize = 14,
             LineHeight = 1.2,
-            Margin = new Thickness(0, 16, 0, 0)
+            Margin = new Thickness(0, 16, 0, 0),
+            IsVisible = !string.IsNullOrWhiteSpace(mensaje)
         };
         etiquetaMensaje.SetDynamicResource(Label.TextColorProperty, "TextoSuave");
 
@@ -208,7 +544,7 @@ internal sealed class CapaDeDialogo : Grid
         {
             var secundario = CrearBoton(botonSecundario, esPrincipal: false, esPeligro: false);
             secundario.Clicked += (_, _) => _resultado.TrySetResult(false);
-            if (tipo == TipoDeDialogo.Confirmacion)
+            if (tipo != TipoDeDialogo.Error)
             {
                 // «No, volver» es la opción enfocada por defecto (borde azul de 2 px).
                 secundario.BorderWidth = 2;
@@ -223,8 +559,14 @@ internal sealed class CapaDeDialogo : Grid
 
         var principal = CrearBoton(
             botonPrincipal,
-            esPrincipal: tipo == TipoDeDialogo.Error,
+            esPrincipal: tipo != TipoDeDialogo.Confirmacion,
             esPeligro: tipo == TipoDeDialogo.Confirmacion);
+        if (esAccion)
+        {
+            // Diseño: el botón principal de la confirmación mide 40 px y tiene esquinas de 8.
+            principal.HeightRequest = 40;
+            principal.CornerRadius = 8;
+        }
         var contenido = new VerticalStackLayout { Spacing = 0 };
         contenido.Add(encabezado);
         contenido.Add(etiquetaMensaje);
@@ -323,6 +665,9 @@ internal sealed class CapaDeDialogo : Grid
     }
 
     public Task<bool> Resultado => _resultado.Task;
+
+    internal static Button CrearBotonDeDialogo(string texto, bool principal) =>
+        CrearBoton(texto, esPrincipal: principal, esPeligro: false);
 
     private static Button CrearBoton(string texto, bool esPrincipal, bool esPeligro)
     {

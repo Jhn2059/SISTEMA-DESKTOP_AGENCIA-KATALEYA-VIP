@@ -76,6 +76,9 @@ public partial class BarraSuperior : ContentView
         set => SetValue(SedeProperty, value);
     }
 
+    /// <summary>Bloque del usuario (nombre, rol y sede): el menú de la cuenta se abre debajo de él.</summary>
+    public View AnclaDeCuenta => BloqueUsuario;
+
     public event EventHandler? MenuSolicitado;
 
     public event EventHandler? CuentaSolicitada;

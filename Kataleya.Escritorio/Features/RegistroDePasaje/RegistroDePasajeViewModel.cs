@@ -858,7 +858,8 @@ public partial class RegistroDePasajeViewModel : ObservableObject
         OnPropertyChanged(nameof(MostrarMapaGenerico));
     }
 
-    private static IReadOnlyList<FilaDeAsientos> ConstruirMapa(
+    // También lo usa «Cambiar asiento» del detalle del pasaje (IU-P05), con el mismo dibujo.
+    internal static IReadOnlyList<FilaDeAsientos> ConstruirMapa(
         string? distribucion,
         DatosDeUnidad unidad)
     {

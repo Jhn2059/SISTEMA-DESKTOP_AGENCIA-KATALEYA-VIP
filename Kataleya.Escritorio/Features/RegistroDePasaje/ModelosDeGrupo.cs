@@ -39,6 +39,12 @@ public sealed partial class IntegranteAdicional : ObservableObject
 
     public IReadOnlyList<OpcionDeTipoDocumento> TiposDeDocumento { get; }
 
+    /// <summary>Pasaje que ya tiene el integrante en un grupo guardado; nulo si se agrega al modificarlo.</summary>
+    public long? PasajeId { get; init; }
+
+    /// <summary>Al modificar un grupo guardado no se quitan integrantes (RF-31): solo los recién agregados.</summary>
+    public bool SePuedeQuitar => PasajeId is null;
+
     // En Windows, el Picker deja su selección en null mientras carga la lista: se conserva la anterior.
     partial void OnTipoDocumentoSeleccionadoChanged(OpcionDeTipoDocumento? oldValue, OpcionDeTipoDocumento newValue)
     {

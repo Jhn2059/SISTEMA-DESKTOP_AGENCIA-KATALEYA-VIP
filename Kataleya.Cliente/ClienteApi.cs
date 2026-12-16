@@ -185,6 +185,15 @@ public sealed class ClienteApi
             "Crear cuenta",
             idempotente: true);
 
+    /// <summary>IU-P10 editar cuenta: el nombre de la persona y el rol (el usuario y la sede no cambian).</summary>
+    public Task<ResultadoDeLaApi<DatosDeCuenta>> EditarCuentaAsync(int idCuenta, string nombrePersona, short idRol) =>
+        EnviarAsync<DatosDeCuenta>(
+            HttpMethod.Put,
+            $"cuentas/{idCuenta}",
+            new Kataleya.Dominio.DataObjects.CambiosDeCuenta(nombrePersona, idRol),
+            "Editar cuenta",
+            idempotente: true);
+
     public Task<ResultadoDeLaApi> DesactivarAsync(int idCuenta) =>
         EnviarSinDatosAsync(
             HttpMethod.Post,
@@ -791,7 +800,9 @@ public sealed class ClienteApi
                 HttpRequestError.NameResolutionError or
                 HttpRequestError.ResponseEnded or
                 HttpRequestError.HttpProtocolError
-        };
+        } ||
+        // Conexión cortada a medio camino (p. ej. tras cambiar de red): se reintenta con otra.
+        ex is HttpRequestException { InnerException: IOException };
 
     private async Task<ResultadoDeLaApi> EnviarSinDatosAsync(
         HttpMethod metodo,

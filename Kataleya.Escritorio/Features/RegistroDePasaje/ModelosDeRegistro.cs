@@ -127,6 +127,10 @@ public sealed partial class CeldaDeAsiento : ObservableObject
     [ObservableProperty]
     private bool estaSeleccionado;
 
+    /// <summary>El asiento que hoy ocupa el pasaje (IU-P05 cambiar asiento: «Actual»).</summary>
+    [ObservableProperty]
+    private bool esElActual;
+
     public string Texto => EsConductor ? "C" : Numero?.ToString() ?? string.Empty;
 
     public string Descripcion =>

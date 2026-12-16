@@ -11,7 +11,6 @@ public partial class RegistroDeGrupoPage : ContentPage
     private readonly ClienteApi _cliente;
     private readonly INavegacion _navegacion;
     private readonly TemaServicio _tema;
-    private bool _lateralVisible = true;
 
     public RegistroDeGrupoPage(
         RegistroDeGrupoViewModel modelo,
@@ -27,6 +26,10 @@ public partial class RegistroDeGrupoPage : ContentPage
         modelo.DialogoSolicitado += AlSolicitarDialogo;
     }
 
+    /// <summary>Modificar un grupo guardado con los mismos pasos de su registro (RF-31).</summary>
+    public void PrepararModificacion(long grupoId, Action<string>? alGuardar) =>
+        ((RegistroDeGrupoViewModel)BindingContext).PrepararModificacion(grupoId, alGuardar);
+
     // VAL-04: diálogo del diseño en lugar de un texto suelto.
     private async void AlSolicitarDialogo(object? remitente, SolicitudDeDialogo solicitud) =>
         await Dialogo.MostrarErrorAsync(solicitud.TituloCompleto, solicitud.Mensaje);
@@ -34,6 +37,7 @@ public partial class RegistroDeGrupoPage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        Lateral.AjustarA(Raiz);
 
         var cuenta = _cliente.CuentaActual;
 
@@ -51,12 +55,8 @@ public partial class RegistroDeGrupoPage : ContentPage
     private void AlSolicitarMenu(object? remitente, EventArgs argumentos) =>
         AlternarLateral();
 
-    private void AlternarLateral()
-    {
-        _lateralVisible = !_lateralVisible;
-        Raiz.ColumnDefinitions[0].Width = _lateralVisible ? new GridLength(232) : new GridLength(0);
-        Lateral.IsVisible = _lateralVisible;
-    }
+    private void AlternarLateral() =>
+        Lateral.Alternar(Raiz);
 
     private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos)
     {
@@ -128,11 +128,7 @@ public partial class RegistroDeGrupoPage : ContentPage
 
     private async Task ConfirmarCierreDeSesionAsync()
     {
-        var confirmar = await DisplayAlertAsync(
-            "Cerrar sesión",
-            "¿Desea cerrar la sesión actual?",
-            "Cerrar sesión",
-            "Cancelar");
+        var confirmar = await Kataleya.Escritorio.Components.Common.Dialogo.ConfirmarCierreDeSesionAsync();
 
         if (confirmar && BindingContext is RegistroDeGrupoViewModel modelo)
         {

@@ -8,13 +8,15 @@
 ; Luego, desde la carpeta del repositorio:
 ;   "%LOCALAPPDATA%\Programs\Inno Setup 6\ISCC.exe" instalador\kataleya.iss
 
-#define Version "1.0.2"
+; La versión sale del programa publicado (KataleyaVersion en Directory.Build.props): no se escribe aquí.
+#define VersionDelExe GetVersionNumbersString(AddBackslash(SourcePath) + "..\publicacion\win-x64\Kataleya.Escritorio.exe")
+#define Version Copy(VersionDelExe, 1, RPos(".", VersionDelExe) - 1)
 
 [Setup]
 AppId={{2F42CD49-8AD2-4441-92FE-901D0A36FBFE}
 AppName=Sistema Desktop de la Agencia Kataleya VIP
 AppVersion={#Version}
-AppVerName=Kataleya {#Version}
+AppVerName=Kataleya VIP {#Version}
 AppPublisher=EMPRESA TURISMO VIP KATALEYA SV E.I.R.L.
 DefaultDirName={autopf}\Kataleya
 DefaultGroupName=Kataleya
@@ -32,7 +34,7 @@ WizardStyle=modern
 ; Ícono del instalador según Penpot («Ícono (instalador)»): la estrella con la flecha azul.
 SetupIconFile=kataleya-instalador.ico
 UninstallDisplayIcon={app}\Kataleya.Escritorio.exe
-UninstallDisplayName=Kataleya
+UninstallDisplayName=Kataleya VIP
 CloseApplications=yes
 
 [Languages]
@@ -44,9 +46,15 @@ Name: "escritorio"; Description: "Crear un acceso directo en el escritorio"; Gro
 [Files]
 Source: "..\publicacion\win-x64\*"; DestDir: "{app}"; Flags: recursesubdirs ignoreversion createallsubdirs
 
+; Los accesos directos se llaman «Kataleya VIP». Se borran los de las versiones anteriores,
+; que se llamaban solo «Kataleya», para que no queden dos.
+[InstallDelete]
+Type: files; Name: "{autoprograms}\Kataleya.lnk"
+Type: files; Name: "{autodesktop}\Kataleya.lnk"
+
 [Icons]
-Name: "{autoprograms}\Kataleya"; Filename: "{app}\Kataleya.Escritorio.exe"
-Name: "{autodesktop}\Kataleya"; Filename: "{app}\Kataleya.Escritorio.exe"; Tasks: escritorio
+Name: "{autoprograms}\Kataleya VIP"; Filename: "{app}\Kataleya.Escritorio.exe"
+Name: "{autodesktop}\Kataleya VIP"; Filename: "{app}\Kataleya.Escritorio.exe"; Tasks: escritorio
 
 [Run]
-Filename: "{app}\Kataleya.Escritorio.exe"; Description: "Abrir Kataleya"; Flags: nowait postinstall skipifsilent
+Filename: "{app}\Kataleya.Escritorio.exe"; Description: "Abrir Kataleya VIP"; Flags: nowait postinstall skipifsilent

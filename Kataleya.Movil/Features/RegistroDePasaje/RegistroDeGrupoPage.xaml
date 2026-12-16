@@ -4,8 +4,9 @@
         <comp:BarraSuperiorMovil/>
         <ScrollView x:Name="Desplazamiento" Grid.Row="1">
             <VerticalStackLayout Padding="16,20,16,24" Spacing="12">
-                <Label Text="Registro de pasaje" Style="{StaticResource TituloMovil}"/>
-                <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                <Label Text="{Binding TituloDePantalla}" Style="{StaticResource TituloMovil}"/>
+                <!-- Al modificar un grupo guardado no se cambia a pasajero individual. -->
+                <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding NoEsModificacion}">
                     <Border HeightRequest="60" BackgroundColor="{DynamicResource Superficie}" Stroke="{DynamicResource BordeControl}" StrokeThickness="1.5" StrokeShape="RoundRectangle 8">
                         <Border.GestureRecognizers>
                             <TapGestureRecognizer Command="{Binding IrAlPasajeIndividualCommand}"/>
@@ -273,7 +274,7 @@
                                     <Setter Property="StrokeThickness" Value="1.5"/>
                                 </DataTrigger>
                             </Border.Triggers>
-                            <Entry Text="{Binding PrecioAcordado}" Placeholder="S/ 0.00" Keyboard="Numeric"/>
+                            <Entry Text="{Binding PrecioAcordado}" Placeholder="S/ 0.00" Keyboard="Numeric" IsEnabled="{Binding NoEsModificacion}"/>
                         </Border>
                         <Label Margin="0,6,0,0" Text="{Binding ErrorPrecio}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorPrecio, Converter={StaticResource TextoNoVacio}}"/>
                         <Label Margin="0,6,0,0" Text="{Binding ErrorGrupo}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorGrupo, Converter={StaticResource TextoNoVacio}}"/>
@@ -427,7 +428,7 @@
                                                     <TapGestureRecognizer Command="{Binding Source={x:Reference PaginaDeGrupo}, Path=BindingContext.EditarIntegranteCommand}" CommandParameter="{Binding .}"/>
                                                 </Grid.GestureRecognizers>
                                             </Grid>
-                                            <Grid Grid.Column="3" WidthRequest="40" HeightRequest="40" BackgroundColor="Transparent">
+                                            <Grid Grid.Column="3" WidthRequest="40" HeightRequest="40" BackgroundColor="Transparent" IsVisible="{Binding SePuedeQuitar}">
                                                 <Path Data="{StaticResource IconoBasura}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource Peligro}" HorizontalOptions="Center" VerticalOptions="Center"/>
                                                 <Grid.GestureRecognizers>
                                                     <TapGestureRecognizer Command="{Binding Source={x:Reference PaginaDeGrupo}, Path=BindingContext.QuitarIntegranteCommand}" CommandParameter="{Binding .}"/>
@@ -542,7 +543,15 @@
                         </Grid>
                     </VerticalStackLayout>
                 </Border>
-                <Border Style="{StaticResource TarjetaMovil}">
+                <!-- Al modificar el grupo no se cobra: el precio acordado y sus cobros no cambian (RF-31). -->
+                <Border Style="{StaticResource TarjetaMovil}" IsVisible="{Binding EsModificacion}">
+                    <VerticalStackLayout Spacing="6">
+                        <Label Text="Cobro del grupo" Style="{StaticResource TituloDeTarjetaMovil}"/>
+                        <Label Text="{Binding TextoTotal, StringFormat='Precio acordado: {0}'}" FontFamily="InterSemiBold" FontSize="14"/>
+                        <Label Text="Al modificar el grupo, el precio acordado y sus cobros no cambian." Style="{StaticResource NotaMovil}"/>
+                    </VerticalStackLayout>
+                </Border>
+                <Border Style="{StaticResource TarjetaMovil}" IsVisible="{Binding NoEsModificacion}">
                     <Border.Triggers>
                         <DataTrigger TargetType="Border" Binding="{Binding CobroCompleto}" Value="True">
                             <Setter Property="BackgroundColor" Value="{DynamicResource ExitoFondo}"/>
@@ -616,9 +625,12 @@
                             <DataTrigger TargetType="Button" Binding="{Binding EsVenta}" Value="False">
                                 <Setter Property="Text" Value="Registrar reserva del grupo"/>
                             </DataTrigger>
+                            <DataTrigger TargetType="Button" Binding="{Binding EsModificacion}" Value="True">
+                                <Setter Property="Text" Value="Guardar cambios del grupo"/>
+                            </DataTrigger>
                         </Button.Triggers>
                     </Button>
-                    <Button Text="Guardar reserva" ImageSource="{AppThemeBinding Light=icono_check_claro.png, Dark=icono_check_oscuro.png}" ContentLayout="Left,8" Command="{Binding GuardarReservaDelGrupoCommand}" IsEnabled="{Binding PuedeRegistrar}" Style="{StaticResource BotonContornoMovil}"/>
+                    <Button Text="Guardar reserva" ImageSource="{AppThemeBinding Light=icono_check_claro.png, Dark=icono_check_oscuro.png}" ContentLayout="Left,8" Command="{Binding GuardarReservaDelGrupoCommand}" IsEnabled="{Binding PuedeRegistrar}" IsVisible="{Binding NoEsModificacion}" Style="{StaticResource BotonContornoMovil}"/>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                         <Button Text="Volver" ImageSource="{AppThemeBinding Light=icono_chevron_izquierda_claro.png, Dark=icono_chevron_izquierda_oscuro.png}" ContentLayout="Left,8" Command="{Binding PasoAnteriorCommand}" Style="{StaticResource BotonContornoMovil}"/>
                         <Button ImageSource="{AppThemeBinding Light=icono_cerrar_claro.png, Dark=icono_cerrar_oscuro.png}" ContentLayout="Left,8" Grid.Column="1" Text="Cancelar" Command="{Binding CancelarRegistroCommand}" Style="{StaticResource BotonContornoMovil}"/>

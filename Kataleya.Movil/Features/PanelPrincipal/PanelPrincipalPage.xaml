@@ -12,7 +12,7 @@
     <Grid RowDefinitions="Auto,*,Auto">
         <comp:BarraSuperiorMovil />
 
-        <RefreshView Grid.Row="1" Command="{Binding ActualizarCommand}" IsRefreshing="{Binding EstaCargando}">
+        <RefreshView Grid.Row="1" Command="{Binding RefrescarCommand}" IsRefreshing="{Binding EstaRefrescando}">
             <ScrollView>
                 <VerticalStackLayout Padding="16,20,16,20" Spacing="12">
                     <VerticalStackLayout Spacing="4">

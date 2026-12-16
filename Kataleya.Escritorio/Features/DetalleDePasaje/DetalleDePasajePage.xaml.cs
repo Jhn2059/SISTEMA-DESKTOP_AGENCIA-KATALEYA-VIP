@@ -12,7 +12,6 @@ public partial class DetalleDePasajePage : ContentPage
     private readonly ClienteApi _cliente;
     private readonly INavegacion _navegacion;
     private readonly TemaServicio _tema;
-    private bool _lateralVisible = true;
 
     public DetalleDePasajePage(
         DetalleDePasajeViewModel modelo,
@@ -34,6 +33,7 @@ public partial class DetalleDePasajePage : ContentPage
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        Lateral.AjustarA(Raiz);
 
         var cuenta = _cliente.CuentaActual;
 
@@ -51,12 +51,8 @@ public partial class DetalleDePasajePage : ContentPage
     private void AlSolicitarMenu(object? remitente, EventArgs argumentos) =>
         AlternarLateral();
 
-    private void AlternarLateral()
-    {
-        _lateralVisible = !_lateralVisible;
-        Raiz.ColumnDefinitions[0].Width = _lateralVisible ? new GridLength(232) : new GridLength(0);
-        Lateral.IsVisible = _lateralVisible;
-    }
+    private void AlternarLateral() =>
+        Lateral.Alternar(Raiz);
 
     private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos)
     {
@@ -172,27 +168,41 @@ public partial class DetalleDePasajePage : ContentPage
     private void AlTocarModificar(object? remitente, TappedEventArgs argumentos) =>
         _modelo.AbrirModificacion();
 
-    private async void AlTocarCambiarAsiento(object? remitente, TappedEventArgs argumentos)
-    {
-        var texto = await DisplayPromptAsync(
-            "Cambiar asiento",
-            "Escriba el número del nuevo asiento. El servidor verificará que esté libre.",
-            "Cambiar",
-            "Cancelar",
-            "Número de asiento",
-            maxLength: 3,
-            keyboard: Keyboard.Numeric);
+    private async void AlTocarModificarGrupo(object? remitente, TappedEventArgs argumentos) =>
+        await _modelo.AbrirModificacionDelGrupoAsync();
 
-        if (!int.TryParse(texto, out var asiento) || asiento <= 0)
+    private async void AlTocarCambiarAsiento(object? remitente, TappedEventArgs argumentos) =>
+        await _modelo.AbrirCambioDeAsientoAsync();
+
+    private void AlTocarAsientoDelCambio(object? remitente, TappedEventArgs argumentos)
+    {
+        if (argumentos.Parameter is Kataleya.Escritorio.Features.RegistroDePasaje.CeldaDeAsiento celda)
+        {
+            _modelo.ElegirAsientoParaCambio(celda);
+        }
+    }
+
+    private void AlCancelarCambioDeAsiento(object? remitente, EventArgs argumentos) =>
+        _modelo.CerrarCambioDeAsiento();
+
+    // IU-P05 confirmar asiento: «¿Cambiar el asiento de N.º 1 a N.º 3?» antes de guardar.
+    private async void AlConfirmarCambioDeAsiento(object? remitente, EventArgs argumentos)
+    {
+        if (_modelo.TextosDeConfirmacionDelAsiento() is not { } textos)
         {
             return;
         }
 
-        var mensaje = await _modelo.CambiarAsientoAsync(asiento);
-        if (mensaje != _modelo.MensajeDeExito)
+        var confirmado = await Kataleya.Escritorio.Components.Common.Dialogo.ConfirmarAccionAsync(
+            textos.Titulo,
+            textos.Mensaje,
+            "Sí, cambiar",
+            "No, volver",
+            "IconoCambiar");
+
+        if (confirmado)
         {
-            // El éxito ya se muestra en el aviso verde de la pantalla.
-            await MostrarResultadoAsync("No se cambió el asiento", mensaje);
+            await _modelo.ConfirmarCambioDeAsientoAsync();
         }
     }
 
@@ -259,11 +269,7 @@ public partial class DetalleDePasajePage : ContentPage
 
     private async Task ConfirmarCierreDeSesionAsync()
     {
-        var confirmar = await DisplayAlertAsync(
-            "Cerrar sesión",
-            "¿Desea cerrar la sesión actual?",
-            "Cerrar sesión",
-            "Cancelar");
+        var confirmar = await Kataleya.Escritorio.Components.Common.Dialogo.ConfirmarCierreDeSesionAsync();
 
         if (confirmar)
         {

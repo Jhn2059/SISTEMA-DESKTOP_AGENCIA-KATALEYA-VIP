@@ -7,11 +7,12 @@ Programa revisado: rama local `kataleya-v3-local`, commit `b20958b` más la corr
 
 | Estado | Requisitos |
 |---|---|
-| Cumple | 89 |
+| Cumple | 88 |
 | Parcial | 10 |
 | Sin evidencia | 6 |
 | Fuera del código | 1 |
 | Vacío | 1 |
+| No aplica | 1 |
 
 Estados: **Cumple** (implementado), **Parcial** (falta una parte), **Vacío** (no implementado), **Sin evidencia** (no se puede afirmar sin medir o probar), **Fuera del código** (depende de servicios externos).
 
@@ -140,7 +141,7 @@ Estados: **Cumple** (implementado), **Parcial** (falta una parte), **Vacío** (n
 | IH-T04 | Detectar falta de papel o desconexión | Vacío | — | — | Solo se detecta que el envío falló; no se lee el estado de la impresora (sin papel). |
 | IH-T05 | Reimprimir sin consumir número | Cumple | ServicioBoletos | Reimprimir_* |  |
 | IH-T06 | Bitácora de cada impresión | Cumple | ServicioBoletos | Registrar_impresion_anota_solo_la_primera_fecha_y_registra_bitacora |  |
-| IH-T07 | Código de barras | Cumple | BoletoEscPos (CODE128) | — |  |
+| IH-T07 | Código de barras | No aplica | — | — | Opcional en el ERS; se quitó del boleto a pedido de la agencia (14/12/2026). |
 | IS-01 | Acerca del sistema y licencias | Cumple | MenuDeCuenta, AcercaDelSistema | — |  |
 | IS-02 | Cortes en registro técnico y bitácora | Cumple | ClienteApi, POST /cortes-de-conexion | Corte_de_conexion_queda_en_la_bitacora_* |  |
 | IS-03 | Validar datos de la API | Parcial | Deserialización tipada | — | Sin prueba de datos inconsistentes. |

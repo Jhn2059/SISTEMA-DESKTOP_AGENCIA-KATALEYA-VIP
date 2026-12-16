@@ -16,10 +16,43 @@ public sealed class Navegacion : INavegacion
 {
     private readonly IServiceProvider _servicios;
 
+    // Una sola navegación a la vez: con varios clics seguidos en el menú se encimaban las
+    // animaciones de varias pantallas y el programa podía cerrarse.
+    private static readonly SemaphoreSlim Ocupada = new(1, 1);
+
+    // Si se elige otra pantalla mientras corre una transición, se va a la última elegida al terminar.
+    private static Func<Task>? _pendiente;
+
+    private static async Task EnTurnoAsync(Func<Task> ir)
+    {
+        if (!await Ocupada.WaitAsync(0))
+        {
+            _pendiente = ir;
+            return;
+        }
+
+        try
+        {
+            await ir();
+
+            while (Interlocked.Exchange(ref _pendiente, null) is { } siguiente)
+            {
+                await siguiente();
+            }
+        }
+        finally
+        {
+            Ocupada.Release();
+        }
+    }
+
     public Navegacion(IServiceProvider servicios) =>
         _servicios = servicios ?? throw new ArgumentNullException(nameof(servicios));
 
-    public async Task IrAlPanelAsync()
+    public Task IrAlPanelAsync() =>
+        EnTurnoAsync(IrAlPanelSinTurnoAsync);
+
+    private async Task IrAlPanelSinTurnoAsync()
     {
         var existente = Shell.Current.Navigation.NavigationStack
             .OfType<PanelPrincipalPage>()
@@ -76,7 +109,18 @@ public sealed class Navegacion : INavegacion
         await Shell.Current.Navigation.PushAsync(pagina);
     }
 
-    private async Task NavegarAsync<TPagina>() where TPagina : ContentPage
+    public async Task IrAModificarGrupoAsync(long grupoId, Action<string>? alGuardar)
+    {
+        var pagina = _servicios.GetRequiredService<RegistroDeGrupoPage>();
+        pagina.PrepararModificacion(grupoId, alGuardar);
+        Preparar(pagina);
+        await Shell.Current.Navigation.PushAsync(pagina);
+    }
+
+    private Task NavegarAsync<TPagina>() where TPagina : ContentPage =>
+        EnTurnoAsync(NavegarSinTurnoAsync<TPagina>);
+
+    private async Task NavegarSinTurnoAsync<TPagina>() where TPagina : ContentPage
     {
         var existente = Shell.Current.Navigation.NavigationStack
             .OfType<TPagina>()
@@ -105,19 +149,32 @@ public sealed class Navegacion : INavegacion
         LienzoEscalado.Adaptar(pagina);
     }
 
+    /// <summary>
+    /// Vuelve a una pantalla que ya está abierta más atrás (por ejemplo, de Registro diferido al
+    /// Panel principal). Las pantallas de en medio se quitan sin animación y solo se ve UNA
+    /// transición, igual de suave que al avanzar; antes se cerraban una por una, cada una con su
+    /// animación, y el regreso se veía pesado.
+    /// </summary>
     private static async Task LlevarAlTopeAsync(Page pagina)
     {
-        while (Shell.Current.Navigation.NavigationStack.Count > 1)
+        var navegacion = Shell.Current.Navigation;
+        var pila = navegacion.NavigationStack.ToList();
+        var indice = pila.IndexOf(pagina);
+
+        if (indice < 0 || indice == pila.Count - 1)
         {
-            var pila = Shell.Current.Navigation.NavigationStack;
-
-            if (ReferenceEquals(pila[^1], pagina))
-            {
-                return;
-            }
-
-            await Shell.Current.Navigation.PopAsync();
+            return;
         }
+
+        for (var i = pila.Count - 2; i > indice; i--)
+        {
+            if (pila[i] is { } intermedia)
+            {
+                navegacion.RemovePage(intermedia);
+            }
+        }
+
+        await navegacion.PopAsync(animated: true);
     }
 
     public Task VolverAsync() =>

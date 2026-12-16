@@ -21,6 +21,14 @@ public partial class RegistroDeGrupoPage : PaginaMovil
         };
     }
 
+    /// <summary>Modificar un grupo guardado con los mismos pasos de su registro (RF-31).</summary>
+    public void PrepararModificacion(long grupoId, Action<string>? alGuardar)
+    {
+        // Se abre sobre el detalle: «atrás» vuelve al detalle, no saca la app.
+        EsPrincipal = false;
+        ((RegistroDeGrupoViewModel)BindingContext).PrepararModificacion(grupoId, alGuardar);
+    }
+
     // VAL-04: diálogo del diseño en lugar de un texto suelto.
     private async void AlSolicitarDialogo(object? remitente, SolicitudDeDialogo solicitud) =>
         await Dialogo.MostrarErrorAsync(solicitud.TituloCompleto, solicitud.Mensaje);

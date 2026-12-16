@@ -28,7 +28,6 @@ public sealed class BoletoEscPos
     private readonly List<byte> _bytes = [];
     private readonly int _ancho;
     private readonly int _anchoPequeno;
-    private string? _numero;
 
     static BoletoEscPos()
     {
@@ -179,7 +178,6 @@ public sealed class BoletoEscPos
         Linea("Ica: Terminal Ormeño");
         Linea("  (Jr. Lambayeque)");
         Raya();
-        _numero = datos?.Numero;
         Centrado(["BOLETO DE VIAJE", datos?.Numero ?? string.Empty]);
         Raya();
     }
@@ -195,33 +193,7 @@ public sealed class BoletoEscPos
 
         Avance();
         Centrado(["Uniendo a las familias peruanas", "Ica - Hyo. - viceversa"]);
-        CodigoDeBarras();
-    }
-
-    /// <summary>
-    /// IH-T07: el número del boleto como código de barras CODE128 (GS k 73), para buscar el
-    /// pasaje. El módulo se ajusta al ancho del papel: 12 puntos por carácter de la fuente A.
-    /// </summary>
-    private void CodigoDeBarras()
-    {
-        if (string.IsNullOrWhiteSpace(_numero))
-        {
-            return;
-        }
-
-        var datos = Codificacion.GetBytes("{B" + _numero.Trim());
-        var modulos = (11 * (datos.Length - 2)) + 35;
-        var ancho = Math.Clamp(_ancho * 12 / modulos, 1, 3);
-
-        Avance();
-        Comando(0x1B, 0x61, 0x01);                 // centrado
-        Comando(0x1D, 0x68, 0x40);                 // GS h 64: alto en puntos
-        Comando(0x1D, 0x77, (byte)ancho);          // GS w: ancho del módulo
-        Comando(0x1D, 0x48, 0x00);                 // GS H 0: sin texto (el número ya va arriba)
-        Comando(0x1D, 0x6B, 0x49, (byte)datos.Length); // GS k 73 n: CODE128
-        _bytes.AddRange(datos);
-        Comando(0x0A);
-        Comando(0x1B, 0x61, 0x00);
+        // Sin código de barras: la agencia pidió quitarlo del boleto (IH-T07 es opcional).
     }
 
     private void ImprimirLogo()

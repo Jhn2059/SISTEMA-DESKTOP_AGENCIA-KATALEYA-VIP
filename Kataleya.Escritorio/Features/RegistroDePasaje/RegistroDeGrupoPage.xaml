@@ -153,12 +153,13 @@
 
             <Grid ColumnDefinitions="Auto,Auto,*" ColumnSpacing="16">
                 <Label
-                    Text="Registro de pasaje"
+                    Text="{Binding TituloDePantalla}"
                     Style="{StaticResource TituloDePagina}"
                     FontSize="24"
                     VerticalOptions="Center" />
 
-                <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center">
+                <!-- Al modificar un grupo guardado no se cambia a pasajero individual. -->
+                <HorizontalStackLayout Grid.Column="1" Spacing="8" VerticalOptions="Center" IsVisible="{Binding NoEsModificacion}">
                     <Button
                         Text="Pasajero individual"
                         ImageSource="{AppThemeBinding Light=icono_usuario_claro.png, Dark=icono_usuario_oscuro.png}"
@@ -563,10 +564,12 @@
                                                     <Setter Property="Stroke" Value="{DynamicResource Peligro}" />
                                                 </DataTrigger>
                                             </Border.Triggers>
+                                            <!-- RF-31: al modificar el grupo, el precio acordado no cambia. -->
                                             <Entry
                                                 Text="{Binding PrecioAcordado}"
                                                 Placeholder="S/ 0.00"
                                                 Keyboard="Numeric"
+                                                IsEnabled="{Binding NoEsModificacion}"
                                                 HeightRequest="36" />
                                         </Border>
                                         <HorizontalStackLayout Spacing="6" IsVisible="{Binding ErrorPrecio, Converter={StaticResource TextoNoVacio}}">
@@ -813,7 +816,7 @@
                                                                             </Grid.GestureRecognizers>
                                                                             <Path Data="{StaticResource IconoEditar}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource Texto}" HorizontalOptions="Center" VerticalOptions="Center" />
                                                                         </Grid>
-                                                                        <Grid WidthRequest="30" HeightRequest="30" SemanticProperties.Description="Quitar integrante">
+                                                                        <Grid WidthRequest="30" HeightRequest="30" SemanticProperties.Description="Quitar integrante" IsVisible="{Binding SePuedeQuitar}">
                                                                             <Grid.GestureRecognizers>
                                                                                 <TapGestureRecognizer Command="{Binding Source={x:Reference PaginaDeGrupo}, Path=BindingContext.QuitarIntegranteCommand}" CommandParameter="{Binding .}" />
                                                                             </Grid.GestureRecognizers>
@@ -976,7 +979,16 @@
                             </VerticalStackLayout>
                         </Border>
 
-                        <Border Grid.Row="1" Style="{StaticResource TarjetaDelRegistro}" MinimumHeightRequest="316">
+                        <!-- Al modificar el grupo no se cobra: el precio acordado y sus cobros no cambian (RF-31). -->
+                        <Border Grid.Row="1" Style="{StaticResource TarjetaDelRegistro}" IsVisible="{Binding EsModificacion}" VerticalOptions="Start">
+                            <VerticalStackLayout Spacing="8">
+                                <Label Text="Cobro del grupo" Style="{StaticResource TituloDeTarjeta}" />
+                                <Label Text="{Binding TextoTotal, StringFormat='Precio acordado: {0}'}" FontFamily="InterSemiBold" FontSize="14" TextColor="{DynamicResource Texto}" />
+                                <Label Text="Al modificar el grupo, el precio acordado y sus cobros no cambian." FontSize="12" TextColor="{DynamicResource TextoSuave}" />
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <Border Grid.Row="1" Style="{StaticResource TarjetaDelRegistro}" MinimumHeightRequest="316" IsVisible="{Binding NoEsModificacion}">
                             <Border.Triggers>
                                 <DataTrigger TargetType="Border" Binding="{Binding CobroCompleto}" Value="True">
                                     <Setter Property="BackgroundColor" Value="{DynamicResource ExitoFondo}" />
@@ -1121,7 +1133,7 @@
                     ContentLayout="Left,8"
                     Command="{Binding GuardarReservaDelGrupoCommand}"
                     IsEnabled="{Binding PuedeRegistrar}"
-                    IsVisible="{Binding EsPaso2}"
+                    IsVisible="{Binding MostrarGuardarReserva}"
                     MinimumWidthRequest="168"
                     Style="{StaticResource BotonDelRegistro}" />
                 <Button

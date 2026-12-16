@@ -62,6 +62,7 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EsPaso1))]
     [NotifyPropertyChangedFor(nameof(EsPaso2))]
+    [NotifyPropertyChangedFor(nameof(MostrarGuardarReserva))]
     private int pasoActual = 1;
 
     [ObservableProperty]
@@ -180,7 +181,9 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
 
     public bool MostrarPago => EsVenta;
 
-    public string TextoBotonRegistrar => EsVenta
+    public string TextoBotonRegistrar => EsModificacion
+        ? "Guardar cambios del grupo"
+        : EsVenta
         ? "Registrar grupo e imprimir boleto"
         : "Registrar reserva del grupo";
 
@@ -237,6 +240,11 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
 
             if (_catalogosCargados)
             {
+                if (EsModificacion && !_grupoCargado)
+                {
+                    await CargarGrupoAModificarAsync();
+                }
+
                 return;
             }
 
@@ -257,12 +265,17 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
 
             TipoVehiculoSeleccionado = TiposDeVehiculo.FirstOrDefault();
 
-            if (TipoVehiculoSeleccionado is not null && UnidadesDelGrupo.Count == 0)
+            if (TipoVehiculoSeleccionado is not null && UnidadesDelGrupo.Count == 0 && !EsModificacion)
             {
                 AgregarUnidadAlGrupo(TipoVehiculoSeleccionado);
             }
 
             _catalogosCargados = true;
+
+            if (EsModificacion)
+            {
+                await CargarGrupoAModificarAsync();
+            }
         }
         finally
         {
@@ -334,7 +347,7 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
     [RelayCommand]
     private void QuitarIntegrante(IntegranteAdicional? integrante)
     {
-        if (integrante is null)
+        if (integrante is null || !integrante.SePuedeQuitar)
         {
             return;
         }
@@ -359,6 +372,12 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
 
         if (!Validar())
         {
+            return;
+        }
+
+        if (EsModificacion)
+        {
+            await GuardarModificacionAsync();
             return;
         }
 
@@ -460,7 +479,7 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
 
     [RelayCommand]
     private Task CancelarRegistroAsync() =>
-        _navegacion.IrAlPanelAsync();
+        EsModificacion ? _navegacion.VolverAsync() : _navegacion.IrAlPanelAsync();
 
     private bool Validar()
     {
@@ -554,7 +573,8 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
             integrante.Error = nombre.Length > 0 ? nombre : documento;
         }
 
-        if (EsVenta)
+        // Al modificar un grupo guardado no se cobra: el precio acordado y sus pagos no cambian (RF-31).
+        if (EsVenta && !EsModificacion)
         {
             if (!EsMontoValido(MontoEfectivo) || !EsMontoValido(MontoYape))
             {
@@ -789,7 +809,9 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
 
         if (resultado.SinPermiso)
         {
-            MensajeDeError = "No tiene permiso para registrar grupos.";
+            MensajeDeError = EsModificacion
+                ? "Solo el Administrador modifica grupos."
+                : "No tiene permiso para registrar grupos.";
             return;
         }
 
@@ -806,7 +828,9 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
             "CON-01" => MensajesComunes.SinInternet,
             "CON-02" => MensajesComunes.ServidorNoResponde,
             "VAL-04" => "No hay asientos suficientes para el grupo. Agregue otra unidad.",
-            _ => "No se pudo registrar el grupo. Vuelva a intentarlo."
+            _ => EsModificacion
+                ? "No se pudo modificar el grupo. Vuelva a intentarlo."
+                : "No se pudo registrar el grupo. Vuelva a intentarlo."
         };
 
         await Task.CompletedTask;

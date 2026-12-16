@@ -14,8 +14,20 @@
                 VerticalOptions="Fill"
                 Color="{DynamicResource Borde}" />
 
-            <Grid HeightRequest="126" Padding="0,14,0,0">
+            <Grid x:Name="Cabecera" HeightRequest="126" Padding="0,14,0,0">
+                <!-- IU-P02 menú contraído: la estrella del ícono (40 × 40) en lugar del logo. -->
                 <Image
+                    x:Name="EstrellaDelIcono"
+                    Source="icono_estrella.png"
+                    WidthRequest="40"
+                    HeightRequest="40"
+                    Margin="0,2,0,0"
+                    HorizontalOptions="Center"
+                    VerticalOptions="Start"
+                    IsVisible="False"
+                    SemanticProperties.Description="Kataleya" />
+                <Image
+                    x:Name="LogoCompleto"
                     Source="{AppThemeBinding Light=logo_kataleya_claro.png, Dark=logo_kataleya_oscuro.png}"
                     WidthRequest="192"
                     HeightRequest="112"
@@ -282,41 +294,6 @@
                                 Grid.Column="1"
                                 Text="Configuración"
                                 FontSize="14"
-                                VerticalOptions="Center" />
-                        </Grid>
-                    </Border>
-                </Grid>
-            </VerticalStackLayout>
-
-            <VerticalStackLayout
-                Grid.Row="2"
-                Padding="0,0,0,12"
-                Spacing="6">
-                <Grid HeightRequest="40">
-                    <Border
-                        x:Name="OpcionSalir"
-                        ClassId="cerrar-sesion"
-                        Margin="12,0"
-                        BackgroundColor="Transparent"
-                        StrokeThickness="0"
-                        StrokeShape="RoundRectangle 8">
-                        <Border.GestureRecognizers>
-                            <TapGestureRecognizer Tapped="AlTocarCerrarSesion" />
-                            <PointerGestureRecognizer PointerEntered="AlEntrarOpcion" PointerExited="AlSalirOpcion" />
-                        </Border.GestureRecognizers>
-                        <Grid ColumnDefinitions="18,*" ColumnSpacing="14" Padding="12,0">
-                            <Path
-                                Data="{StaticResource IconoSalir}"
-                                WidthRequest="18"
-                                HeightRequest="18"
-                                Aspect="Uniform"
-                                Stroke="{DynamicResource TextoSuave}"
-                                VerticalOptions="Center" />
-                            <Label
-                                Grid.Column="1"
-                                Text="Cerrar sesión"
-                                FontSize="14"
-                                TextColor="{DynamicResource TextoSuave}"
                                 VerticalOptions="Center" />
                         </Grid>
                     </Border>

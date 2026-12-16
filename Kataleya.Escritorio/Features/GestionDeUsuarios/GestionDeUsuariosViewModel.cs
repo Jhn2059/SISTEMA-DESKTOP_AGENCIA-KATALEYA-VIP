@@ -159,6 +159,37 @@ public partial class GestionDeUsuariosViewModel : ObservableObject
         }
     }
 
+    /// <summary>Roles para «Editar cuenta»; carga los catálogos si todavía no se cargaron.</summary>
+    public async Task<IReadOnlyList<DatosDeRol>?> ObtenerRolesParaEditarAsync() =>
+        await AsegurarCatalogosAsync() ? _roles : null;
+
+    /// <summary>
+    /// IU-P10 editar cuenta. Devuelve null si se guardó (aviso verde «Cuenta ventas01 actualizada.»);
+    /// si no, el mensaje que el diálogo muestra sin cerrarse.
+    /// </summary>
+    public async Task<string?> GuardarCambiosDeCuentaAsync(CuentaEnLista cuenta, string nombre, DatosDeRol rol)
+    {
+        MensajeDeError = string.Empty;
+        MensajeDeExito = string.Empty;
+
+        var resultado = await _cliente.EditarCuentaAsync(cuenta.Id, nombre.Trim(), rol.Id);
+
+        if (resultado.Exito)
+        {
+            MensajeDeExito = $"Cuenta {cuenta.NombreUsuario} actualizada.";
+            await CargarAsync();
+            return null;
+        }
+
+        if (PuedeReintentarEnDialogo(resultado))
+        {
+            return string.Join(Environment.NewLine, ConvertirErrores(resultado).Values);
+        }
+
+        await ManejarErrorAsync(resultado);
+        return string.Empty;
+    }
+
     [RelayCommand]
     private async Task DesactivarAsync(CuentaEnLista? cuenta)
     {

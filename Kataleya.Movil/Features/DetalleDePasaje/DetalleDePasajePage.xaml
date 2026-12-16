@@ -123,19 +123,62 @@
                 <Border x:Name="TarjetaDeModificacion" Style="{StaticResource TarjetaMovil}" Stroke="{DynamicResource Info}" StrokeThickness="1.5" IsVisible="{Binding MostrarModificacion}">
                     <VerticalStackLayout>
                         <Label Text="Modificar pasaje" Style="{StaticResource TituloDeTarjetaMovil}"/>
-                        <Label Margin="0,6,0,0" Text="Actualice los datos del pasajero. La fecha, el horario y el asiento se cambian desde sus acciones específicas." Style="{StaticResource SubtituloMovil}" FontSize="13"/>
+                        <Label Margin="0,6,0,0" Text="Corrija los datos del pasajero o cambie la fecha, el horario y el asiento. Solo se elige entre asientos libres de la salida." Style="{StaticResource SubtituloMovil}" FontSize="13"/>
                         <Label Text="Nombre completo" Style="{StaticResource EtiquetaMovil}"/>
                         <Border Style="{StaticResource CampoMovil}">
                             <Entry Text="{Binding NombreEditado}" Placeholder="Nombres y apellidos"/>
                         </Border>
-                        <Label Text="Documento" Style="{StaticResource EtiquetaMovil}"/>
-                        <Border Style="{StaticResource CampoMovil}">
-                            <Entry Text="{Binding DocumentoEditado}" Placeholder="Número de documento"/>
-                        </Border>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <VerticalStackLayout>
+                                <Label Text="Tipo de documento" Style="{StaticResource EtiquetaMovil}"/>
+                                <Border Style="{StaticResource CampoMovil}" Padding="8,0">
+                                    <Picker ItemsSource="{Binding TiposDeDocumentoEditables}" ItemDisplayBinding="{Binding Texto}" SelectedItem="{Binding TipoDocumentoEditado}"/>
+                                </Border>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1">
+                                <Label Text="N.º de documento" Style="{StaticResource EtiquetaMovil}"/>
+                                <Border Style="{StaticResource CampoMovil}">
+                                    <Entry Text="{Binding DocumentoEditado}" Placeholder="Número" MaxLength="12"/>
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
                         <Label Text="Celular" Style="{StaticResource EtiquetaMovil}"/>
                         <Border Style="{StaticResource CampoMovil}">
-                            <Entry Text="{Binding CelularEditado}" Placeholder="Opcional" Keyboard="Telephone"/>
+                            <Entry Text="{Binding CelularEditado}" Placeholder="Opcional" Keyboard="Telephone" MaxLength="9"/>
                         </Border>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
+                            <VerticalStackLayout>
+                                <Label Text="Fecha de salida" Style="{StaticResource EtiquetaMovil}"/>
+                                <Border Style="{StaticResource CampoMovil}" Padding="8,0">
+                                    <DatePicker Date="{Binding FechaEditada}" MinimumDate="{Binding FechaMinimaEditable}" MaximumDate="{Binding FechaMaximaEditable}" Format="dd/MM/yyyy"/>
+                                </Border>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1">
+                                <Label Text="Horario" Style="{StaticResource EtiquetaMovil}"/>
+                                <Border Style="{StaticResource CampoMovil}" Padding="8,0">
+                                    <Picker ItemsSource="{Binding HorariosEditables}" SelectedItem="{Binding HorarioEditado}"/>
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
+                        <Label Text="Unidad y asiento" Style="{StaticResource EtiquetaMovil}"/>
+                        <Border Style="{StaticResource CampoMovil}" Padding="8,0">
+                            <Picker ItemsSource="{Binding AsientosEditables}" ItemDisplayBinding="{Binding Texto}" SelectedItem="{Binding AsientoEditado}"/>
+                        </Border>
+                        <Label Margin="0,4,0,0" Text="Buscando asientos libres de esa salida…" Style="{StaticResource SubtituloMovil}" FontSize="12" IsVisible="{Binding CargandoAsientos}"/>
+                        <Grid ColumnDefinitions="*,*" ColumnSpacing="10" IsVisible="{Binding PideCobroAdicional}">
+                            <VerticalStackLayout>
+                                <Label Text="Cobro adicional (opcional)" Style="{StaticResource EtiquetaMovil}"/>
+                                <Border Style="{StaticResource CampoMovil}">
+                                    <Entry Text="{Binding MontoAdicional}" Keyboard="Numeric" Placeholder="S/ 0.00"/>
+                                </Border>
+                            </VerticalStackLayout>
+                            <VerticalStackLayout Grid.Column="1">
+                                <Label Text="Medio" Style="{StaticResource EtiquetaMovil}"/>
+                                <Border Style="{StaticResource CampoMovil}" Padding="8,0">
+                                    <Picker ItemsSource="{Binding MediosAdicionales}" SelectedItem="{Binding MedioAdicional}"/>
+                                </Border>
+                            </VerticalStackLayout>
+                        </Grid>
                         <Label Margin="0,6,0,0" Text="{Binding ErrorDeModificacion}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorDeModificacion, Converter={StaticResource TextoNoVacio}}"/>
                         <Grid Margin="0,14,0,0" ColumnDefinitions="*,*" ColumnSpacing="10">
                             <Button ImageSource="{AppThemeBinding Light=icono_cerrar_claro.png, Dark=icono_cerrar_oscuro.png}" ContentLayout="Left,8" Text="Cancelar" Command="{Binding AlternarModificacionCommand}" Style="{StaticResource BotonContornoMovil}"/>
@@ -334,10 +377,8 @@
                             </Border>
                         </VerticalStackLayout>
                         <VerticalStackLayout Spacing="10" IsVisible="{Binding EsGrupo}">
-                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
-                                <Button ImageSource="{AppThemeBinding Light=icono_editar_claro.png, Dark=icono_editar_oscuro.png}" ContentLayout="Left,8" Text="Modificar" Clicked="AlTocarModificar" Style="{StaticResource BotonContornoMovil}"/>
-                                <Button ImageSource="{AppThemeBinding Light=icono_prohibido_peligro_claro.png, Dark=icono_prohibido_peligro_oscuro.png}" ContentLayout="Left,8" Grid.Column="1" Text="Anular" Clicked="AlTocarAnular" Style="{StaticResource BotonPeligroMovil}"/>
-                            </Grid>
+                            <!-- RF-31: el Administrador modifica el grupo con los pasos de su registro; un grupo no se anula. -->
+                            <Button ImageSource="{AppThemeBinding Light=icono_editar_claro.png, Dark=icono_editar_oscuro.png}" ContentLayout="Left,8" Text="Modificar" Clicked="AlTocarModificarGrupo" IsVisible="{Binding PuedeModificarGrupo}" Style="{StaticResource BotonContornoMovil}"/>
                             <Label Text="{Binding NotaDelBoletoDelGrupo}" Style="{StaticResource NotaMovil}"/>
                         </VerticalStackLayout>
                     </VerticalStackLayout>
