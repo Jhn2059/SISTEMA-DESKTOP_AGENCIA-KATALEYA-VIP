@@ -271,7 +271,7 @@ public sealed class ServicioGruposPruebas
         var modificado = await escenario.Gestion.ModificarGrupoAsync(
             grupo.Id,
             Solicitud(
-                precio: 500,
+                precio: 300,
                 tipos: [1, 1],
                 integrantes:
                 [

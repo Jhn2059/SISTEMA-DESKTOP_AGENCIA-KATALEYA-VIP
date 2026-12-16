@@ -707,7 +707,8 @@ internal sealed class EscenarioDeConfiguracion
             servicioBitacora,
             unidad,
             Reloj,
-            Contexto);
+            Contexto,
+            new SelloDeDiferidos(LlaveSello.ExportPkcs8PrivateKeyPem()));
         Cobros = new ServicioCobros(
             PasajesRepositorio,
             PagosRepositorio,
@@ -770,6 +771,8 @@ internal sealed class EscenarioDeConfiguracion
     public ServicioAsientos Asientos { get; }
 
     public ServicioBoletos Boletos { get; }
+
+    public System.Security.Cryptography.RSA LlaveSello { get; } = System.Security.Cryptography.RSA.Create(2048);
 
     public ServicioReservasYVentas Ventas { get; }
 

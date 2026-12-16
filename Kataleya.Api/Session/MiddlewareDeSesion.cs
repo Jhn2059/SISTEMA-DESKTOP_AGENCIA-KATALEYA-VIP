@@ -19,6 +19,13 @@ public sealed class MiddlewareDeSesion
         IRepositorioUsuarios usuarios,
         ContextoDeOperacion operacion)
     {
+        if (HttpMethods.IsGet(contexto.Request.Method) &&
+            contexto.Request.Path.Equals("/", StringComparison.Ordinal))
+        {
+            await _next(contexto);
+            return;
+        }
+
         if (HttpMethods.IsPost(contexto.Request.Method) &&
             (contexto.Request.Path.Equals("/sesiones", StringComparison.OrdinalIgnoreCase) ||
              contexto.Request.Path.Equals("/copia-de-datos/semanal", StringComparison.OrdinalIgnoreCase)))

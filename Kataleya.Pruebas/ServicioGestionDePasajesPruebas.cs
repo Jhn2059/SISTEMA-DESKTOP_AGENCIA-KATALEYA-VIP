@@ -319,11 +319,13 @@ public sealed class ServicioGestionDePasajesPruebas
             reserva.Id,
             new SolicitudDeModificacionDePasaje(
                 UnidadDeSalidaId: destino.Id,
+                NumeroAsiento: 1,
                 PagosAdicionales: [new PagoSolicitado(MedioPago.Efectivo, 20)]));
         var modificadoDeNuevo = await escenario.Gestion.ModificarAsync(
             reserva.Id,
             new SolicitudDeModificacionDePasaje(
                 UnidadDeSalidaId: destino.Id,
+                NumeroAsiento: 1,
                 PagosAdicionales: [new PagoSolicitado(MedioPago.Efectivo, 20)]));
 
         Assert.Equal(modificado.Pasaje.Id, modificadoDeNuevo.Pasaje.Id);

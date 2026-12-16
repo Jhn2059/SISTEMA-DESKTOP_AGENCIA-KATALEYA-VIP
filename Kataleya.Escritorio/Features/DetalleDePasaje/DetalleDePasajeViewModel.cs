@@ -995,13 +995,13 @@ public partial class DetalleDePasajeViewModel : ObservableObject
 
             var resultado = await _cliente.ModificarPasajeAsync(
                 Pasaje.Id,
-                new SolicitudDeModificacionDePasaje(
-                    UnidadDeSalidaId: cambiaAsiento ? unidadDeSalidaId : null,
+                new CambiosDelPasaje(
+                    IdUnidadDeSalida: cambiaAsiento ? unidadDeSalidaId : null,
                     NumeroAsiento: cambiaAsiento ? asiento.NumeroAsiento : null,
                     NombrePasajero: nombre,
                     TipoDocumento: TipoDocumentoEditado?.Valor,
                     NumeroDocumento: documento,
-                    Celular: string.IsNullOrWhiteSpace(CelularEditado)
+                    Telefono: string.IsNullOrWhiteSpace(CelularEditado)
                         ? null
                         : CelularEditado.Trim(),
                     PagosAdicionales: pagosAdicionales));
@@ -1062,8 +1062,8 @@ public partial class DetalleDePasajeViewModel : ObservableObject
 
         var resultado = await _cliente.ModificarPasajeAsync(
             Pasaje.Id,
-            new SolicitudDeModificacionDePasaje(
-                UnidadDeSalidaId: unidad,
+            new CambiosDelPasaje(
+                IdUnidadDeSalida: unidad,
                 NumeroAsiento: numeroAsiento));
 
         if (resultado.SesionExpirada)
