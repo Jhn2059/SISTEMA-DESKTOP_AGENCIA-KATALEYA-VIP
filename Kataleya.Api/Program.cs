@@ -941,19 +941,29 @@ pasajesDiferidos.MapPost("/sellados", async (
 });
 
 app.MapGet("/versiones/{plataforma}/ultima", async (
-    Plataforma plataforma,
+    string plataforma,
     ServicioVersiones servicio) =>
 {
-    var ultima = await servicio.ObtenerUltimaAsync(plataforma);
+    if (!Enum.TryParse<Plataforma>(plataforma, ignoreCase: true, out var valor))
+    {
+        return Results.BadRequest();
+    }
+
+    var ultima = await servicio.ObtenerUltimaAsync(valor);
     return ultima is null ? Results.NotFound() : Results.Ok(ultima);
 });
 
 app.MapGet("/versiones/{plataforma}/instalador", async (
-    Plataforma plataforma,
+    string plataforma,
     ServicioVersiones servicio) =>
 {
-    var bytes = await servicio.DescargarInstaladorAsync(plataforma);
-    var nombre = plataforma == Plataforma.Android
+    if (!Enum.TryParse<Plataforma>(plataforma, ignoreCase: true, out var valor))
+    {
+        return Results.BadRequest();
+    }
+
+    var bytes = await servicio.DescargarInstaladorAsync(valor);
+    var nombre = valor == Plataforma.Android
         ? "kataleya.apk"
         : "kataleya-instalador.exe";
     return Results.File(bytes, "application/octet-stream", nombre);
