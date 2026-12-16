@@ -6,5 +6,5 @@ public sealed class OpcionesDeSesion
 
     public string ClaveSecreta { get; set; } = string.Empty;
 
-    public int HorasDeValidez { get; set; } = 12;
+    public int HorasDeValidez { get; set; } = 24;
 }

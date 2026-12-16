@@ -44,6 +44,8 @@ public sealed class DatosDePasaje
 
     public bool EsDiferido { get; set; }
 
+    public bool EscritoSinConexion { get; set; }
+
     public bool EsResponsable { get; set; }
 
     public string Emisor { get; set; } = string.Empty;

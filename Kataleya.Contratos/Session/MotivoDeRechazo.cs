@@ -6,5 +6,6 @@ public enum MotivoDeRechazo
     CuentaBloqueada,
     CuentaDesactivada,
     SinInternet,
-    ServidorNoResponde
+    ServidorNoResponde,
+    DemasiadosIntentos
 }

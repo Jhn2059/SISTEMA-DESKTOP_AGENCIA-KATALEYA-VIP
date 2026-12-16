@@ -31,6 +31,7 @@ public sealed class ServicioReservasYVentas
     private readonly IUnidadDeTrabajo _unidadDeTrabajo;
     private readonly IReloj _reloj;
     private readonly ContextoDeOperacion _contexto;
+    private readonly ISelloDeDiferidos _sello;
 
     public ServicioReservasYVentas(
         IRepositorioPasajes pasajes,
@@ -46,7 +47,8 @@ public sealed class ServicioReservasYVentas
         ServicioBitacora bitacora,
         IUnidadDeTrabajo unidadDeTrabajo,
         IReloj reloj,
-        ContextoDeOperacion contexto)
+        ContextoDeOperacion contexto,
+        ISelloDeDiferidos sello)
     {
         _pasajes = pasajes ?? throw new ArgumentNullException(nameof(pasajes));
         _unidades = unidades ?? throw new ArgumentNullException(nameof(unidades));
@@ -62,6 +64,7 @@ public sealed class ServicioReservasYVentas
         _unidadDeTrabajo = unidadDeTrabajo ?? throw new ArgumentNullException(nameof(unidadDeTrabajo));
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
         _contexto = contexto ?? throw new ArgumentNullException(nameof(contexto));
+        _sello = sello ?? throw new ArgumentNullException(nameof(sello));
     }
 
     public Task<Pasaje> RegistrarReservaAsync(SolicitudDePasaje solicitud) =>
@@ -69,6 +72,27 @@ public sealed class ServicioReservasYVentas
 
     public Task<Pasaje> RegistrarVentaAsync(SolicitudDePasaje solicitud) =>
         RegistrarAsync(solicitud, esVenta: true);
+
+    public async Task<Pasaje> RegistrarDiferidoSelladoAsync(DiferidoSellado sellado)
+    {
+        ArgumentNullException.ThrowIfNull(sellado);
+
+        var solicitud = await _sello.AbrirAsync(sellado.Contenido) with { EscritoSinConexion = true };
+        try
+        {
+            return await RegistrarDiferidoAsync(solicitud);
+        }
+        catch (AsientoOcupadoException excepcion)
+        {
+            excepcion.Data["solicitudEscrita"] = solicitud;
+            throw;
+        }
+        catch (ReglaDeNegocioException excepcion)
+        {
+            excepcion.Data["solicitudEscrita"] = solicitud;
+            throw;
+        }
+    }
 
     public async Task<Pasaje> RegistrarDiferidoAsync(SolicitudDePasaje solicitud)
     {
@@ -138,6 +162,13 @@ public sealed class ServicioReservasYVentas
             throw new ReglaDeNegocioException(
                 "La unidad pertenece a un grupo y no admite pasajes individuales.",
                 "unidadDeSalidaId");
+        }
+
+        if (unidad.FechaHoraSalida < fechaEmision || unidad.FechaHoraSalida > fechaEmision.AddDays(7))
+        {
+            throw new ReglaDeNegocioException(
+                "La salida debe ser desde la emisión del boleto hasta 7 días después.",
+                "fechaSalida");
         }
 
         var tipo = await _parametros.BuscarTipoDeVehiculoAsync(unidad.TipoVehiculoId)

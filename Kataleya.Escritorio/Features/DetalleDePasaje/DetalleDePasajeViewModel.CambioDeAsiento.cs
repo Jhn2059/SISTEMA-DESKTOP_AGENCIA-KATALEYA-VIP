@@ -190,8 +190,8 @@ public partial class DetalleDePasajeViewModel
         {
             var resultado = await _cliente.ModificarPasajeAsync(
                 Pasaje.Id,
-                new SolicitudDeModificacionDePasaje(
-                    UnidadDeSalidaId: unidad.Id,
+                new CambiosDelPasaje(
+                    IdUnidadDeSalida: unidad.Id,
                     NumeroAsiento: nuevo));
 
             if (resultado.SesionExpirada)

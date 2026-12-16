@@ -262,7 +262,7 @@ public sealed class ServicioCuentasPruebas
         Assert.NotNull(ultimo);
         Assert.Equal(MotivoDeRechazo.CuentaBloqueada, ultimo.Rechazo);
 
-        escenario.Reloj.Ahora = escenario.Reloj.Ahora.AddMinutes(4);
+        escenario.Reloj.Ahora = escenario.Reloj.Ahora.AddMinutes(6);
 
         var inicio = await escenario.Sesion.IniciarSesionAsync("vendedor1", "Clave1234");
 
@@ -314,7 +314,7 @@ public sealed class ServicioCuentasPruebas
             cuenta.RegistrarIntentoFallido(escenario.Reloj.Ahora);
         }
 
-        var vencido = escenario.Reloj.Ahora.AddMinutes(4);
+        var vencido = escenario.Reloj.Ahora.AddMinutes(6);
 
         Assert.False(cuenta.EstaBloqueada(vencido));
         Assert.Equal(EstadoCuenta.Bloqueada, cuenta.Estado);
@@ -332,7 +332,7 @@ public sealed class ServicioCuentasPruebas
             cuenta.RegistrarIntentoFallido(escenario.Reloj.Ahora);
         }
 
-        cuenta.RegistrarIntentoFallido(escenario.Reloj.Ahora.AddMinutes(4));
+        cuenta.RegistrarIntentoFallido(escenario.Reloj.Ahora.AddMinutes(6));
 
         Assert.Equal(EstadoCuenta.Activa, cuenta.Estado);
         Assert.Equal(1, cuenta.CantidadDeIntentosFallidos);
