@@ -252,7 +252,23 @@ public sealed class RepositorioUnidadesSalida : IRepositorioUnidadesSalida
 
         await comando.ExecuteNonQueryAsync();
     }
+    public async Task<bool> EliminarSinPasajesAsync(long id)
+    {
+        var conexion = await _contexto.ObtenerConexionAsync();
+        await using var comando = new NpgsqlCommand(
+            """
+            DELETE FROM unidad_salida u
+            WHERE u.id = @id
+              AND NOT EXISTS (SELECT 1 FROM pasaje p WHERE p.unidad_salida_id = u.id)
+            """,
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+        comando.Parameters.Add("id", NpgsqlDbType.Bigint).Value = id;
 
+        return await comando.ExecuteNonQueryAsync() > 0;
+    }
     public async Task<int> ContarAsientosOcupadosAsync(long unidadDeSalidaId)
     {
         var conexion = await _contexto.ObtenerConexionAsync();
