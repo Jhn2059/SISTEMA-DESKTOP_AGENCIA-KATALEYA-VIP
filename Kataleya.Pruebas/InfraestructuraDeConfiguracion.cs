@@ -375,7 +375,15 @@ internal sealed class RepositorioUnidadesSalidaFalso : IRepositorioUnidadesSalid
         Unidades.RemoveAll(u => u.Id == id);
         return Task.CompletedTask;
     }
+    public Task<bool> EliminarSinPasajesAsync(long id)
+    {
+        if (Pasajes?.Pasajes.Any(p => p.UnidadDeSalidaId == id) == true)
+        {
+            return Task.FromResult(false);
+        }
 
+        return Task.FromResult(Unidades.RemoveAll(u => u.Id == id) > 0);
+    }
     public Task<int> ContarAsientosOcupadosAsync(long unidadDeSalidaId) =>
         Task.FromResult(Pasajes?.Pasajes.Count(p =>
             p.UnidadDeSalidaId == unidadDeSalidaId &&
