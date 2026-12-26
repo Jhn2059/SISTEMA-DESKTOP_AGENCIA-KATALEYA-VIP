@@ -3,12 +3,17 @@
 namespace Kataleya.Escritorio.Servicios.Impresion;
 
 /// <summary>
-/// Impresión del boleto en el equipo. La laptop la tiene (<see cref="ServicioImpresion"/>);
-/// el celular no imprime (IH-07, punto 27): allí no se registra ninguna implementación y los
-/// modelos de vista reciben <c>null</c>.
+/// Impresión del boleto en el equipo: en la laptop, la impresora de etiquetas de Windows
+/// (<see cref="ServicioImpresion"/>); en el celular, una impresora térmica Bluetooth emparejada.
 /// </summary>
 public interface IImpresionDeBoletos
 {
+    /// <summary>
+    /// Si el equipo imprime. La laptop siempre (si falta la impresora avisa IMP-03); el celular
+    /// solo cuando se eligió una impresora Bluetooth en Configuración › Equipo.
+    /// </summary>
+    bool EstaDisponible => true;
+
     IReadOnlyList<string> ListarImpresoras();
 
     Task<ResultadoDeImpresion> ImprimirBoletoAsync(DatosDePasaje pasaje);

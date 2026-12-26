@@ -60,6 +60,8 @@ public static class MauiProgram
         builder.Services.AddSingleton<INavegacion, Navegacion>();
         builder.Services.AddSingleton<IDialogos, DialogosDeMaui>();
         builder.Services.AddSingleton<TemaServicio>();
+        builder.Services.AddSingleton<IColaDeDiferidos, ColaDeDiferidos>();
+        builder.Services.AddSingleton<EnvioDeDiferidos>();
         builder.Services.AddSingleton<Servicios.Impresion.IImpresora, Servicios.Impresion.ImpresoraWindows>();
         builder.Services.AddSingleton<Servicios.Impresion.IImpresionDeBoletos, Servicios.Impresion.ServicioImpresion>();
 

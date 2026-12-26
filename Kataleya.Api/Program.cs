@@ -675,6 +675,13 @@ ventas.MapPost("/salidas/{sentido}/{fechaHora}/unidades", async (
     return Results.Ok(MapearUnidad(unidad));
 });
 
+// Quitar una unidad individual que se abrió de más (sin pasajes y antes de su salida).
+ventas.MapDelete("/unidades/{id:long}", async (long id, ServicioAsientos servicio) =>
+{
+    await servicio.EliminarUnidadAsync(id);
+    return Results.NoContent();
+});
+
 ventas.MapPost("/reservas", async (SolicitudDePasaje solicitud, ServicioReservasYVentas servicio) =>
 {
     var pasaje = await servicio.RegistrarReservaAsync(solicitud);

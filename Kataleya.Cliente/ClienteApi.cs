@@ -50,6 +50,11 @@ public sealed class ClienteApi
     private DateOnly _fechaDeLaCopia;
     private DateTime? _horaDeLaCopia;
 
+    // Punto 47: copia en memoria de lo que necesita el registro diferido (tipos de vehículo,
+    // destinos, parámetros, tarifas y unidades de cada salida consultada), para que el
+    // Administrador lo pueda escribir sin conexión. Se borra al cerrar la sesión.
+    private readonly Dictionary<string, (string Texto, DateTime Hora)> _copiaDeConsultas = [];
+
     public ClienteApi(
         HttpClient http,
         IRegistroTecnico registro,
@@ -86,6 +91,9 @@ public sealed class ClienteApi
         _venceLlave is not null &&
         _venceLlave > HoraDeLima.Ahora &&
         CuentaActual is not null;
+
+    /// <summary>Se avisa cada vez que una cuenta inicia sesión (p. ej., para enviar los diferidos).</summary>
+    public event EventHandler? SesionIniciada;
 
     public bool EsAdministrador =>
         CuentaActual?.Rol.Equals("Administrador", StringComparison.OrdinalIgnoreCase) == true;
@@ -139,6 +147,7 @@ public sealed class ClienteApi
                 CuentaActual = resultado.Cuenta;
                 await InformarCorteAsync();
                 await ConsultarPasajesAsync(new FiltroDePasajes(Hoy, null, null, null, null));
+                SesionIniciada?.Invoke(this, EventArgs.Empty);
             }
 
             return resultado;
@@ -388,6 +397,14 @@ public sealed class ClienteApi
             $"salidas/{sentido}/{FormatearFechaHora(fechaHoraSalida)}/unidades",
             new SolicitudDeUnidadDeSalida(tipoVehiculoId),
             "Abrir unidad de salida",
+            idempotente: true);
+
+    public Task<ResultadoDeLaApi> EliminarUnidadAsync(long idUnidad) =>
+        EnviarSinDatosAsync(
+            HttpMethod.Delete,
+            $"unidades/{idUnidad}",
+            null,
+            "Eliminar unidad de salida",
             idempotente: true);
 
     public Task<ResultadoDeLaApi<DatosDePasaje>> RegistrarReservaAsync(
@@ -757,7 +774,53 @@ public sealed class ClienteApi
         _clavesDeOperacion.Clear();
         _copiaDelDia.Clear();
         _horaDeLaCopia = null;
+        _copiaDeConsultas.Clear();
     }
+
+    private static bool SeCopiaParaDiferidos(HttpMethod metodo, string ruta) =>
+        metodo == HttpMethod.Get &&
+        (ruta is "tipos-de-vehiculo" or "destinos" or "parametros" ||
+         ruta.StartsWith("tarifas/vigente?", StringComparison.Ordinal) ||
+         (ruta.StartsWith("salidas/", StringComparison.Ordinal) && ruta.EndsWith("/unidades", StringComparison.Ordinal)));
+
+    // Sin conexión, responde con lo último que llegó para esa misma consulta; si la tarifa de esa
+    // fecha nunca se consultó, toma la última del mismo sentido. Las unidades de una salida que
+    // nunca se consultó no se inventan: el registro diferido necesita una unidad ya abierta.
+    private ResultadoDeLaApi<T>? DesdeLaCopiaDeConsultas<T>(string ruta, string codigo)
+    {
+        if (!SesionActiva)
+        {
+            return null;
+        }
+
+        if (_copiaDeConsultas.TryGetValue(ruta, out var copia))
+        {
+            return DesdeCopia<T>(copia.Texto, copia.Hora, codigo);
+        }
+
+        if (ruta.StartsWith("tarifas/vigente?", StringComparison.Ordinal))
+        {
+            var sentido = ruta[(ruta.IndexOf("&sentido=", StringComparison.Ordinal) + 1)..];
+            var ultima = _copiaDeConsultas
+                .Where(par => par.Key.StartsWith("tarifas/vigente?", StringComparison.Ordinal) &&
+                              par.Key.EndsWith(sentido, StringComparison.Ordinal))
+                .OrderByDescending(par => par.Value.Hora)
+                .Select(par => par.Value)
+                .FirstOrDefault();
+            return ultima.Texto is null ? null : DesdeCopia<T>(ultima.Texto, ultima.Hora, codigo);
+        }
+
+        return null;
+    }
+
+    private static ResultadoDeLaApi<T> DesdeCopia<T>(string texto, DateTime hora, string codigo) =>
+        new()
+        {
+            Datos = JsonSerializer.Deserialize<T>(texto, Formato),
+            SolicitudExitosa = true,
+            DesdeCopiaLocal = hora,
+            CodigoDeErrorDeConexion = codigo
+        };
 
     private async Task<ResultadoDeLaApi<T>> EnviarAsync<T>(
         HttpMethod metodo,
@@ -791,6 +854,10 @@ public sealed class ClienteApi
 
                 var datos = JsonSerializer.Deserialize<T>(texto, Formato);
                 ActualizarCopiaDelDia(datos);
+                if (SeCopiaParaDiferidos(metodo, ruta))
+                {
+                    _copiaDeConsultas[ruta] = (texto, DateTime.Now);
+                }
                 return new ResultadoDeLaApi<T>
                 {
                     Datos = datos,
@@ -815,7 +882,7 @@ public sealed class ClienteApi
                 "CON-02",
                 operacion,
                 "El servidor no respondió tras agotar los reintentos.");
-            return Error<T>("CON-02");
+            return DesdeLaCopiaDeConsultas<T>(ruta, "CON-02") ?? Error<T>("CON-02");
         }
         catch (HttpRequestException ex)
             when (ex.HttpRequestError is HttpRequestError.ConnectionError or HttpRequestError.NameResolutionError)
@@ -826,13 +893,14 @@ public sealed class ClienteApi
                 sinInternet ? "CON-01" : "CON-02",
                 operacion,
                 ex.GetType().Name);
-            return Error<T>(sinInternet ? "CON-01" : "CON-02");
+            return DesdeLaCopiaDeConsultas<T>(ruta, sinInternet ? "CON-01" : "CON-02")
+                ?? Error<T>(sinInternet ? "CON-01" : "CON-02");
         }
         catch (HttpRequestException ex)
         {
             AnotarCorte(sinInternet: false);
             await RegistrarAsync("CON-02", operacion, ex.GetType().Name);
-            return Error<T>("CON-02");
+            return DesdeLaCopiaDeConsultas<T>(ruta, "CON-02") ?? Error<T>("CON-02");
         }
         catch (Exception ex)
             when (ex is JsonException or NotSupportedException)
@@ -957,6 +1025,7 @@ public sealed class ClienteApi
             CodigoDeError = problema?.Code,
             Errores = errores,
             AsientoOcupado = problema?.AsientoOcupado,
+            SolicitudEscrita = problema?.SolicitudEscrita,
             SesionExpirada = respuesta.StatusCode == HttpStatusCode.Unauthorized,
             SinPermiso = respuesta.StatusCode == HttpStatusCode.Forbidden
         };
@@ -1054,5 +1123,7 @@ public sealed class ClienteApi
         public Dictionary<string, string[]>? Errors { get; set; }
 
         public AsientoOcupado? AsientoOcupado { get; set; }
+
+        public SolicitudDePasaje? SolicitudEscrita { get; set; }
     }
 }

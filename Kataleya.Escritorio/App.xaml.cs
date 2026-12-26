@@ -25,6 +25,9 @@ public partial class App : Application
                     .GuardarTemaAsync(cuenta.Id, elegido);
             }
         };
+        // Punto 47: los registros diferidos escritos sin conexión se envían al volver el internet
+        // o cuando inicia sesión un Administrador.
+        servicios.GetRequiredService<EnvioDeDiferidos>().Iniciar();
         _shell = servicios.GetRequiredService<AppShell>();
     }
 

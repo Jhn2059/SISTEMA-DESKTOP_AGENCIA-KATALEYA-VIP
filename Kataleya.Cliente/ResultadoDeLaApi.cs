@@ -23,6 +23,18 @@ public class ResultadoDeLaApi
     /// </summary>
     public DateTime? DesdeCopiaLocal { get; init; }
 
+    /// <summary>
+    /// Punto 47: si los datos vienen de la copia local porque no hubo conexión, el código del
+    /// corte (CON-01 o CON-02); la consulta se da por buena, pero se sabe que fue sin conexión.
+    /// </summary>
+    public string? CodigoDeErrorDeConexion { get; init; }
+
+    /// <summary>
+    /// Punto 38: lo escrito en un registro diferido sellado que la Web API no pudo registrar
+    /// (número repetido, asiento ocupado…), para corregirlo en «Por resolver».
+    /// </summary>
+    public SolicitudDePasaje? SolicitudEscrita { get; init; }
+
     public bool Exito =>
         SolicitudExitosa &&
         !SesionExpirada &&

@@ -21,6 +21,8 @@ public sealed class BarraSuperiorMovil : ContentView
 
     public BarraSuperiorMovil()
     {
+        Loaded += AlCargar;
+        Unloaded += AlDescargar;
         _rol.SetDynamicResource(Label.TextColorProperty, "TextoSuave");
         _sede.SetDynamicResource(Label.TextColorProperty, "TextoSuave");
         _nombre.SetDynamicResource(Label.TextColorProperty, "Texto");
@@ -94,10 +96,31 @@ public sealed class BarraSuperiorMovil : ContentView
         _rol.Text = cuenta?.Rol ?? string.Empty;
         _sede.Text = string.IsNullOrWhiteSpace(cuenta?.Sede) ? string.Empty : $"Sede: {cuenta.Sede}";
 
+        PintarInterruptor();
+    }
+
+    // Solo escucha el cambio de tema mientras su pantalla está abierta: antes quedaba suscrita
+    // para siempre al servicio del tema y cada pantalla cerrada seguía viva en la memoria, por lo
+    // que el celular se volvía más lento al cambiar de tema y de pantalla.
+    private void AlCargar(object? remitente, EventArgs argumentos)
+    {
+        if (ServiciosMovil.Proveedor is null)
+        {
+            return;
+        }
+
         var tema = ServiciosMovil.Obtener<TemaServicio>();
         tema.TemaCambiado -= AlCambiarTema;
         tema.TemaCambiado += AlCambiarTema;
         PintarInterruptor();
+    }
+
+    private void AlDescargar(object? remitente, EventArgs argumentos)
+    {
+        if (ServiciosMovil.Proveedor is not null)
+        {
+            ServiciosMovil.Obtener<TemaServicio>().TemaCambiado -= AlCambiarTema;
+        }
     }
 
     private void AlCambiarTema(object? remitente, EventArgs argumentos) => PintarInterruptor();

@@ -183,7 +183,7 @@ public sealed class ServicioReservasYVentas
 
         await ValidarDestinosDelPasajeAsync(viaje);
 
-        var importe = await ObtenerImporteAsync(unidad);
+        var importe = await ObtenerImporteAsync(unidad, solicitud.ImporteAcordado);
         var pagos = PagosDe(solicitud.Pagos);
 
         var pasaje = new Pasaje(
@@ -331,7 +331,7 @@ public sealed class ServicioReservasYVentas
 
         await ValidarDestinosDelPasajeAsync(viaje);
 
-        var importe = await ObtenerImporteAsync(unidad);
+        var importe = await ObtenerImporteAsync(unidad, solicitud.ImporteAcordado);
         var pasaje = new Pasaje(
             unidad,
             solicitud,
@@ -953,7 +953,29 @@ public sealed class ServicioReservasYVentas
             })));
     }
 
-    private async Task<decimal> ObtenerImporteAsync(UnidadDeSalida unidad)
+    private const decimal ImporteMaximo = 999999.99m; // numeric(8, 2) en la base
+
+    // La tarifa vigente sigue siendo obligatoria (VAL-01); el monto escrito la reemplaza.
+    private async Task<decimal> ObtenerImporteAsync(UnidadDeSalida unidad, decimal? acordado)
+    {
+        var tarifa = await ObtenerTarifaAsync(unidad);
+
+        if (acordado is not decimal monto)
+        {
+            return tarifa;
+        }
+
+        if (monto <= 0 || monto > ImporteMaximo || decimal.Round(monto, 2) != monto)
+        {
+            throw new ReglaDeNegocioException(
+                "Escriba un monto total mayor que cero y con hasta dos decimales.",
+                "importe");
+        }
+
+        return monto;
+    }
+
+    private async Task<decimal> ObtenerTarifaAsync(UnidadDeSalida unidad)
     {
         var fecha = ZonaHorariaLima.FechaLocal(unidad.FechaHoraSalida);
         var sentido = unidad.Sentido

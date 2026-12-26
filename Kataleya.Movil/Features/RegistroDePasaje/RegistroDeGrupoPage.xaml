@@ -619,17 +619,8 @@
                     <Button ImageSource="{AppThemeBinding Light=icono_cerrar_claro.png, Dark=icono_cerrar_oscuro.png}" ContentLayout="Left,8" Text="Cancelar" Command="{Binding CancelarRegistroCommand}" Style="{StaticResource BotonContornoMovil}"/>
                 </VerticalStackLayout>
                 <VerticalStackLayout Spacing="10" IsVisible="{Binding EsPaso2}">
-                    <!-- El celular no imprime (IH-07): «Registrar grupo». -->
-                    <Button Text="Registrar grupo" ImageSource="icono_boleto_blanco.png" ContentLayout="Left,8" Command="{Binding RegistrarGrupoCommand}" IsEnabled="{Binding PuedeRegistrar}" Style="{StaticResource BotonPrimarioMovil}">
-                        <Button.Triggers>
-                            <DataTrigger TargetType="Button" Binding="{Binding EsVenta}" Value="False">
-                                <Setter Property="Text" Value="Registrar reserva del grupo"/>
-                            </DataTrigger>
-                            <DataTrigger TargetType="Button" Binding="{Binding EsModificacion}" Value="True">
-                                <Setter Property="Text" Value="Guardar cambios del grupo"/>
-                            </DataTrigger>
-                        </Button.Triggers>
-                    </Button>
+                    <!-- «e imprimir boleto» solo si el celular tiene una impresora Bluetooth elegida. -->
+                    <Button Text="{Binding TextoBotonRegistrar}" ImageSource="icono_boleto_blanco.png" ContentLayout="Left,8" Command="{Binding RegistrarGrupoCommand}" IsEnabled="{Binding PuedeRegistrar}" Style="{StaticResource BotonPrimarioMovil}"/>
                     <Button Text="Guardar reserva" ImageSource="{AppThemeBinding Light=icono_check_claro.png, Dark=icono_check_oscuro.png}" ContentLayout="Left,8" Command="{Binding GuardarReservaDelGrupoCommand}" IsEnabled="{Binding PuedeRegistrar}" IsVisible="{Binding NoEsModificacion}" Style="{StaticResource BotonContornoMovil}"/>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                         <Button Text="Volver" ImageSource="{AppThemeBinding Light=icono_chevron_izquierda_claro.png, Dark=icono_chevron_izquierda_oscuro.png}" ContentLayout="Left,8" Command="{Binding PasoAnteriorCommand}" Style="{StaticResource BotonContornoMovil}"/>

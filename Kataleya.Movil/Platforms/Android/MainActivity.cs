@@ -26,6 +26,31 @@ public class MainActivity : MauiAppCompatActivity
             aplicacion.RequestedThemeChanged += (_, argumentos) => AjustarBarrasDelSistema(argumentos.RequestedTheme);
             AjustarBarrasDelSistema(aplicacion.RequestedTheme);
         }
+
+        if (Kataleya.Escritorio.Servicios.TemaServicio.Actual is { } tema)
+        {
+            tema.TemaCambiado += (_, _) => PintarFondoDeLaVentana(tema);
+            PintarFondoDeLaVentana(tema);
+        }
+    }
+
+    // El fondo de la ventana quedaba con el color de la pantalla de carga (casi negro). Al cambiar
+    // de pantalla, mientras se dibujaba la nueva, se veía ese fondo y la pantalla se oscurecía un
+    // momento, sobre todo en el tema claro. Ahora es el «Fondo» del tema elegido.
+    private void PintarFondoDeLaVentana(Kataleya.Escritorio.Servicios.TemaServicio tema)
+    {
+        if (Window is null)
+        {
+            return;
+        }
+
+        var fondo = tema.ColorDe("Fondo");
+        Window.SetBackgroundDrawable(new Android.Graphics.Drawables.ColorDrawable(
+            Android.Graphics.Color.Argb(
+                (int)(fondo.Alpha * 255),
+                (int)(fondo.Red * 255),
+                (int)(fondo.Green * 255),
+                (int)(fondo.Blue * 255))));
     }
 
     private void AjustarBarrasDelSistema(AppTheme tema)

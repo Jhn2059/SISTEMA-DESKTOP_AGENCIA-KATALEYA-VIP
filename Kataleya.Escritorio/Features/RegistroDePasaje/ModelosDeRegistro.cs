@@ -98,6 +98,22 @@ public sealed class UnidadEnMapa
     public string Texto =>
         $"Unidad {Datos.Numero} · {MinusculaInicial(Datos.TipoVehiculoNombre)}";
 
+    // Para la lista de unidades disponibles del registro.
+    public string Titulo => $"Unidad {Datos.Numero}";
+
+    public string Vehiculo => Datos.TipoVehiculoNombre;
+
+    public int Ocupados => Datos.Asientos.Count(asiento => asiento.Ocupado);
+
+    public int Libres => Datos.CantidadAsientos - Ocupados;
+
+    public string TextoOcupacion =>
+        $"{Datos.TipoVehiculoNombre} · {Libres} de {Datos.CantidadAsientos} asientos libres";
+
+    // Solo se elimina una unidad ya abierta (Id > 0) y sin pasajeros. La Web API además
+    // revisa los pasajes anulados y que la salida no haya pasado.
+    public bool SePuedeEliminar => Id > 0 && Ocupados == 0;
+
     private static string MinusculaInicial(string? texto) =>
         string.IsNullOrEmpty(texto) ? string.Empty : char.ToLowerInvariant(texto[0]) + texto[1..];
 

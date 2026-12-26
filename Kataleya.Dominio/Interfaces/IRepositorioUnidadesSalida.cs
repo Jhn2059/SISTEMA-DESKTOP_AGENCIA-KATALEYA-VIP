@@ -22,5 +22,8 @@ public interface IRepositorioUnidadesSalida
 
     Task EliminarAsync(long id);
 
+    /// <summary>Borra la unidad solo si ningún pasaje la usa (ni anulado); dice si la borró.</summary>
+    Task<bool> EliminarSinPasajesAsync(long id);
+
     Task<int> ContarAsientosOcupadosAsync(long unidadDeSalidaId);
 }

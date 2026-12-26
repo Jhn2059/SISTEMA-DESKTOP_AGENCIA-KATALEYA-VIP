@@ -489,6 +489,84 @@ public sealed class ClienteApiPruebas
         Assert.NotNull(cliente);
     }
 
+    // Punto 47: sin conexión, «Registro diferido» usa la copia de lo último consultado.
+    [Fact]
+    public async Task Sin_conexion_responde_con_la_copia_de_lo_ultimo_consultado()
+    {
+        var manejador = new ManejadorFalso();
+        var cliente = CrearCliente(manejador, reintentos: 1);
+        await IniciarSesionDeAdministradorAsync(manejador, cliente);
+
+        manejador.Encolar(HttpStatusCode.OK, """[{"id":2,"nombre":"Auto","cantidadDeAsientos":4}]""");
+        var enLinea = await cliente.ObtenerTiposDeVehiculoAsync();
+
+        manejador.CortarConexion().CortarConexion();
+        var sinConexion = await cliente.ObtenerTiposDeVehiculoAsync();
+
+        Assert.True(enLinea.Exito);
+        Assert.Null(enLinea.CodigoDeErrorDeConexion);
+        Assert.True(sinConexion.Exito);
+        Assert.Equal("CON-02", sinConexion.CodigoDeErrorDeConexion);
+        Assert.NotNull(sinConexion.DesdeCopiaLocal);
+        Assert.Equal("Auto", Assert.Single(sinConexion.Datos!).Nombre);
+    }
+
+    [Fact]
+    public async Task Sin_conexion_las_unidades_de_una_salida_no_consultada_no_se_inventan()
+    {
+        var manejador = new ManejadorFalso();
+        var cliente = CrearCliente(manejador, reintentos: 1);
+        await IniciarSesionDeAdministradorAsync(manejador, cliente);
+
+        manejador.Encolar(HttpStatusCode.OK, """[{"id":2,"nombre":"Auto","cantidadDeAsientos":4}]""");
+        await cliente.ObtenerTiposDeVehiculoAsync();
+        manejador.Encolar(HttpStatusCode.OK, """[{"id":31,"numero":1,"cantidadAsientos":4,"asientos":[]}]""");
+        await cliente.ObtenerAsientosAsync(Sentido.IcaHuancayo, new DateTime(2026, 12, 16, 10, 0, 0));
+
+        manejador.CortarConexion().CortarConexion();
+        var consultada = await cliente.ObtenerAsientosAsync(Sentido.IcaHuancayo, new DateTime(2026, 12, 16, 10, 0, 0));
+        manejador.CortarConexion().CortarConexion();
+        var nueva = await cliente.ObtenerAsientosAsync(Sentido.IcaHuancayo, new DateTime(2026, 12, 16, 13, 0, 0));
+
+        Assert.True(consultada.Exito);
+        Assert.Equal(31, Assert.Single(consultada.Datos!).Id);
+        Assert.False(nueva.Exito);
+        Assert.Equal("CON-02", nueva.CodigoDeError);
+    }
+
+    [Fact]
+    public async Task Sin_sesion_no_se_usa_la_copia_de_consultas()
+    {
+        var manejador = new ManejadorFalso();
+        var cliente = CrearCliente(manejador, reintentos: 1);
+        await IniciarSesionDeAdministradorAsync(manejador, cliente);
+        manejador.Encolar(HttpStatusCode.OK, """[{"id":2,"nombre":"Auto","cantidadDeAsientos":4}]""");
+        await cliente.ObtenerTiposDeVehiculoAsync();
+
+        cliente.CerrarSesion();
+        manejador.CortarConexion().CortarConexion();
+        var resultado = await cliente.ObtenerTiposDeVehiculoAsync();
+
+        Assert.False(resultado.Exito);
+        Assert.Equal("CON-02", resultado.CodigoDeError);
+    }
+
+    private static async Task IniciarSesionDeAdministradorAsync(ManejadorFalso manejador, ClienteApi cliente)
+    {
+        var vence = DateTime.Now.AddHours(24).ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        manejador.Encolar(
+            HttpStatusCode.OK,
+            $$"""{"cuenta":{"id":1,"nombrePersona":"Admin","nombreUsuario":"admin01","rol":"Administrador","sede":"Huancayo"},"llave":"llave-de-prueba","vencimientoDeLlave":"{{vence}}"}""");
+        manejador.Encolar(HttpStatusCode.OK, "[]");
+
+        var sesionIniciada = false;
+        cliente.SesionIniciada += (_, _) => sesionIniciada = true;
+        await cliente.IniciarSesionAsync("admin01", "Clave1234");
+
+        Assert.True(cliente.SesionActiva);
+        Assert.True(sesionIniciada);
+    }
+
     private static ClienteApi CrearCliente(ManejadorFalso manejador, int reintentos = 3)
     {
         var http = new HttpClient(manejador)

@@ -6,6 +6,10 @@
     Los modelos de vista y servicios que no dependen de Windows se comparten con
     Kataleya.Escritorio enlazando sus archivos: no se duplica la lógica.
   -->
+  <PropertyGroup Condition="'$(KataleyaApiLocal)' == 'true'">
+    <!-- Solo pruebas con el celular por USB contra la Web API local (ver ConfiguracionMovil). -->
+    <DefineConstants>$(DefineConstants);KATALEYA_API_LOCAL</DefineConstants>
+  </PropertyGroup>
   <PropertyGroup>
     <TargetFrameworks>net10.0-android</TargetFrameworks>
     <OutputType>Exe</OutputType>
@@ -35,7 +39,8 @@
     <MauiXaml Include="..\Kataleya.Escritorio\Resources\Styles\Iconos.xaml" Link="Resources\Styles\Iconos.xaml" />
   </ItemGroup>
 
-  <!-- Código compartido con la laptop (sin impresión, sin barra lateral ni navegación de escritorio). -->
+  <!-- Código compartido con la laptop (sin barra lateral ni navegación de escritorio). El boleto
+       ESC/POS es el mismo; en el celular se envía a una impresora térmica Bluetooth. -->
   <ItemGroup>
     <Compile Include="..\Kataleya.Escritorio\Features\**\*ViewModel*.cs" Link="Compartido\Features\%(RecursiveDir)%(Filename)%(Extension)" />
     <Compile Include="..\Kataleya.Escritorio\Features\**\Modelos*.cs" Link="Compartido\Features\%(RecursiveDir)%(Filename)%(Extension)" />
@@ -43,11 +48,17 @@
     <Compile Include="..\Kataleya.Escritorio\Features\GestionDeUsuarios\CuentaEnLista.cs" Link="Compartido\Features\GestionDeUsuarios\CuentaEnLista.cs" />
     <Compile Include="..\Kataleya.Escritorio\Servicios\IDialogos.cs" Link="Compartido\Servicios\IDialogos.cs" />
     <Compile Include="..\Kataleya.Escritorio\Servicios\INavegacion.cs" Link="Compartido\Servicios\INavegacion.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Servicios\IColaDeDiferidos.cs" Link="Compartido\Servicios\IColaDeDiferidos.cs" />
     <Compile Include="..\Kataleya.Escritorio\Servicios\MensajesComunes.cs" Link="Compartido\Servicios\MensajesComunes.cs" />
     <Compile Include="..\Kataleya.Escritorio\Servicios\MenuDeCuenta.cs" Link="Compartido\Servicios\MenuDeCuenta.cs" />
     <Compile Include="..\Kataleya.Escritorio\Servicios\TemaServicio.cs" Link="Compartido\Servicios\TemaServicio.cs" />
     <Compile Include="..\Kataleya.Escritorio\Servicios\Impresion\IImpresionDeBoletos.cs" Link="Compartido\Servicios\Impresion\IImpresionDeBoletos.cs" />
     <Compile Include="..\Kataleya.Escritorio\Servicios\Impresion\ConfiguracionDeImpresora.cs" Link="Compartido\Servicios\Impresion\ConfiguracionDeImpresora.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Servicios\Impresion\IImpresora.cs" Link="Compartido\Servicios\Impresion\IImpresora.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Servicios\Impresion\ServicioImpresion.cs" Link="Compartido\Servicios\Impresion\ServicioImpresion.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Servicios\Impresion\BoletoEscPos.cs" Link="Compartido\Servicios\Impresion\BoletoEscPos.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Servicios\Impresion\NumeroEnLetras.cs" Link="Compartido\Servicios\Impresion\NumeroEnLetras.cs" />
+    <EmbeddedResource Include="..\Kataleya.Escritorio\Resources\Boleto\logo_boleto.bin" Link="Compartido\Resources\Boleto\logo_boleto.bin" LogicalName="Kataleya.Escritorio.Resources.Boleto.logo_boleto.bin" />
     <Compile Include="..\Kataleya.Escritorio\Components\Common\Dialogo.cs" Link="Compartido\Components\Dialogo.cs" />
     <Compile Include="..\Kataleya.Escritorio\Components\Layout\LienzoEscalado.cs" Link="Compartido\Components\LienzoEscalado.cs" />
     <Compile Include="..\Kataleya.Escritorio\UIHelpers\BarraDeTitulo.cs" Link="Compartido\UIHelpers\BarraDeTitulo.cs" />

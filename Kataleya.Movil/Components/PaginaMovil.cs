@@ -10,6 +10,7 @@ public class PaginaMovil : ContentPage
     public PaginaMovil()
     {
         Shell.SetNavBarIsVisible(this, false);
+        Shell.SetTabBarIsVisible(this, false);
         SetDynamicResource(BackgroundColorProperty, "Fondo");
     }
 

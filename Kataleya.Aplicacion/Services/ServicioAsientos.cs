@@ -11,6 +11,7 @@ namespace Kataleya.Aplicacion.Services;
 public sealed class ServicioAsientos
 {
     private const string OperacionAbrirUnidad = "Abrir unidad de salida";
+    private const string OperacionEliminarUnidad = "Eliminar unidad de salida";
 
     private readonly IRepositorioUnidadesSalida _unidades;
     private readonly IRepositorioParametros _parametros;
@@ -137,6 +138,56 @@ public sealed class ServicioAsientos
             unidad.AbiertaPor);
     }
 
+    /// <summary>
+    /// Elimina una unidad individual que se abrió de más: solo si su salida no pasó y ningún
+    /// pasaje la usa (tampoco uno anulado, que se conserva en el historial con su unidad).
+    /// Las unidades de un grupo se quitan desde el grupo.
+    /// </summary>
+    public async Task EliminarUnidadAsync(long id)
+    {
+        if (await YaSeRegistroAsync())
+        {
+            return; // reintento de una eliminación que ya se hizo
+        }
+
+        var unidad = await _unidades.BuscarAsync(id)
+            ?? throw new ReglaDeNegocioException(
+                "Esa unidad ya no existe. Se actualizó la lista de unidades.",
+                "unidadDeSalidaId");
+
+        if (unidad.GrupoId is not null)
+        {
+            throw new ReglaDeNegocioException(
+                $"La Unidad {unidad.Numero} es de un grupo: se quita desde el detalle del grupo.",
+                "unidadDeSalidaId");
+        }
+
+        if (unidad.FechaHoraSalida <= _reloj.Ahora)
+        {
+            throw new ReglaDeNegocioException(
+                $"La salida de la Unidad {unidad.Numero} ya pasó; no se puede eliminar.",
+                "unidadDeSalidaId");
+        }
+
+        await _unidadDeTrabajo.EjecutarEnTransaccionAsync(async () =>
+        {
+            if (!await _unidades.EliminarSinPasajesAsync(id))
+            {
+                throw new ReglaDeNegocioException(
+                    $"No se puede eliminar la Unidad {unidad.Numero}: tiene pasajes registrados " +
+                    "(también cuentan los anulados).",
+                    "unidadDeSalidaId");
+            }
+
+            await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
+                OperacionEliminarUnidad,
+                null,
+                null,
+                JsonSerializer.Serialize(Guardado(unidad, id)),
+                null));
+        });
+    }
+
     private Usuario Actor =>
         _contexto.Usuario
         ?? throw new InvalidOperationException("No se encontró el usuario de la sesión.");
@@ -148,7 +199,16 @@ public sealed class ServicioAsientos
 
     private async Task RegistrarBitacoraAsync(UnidadDeSalida unidad, long id)
     {
-        var guardado = new UnidadDeSalidaGuardada(
+        await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
+            OperacionAbrirUnidad,
+            null,
+            null,
+            null,
+            JsonSerializer.Serialize(Guardado(unidad, id))));
+    }
+
+    private static UnidadDeSalidaGuardada Guardado(UnidadDeSalida unidad, long id) =>
+        new(
             id,
             unidad.Numero,
             unidad.GrupoId,
@@ -160,12 +220,4 @@ public sealed class ServicioAsientos
             unidad.Estado,
             unidad.AbiertaPorId,
             unidad.AbiertaPor);
-
-        await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
-            OperacionAbrirUnidad,
-            null,
-            null,
-            null,
-            JsonSerializer.Serialize(guardado)));
-    }
 }

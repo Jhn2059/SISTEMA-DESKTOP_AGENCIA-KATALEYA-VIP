@@ -712,20 +712,17 @@
                                         TextColor="{DynamicResource Texto}" />
 
                                     <VerticalStackLayout Spacing="6" Margin="0,16,0,0">
-                                        <Label Text="Importe (tarifa vigente de esa fecha)" Style="{StaticResource EtiquetaDeCampo}" />
+                                        <Label Text="Monto total del pasaje (S/)" Style="{StaticResource EtiquetaDeCampo}" />
                                         <Border
                                             HeightRequest="36"
-                                            BackgroundColor="{DynamicResource SuperficieActiva}"
                                             Stroke="{DynamicResource BordeControl}"
                                             StrokeThickness="1"
                                             StrokeShape="RoundRectangle 6"
                                             Padding="12,0">
-                                            <Label
-                                                Text="{Binding TextoResumenCobro}"
-                                                FontFamily="InterSemiBold"
-                                                FontSize="15"
-                                                TextColor="{DynamicResource Texto}"
-                                                VerticalOptions="Center" />
+                                            <Entry
+                                                Text="{Binding MontoTotal}"
+                                                Placeholder="S/ 0.00"
+                                                Keyboard="Numeric" />
                                         </Border>
                                     </VerticalStackLayout>
 
@@ -800,6 +797,30 @@
                         BorderWidth="1"
                         CornerRadius="6"
                         Padding="16,0" />
+                    <!-- Punto 47 (IU-P07 sin conexión): «Por enviar» y «Por resolver». -->
+                    <Label
+                        x:Name="TextoDeLaCola"
+                        Grid.Column="1"
+                        Margin="16,0,16,0"
+                        VerticalOptions="Center"
+                        FontFamily="InterRegular"
+                        FontSize="14"
+                        LineBreakMode="TailTruncation"
+                        MaxLines="2"
+                        TextColor="{DynamicResource TextoSuave}"
+                        Text="{Binding TextoDeLaCola}"
+                        IsVisible="{Binding HayTextoDeLaCola}" />
+                    <!-- Mientras se registra (sin conexión el intento puede tardar unos segundos). -->
+                    <ActivityIndicator
+                        Grid.Column="1"
+                        HorizontalOptions="End"
+                        VerticalOptions="Center"
+                        Margin="0,0,16,0"
+                        WidthRequest="16"
+                        HeightRequest="16"
+                        Color="{DynamicResource BotonPrimario}"
+                        IsRunning="{Binding EstaCargando}"
+                        IsVisible="{Binding EstaCargando}" />
                     <Button
                         Grid.Column="2"
                         Text="Registrar pasaje diferido"

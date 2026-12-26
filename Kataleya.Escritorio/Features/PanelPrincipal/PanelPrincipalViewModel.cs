@@ -19,7 +19,11 @@ public partial class PanelPrincipalViewModel : ObservableObject
     private readonly INavegacion _navegacion;
     private readonly TemaServicio _tema;
     // Nulo en el celular, que no imprime (IH-07).
-    private readonly IImpresionDeBoletos? _impresion;
+    private readonly IImpresionDeBoletos? _impresionDelEquipo;
+
+    // La impresión del equipo, solo si está lista para usarse: en la laptop siempre; en el
+    // celular, cuando se eligió una impresora Bluetooth (si no, se comporta como antes, sin imprimir).
+    private IImpresionDeBoletos? Impresion => _impresionDelEquipo is { EstaDisponible: true } ? _impresionDelEquipo : null;
     private readonly SemaphoreSlim _turnoDeCarga = new(1, 1);
 
     [ObservableProperty]
@@ -80,7 +84,7 @@ public partial class PanelPrincipalViewModel : ObservableObject
         _cliente = cliente ?? throw new ArgumentNullException(nameof(cliente));
         _navegacion = navegacion ?? throw new ArgumentNullException(nameof(navegacion));
         _tema = tema ?? throw new ArgumentNullException(nameof(tema));
-        _impresion = impresion;
+        _impresionDelEquipo = impresion;
     }
 
     public ObservableCollection<FilaDeHorario> Horarios { get; } = [];
@@ -276,7 +280,7 @@ public partial class PanelPrincipalViewModel : ObservableObject
 
     private void ActualizarAvisoDeImpresora()
     {
-        if (_impresion is null)
+        if (Impresion is null)
         {
             // El celular no imprime: no sale IMP-03 (punto 27).
             TieneAvisoDeImpresora = false;
@@ -286,7 +290,7 @@ public partial class PanelPrincipalViewModel : ObservableObject
         var elegida = ConfiguracionDeImpresora.Leer().NombreImpresora;
         TieneAvisoDeImpresora =
             string.IsNullOrWhiteSpace(elegida) ||
-            !_impresion.ListarImpresoras().Contains(elegida, StringComparer.OrdinalIgnoreCase);
+            !Impresion.ListarImpresoras().Contains(elegida, StringComparer.OrdinalIgnoreCase);
     }
 
     private async Task ActualizarAvisoDeCopiaAsync()
