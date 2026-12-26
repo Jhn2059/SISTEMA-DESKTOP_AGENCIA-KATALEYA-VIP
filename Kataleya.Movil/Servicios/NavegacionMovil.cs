@@ -1,4 +1,4 @@
-using Kataleya.Escritorio.Servicios;
+﻿using Kataleya.Escritorio.Servicios;
 using Kataleya.Movil.Features.Bitacora;
 using Kataleya.Movil.Features.Configuracion;
 using Kataleya.Movil.Features.CuadreDeVentas;
@@ -12,9 +12,10 @@ using Microsoft.Extensions.DependencyInjection;
 namespace Kataleya.Movil.Servicios;
 
 /// <summary>
-/// Navegación del celular (Figura 94): el inicio de sesión es la raíz y encima va una sola
-/// pantalla de la barra inferior (Panel, Registrar, Pasajes, Cuadre o una de «Más opciones»);
-/// el detalle del pasaje se abre encima de la lista y «atrás» vuelve a ella.
+/// Navegación del celular (Figura 94): primero el inicio de sesión; después, los módulos de la
+/// barra inferior (Panel, Registrar, Pasajes, Cuadre o uno de «Más opciones»), que se cambian
+/// como pestañas, al instante y sin animación (ver <see cref="AppShell"/>). El detalle del pasaje
+/// se abre encima del módulo y «atrás» vuelve a él.
 /// </summary>
 public sealed class NavegacionMovil : INavegacion
 {
@@ -25,9 +26,11 @@ public sealed class NavegacionMovil : INavegacion
 
     private static INavigation Pila => Shell.Current.Navigation;
 
+    private static AppShell Contenedor => (AppShell)Shell.Current;
+
     public Task IrAlPanelAsync() => IrAPrincipalAsync<PanelPrincipalPage>();
 
-    public Task IrAlInicioDeSesionAsync() => Pila.PopToRootAsync(false);
+    public Task IrAlInicioDeSesionAsync() => Contenedor.VolverAlInicioDeSesionAsync();
 
     // En el celular, las cuentas de usuario son una pestaña de Configuración.
     public Task IrAGestionDeUsuariosAsync() => IrAPrincipalAsync<ConfiguracionPage>();
@@ -66,21 +69,6 @@ public sealed class NavegacionMovil : INavegacion
     public Task CerrarModalAsync() =>
         Pila.ModalStack.Count > 0 ? Pila.PopModalAsync() : Task.CompletedTask;
 
-    private async Task IrAPrincipalAsync<TPagina>() where TPagina : Page
-    {
-        var pila = Pila.NavigationStack;
-        if (pila.Count == 2 && pila[1] is TPagina)
-        {
-            return; // ya está en esa pantalla
-        }
-
-        var pagina = _servicios.GetRequiredService<TPagina>();
-        await Pila.PushAsync(pagina, false);
-
-        // Cambia la pantalla principal como una pestaña: quedan solo el inicio de sesión y la nueva.
-        foreach (var anterior in Pila.NavigationStack.Skip(1).Where(p => !ReferenceEquals(p, pagina)).ToList())
-        {
-            Pila.RemovePage(anterior);
-        }
-    }
+    private static Task IrAPrincipalAsync<TPagina>() where TPagina : Page =>
+        Contenedor.MostrarModuloAsync(typeof(TPagina));
 }

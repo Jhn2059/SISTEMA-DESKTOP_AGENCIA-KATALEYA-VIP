@@ -20,7 +20,11 @@ public partial class DetalleDePasajeViewModel : ObservableObject
     private readonly INavegacion _navegacion;
     private readonly TemaServicio _tema;
     // Nulo en el celular, que no imprime (IH-07).
-    private readonly IImpresionDeBoletos? _impresion;
+    private readonly IImpresionDeBoletos? _impresionDelEquipo;
+
+    // La impresión del equipo, solo si está lista para usarse: en la laptop siempre; en el
+    // celular, cuando se eligió una impresora Bluetooth (si no, se comporta como antes, sin imprimir).
+    private IImpresionDeBoletos? Impresion => _impresionDelEquipo is { EstaDisponible: true } ? _impresionDelEquipo : null;
     private readonly SemaphoreSlim _turnoDeCarga = new(1, 1);
 
     [ObservableProperty]
@@ -239,7 +243,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
         _cliente = cliente ?? throw new ArgumentNullException(nameof(cliente));
         _navegacion = navegacion ?? throw new ArgumentNullException(nameof(navegacion));
         _tema = tema ?? throw new ArgumentNullException(nameof(tema));
-        _impresion = impresion;
+        _impresionDelEquipo = impresion;
     }
 
     public ObservableCollection<FilaDePago> Pagos { get; } = [];
@@ -380,9 +384,9 @@ public partial class DetalleDePasajeViewModel : ObservableObject
 
     // Punto 29: «Imprimir boleto» imprime el que todavía no se imprimió; después, «Reimprimir».
     /// <summary>La laptop imprime; el celular no (punto 27).</summary>
-    public bool ImprimeEnEsteEquipo => _impresion is not null;
+    public bool ImprimeEnEsteEquipo => Impresion is not null;
 
-    public bool NoImprimeEnEsteEquipo => _impresion is null;
+    public bool NoImprimeEnEsteEquipo => Impresion is null;
 
     public bool PuedeImprimir =>
         ImprimeEnEsteEquipo &&
@@ -846,7 +850,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
                 (resultado.Datos.Boleto is { Numero.Length: > 0 } || EsGrupo))
             {
                 boletoPorImprimir = resultado.Datos.Boleto?.Numero ?? string.Empty;
-                MensajeDeExito = _impresion is null
+                MensajeDeExito = Impresion is null
                     ? "Pago registrado. El pasaje quedó Pagado; el boleto se imprime desde la laptop de la agencia."
                     : "Pago registrado. El pasaje quedó Pagado.";
             }
@@ -861,7 +865,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
         }
 
         // Al quedar pagado se emite el boleto y se imprime, como en la venta (CDU-05).
-        if (boletoPorImprimir is not null && _impresion is not null)
+        if (boletoPorImprimir is not null && Impresion is not null)
         {
             var falla = await ImprimirAsync();
             if (!string.IsNullOrEmpty(falla))
@@ -1095,7 +1099,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
     {
         ResultadoDeImpresion impresion;
 
-        if (_impresion is null)
+        if (Impresion is null)
         {
             return "El boleto se imprime desde la laptop de la agencia.";
         }
@@ -1108,11 +1112,11 @@ public partial class DetalleDePasajeViewModel : ObservableObject
             }
 
             Grupo.Boleto ??= BoletoDelGrupo;
-            impresion = await _impresion.ImprimirBoletoDelGrupoAsync(Grupo, conIntegrantes);
+            impresion = await Impresion.ImprimirBoletoDelGrupoAsync(Grupo, conIntegrantes);
         }
         else if (Pasaje?.Boleto is not null)
         {
-            impresion = await _impresion.ImprimirBoletoAsync(Pasaje);
+            impresion = await Impresion.ImprimirBoletoAsync(Pasaje);
         }
         else
         {

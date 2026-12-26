@@ -36,6 +36,54 @@ public partial class DetalleDePasajePage : PaginaMovil
     public void Preparar(long idPasaje, long? grupoId) =>
         _modelo.Preparar(idPasaje, grupoId);
 
+    private async void AlTocarImprimir(object? remitente, EventArgs argumentos)
+    {
+        if (_modelo.PuedeImprimir)
+        {
+            await MostrarResultadoAsync("No se pudo imprimir el boleto", await _modelo.ImprimirAsync());
+        }
+    }
+
+    private async void AlTocarReimprimir(object? remitente, EventArgs argumentos)
+    {
+        if (_modelo.PuedeReimprimir)
+        {
+            await MostrarResultadoAsync("No se pudo reimprimir el boleto", await _modelo.ImprimirAsync());
+        }
+    }
+
+    private async void AlTocarImprimirDelGrupo(object? remitente, EventArgs argumentos) =>
+        await MostrarResultadoAsync("No se pudo imprimir el boleto", await _modelo.ImprimirAsync());
+
+    private async void AlTocarImprimirConIntegrantes(object? remitente, EventArgs argumentos) =>
+        await MostrarResultadoAsync("No se pudo imprimir el boleto", await _modelo.ImprimirAsync(conIntegrantes: true));
+
+    // Como en la laptop: los errores con código («[IMP-01] …») llevan el código en el título.
+    private static async Task MostrarResultadoAsync(string tituloDeError, string mensaje)
+    {
+        if (string.IsNullOrWhiteSpace(mensaje))
+        {
+            return;
+        }
+
+        var fin = mensaje.StartsWith('[') ? mensaje.IndexOf(']') : -1;
+        if (fin is > 0 and < 12)
+        {
+            var codigo = mensaje[..(fin + 1)];
+            var cuerpo = mensaje[(fin + 1)..].TrimStart();
+            var titulo = codigo switch
+            {
+                "[IMP-01]" => "No se pudo imprimir el boleto",
+                "[IMP-02]" => "No se imprimió el boleto",
+                _ => tituloDeError
+            };
+            await Dialogo.MostrarErrorAsync($"{codigo} {titulo}", cuerpo);
+            return;
+        }
+
+        await Dialogo.MostrarErrorAsync(tituloDeError, mensaje);
+    }
+
     // IU-P05 anular: confirmación con el motivo obligatorio en el mismo diálogo.
     private async void AlTocarAnular(object? remitente, EventArgs argumentos)
     {

@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <ContentPage
+    x:Name="PaginaDeRegistro"
     x:Class="Kataleya.Escritorio.Features.RegistroDePasaje.RegistroDePasajePage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
@@ -808,8 +809,88 @@
                                             SelectedItem="{Binding UnidadSeleccionada}" />
                                     </Border>
 
+                                    <!-- Unidades ya abiertas en esta salida: se ven y se eliminan las que no tienen pasajeros. -->
+                                    <Grid Margin="0,10,0,0" ColumnDefinitions="*,Auto">
+                                        <Label
+                                            Text="{Binding TextoVerUnidades}"
+                                            FontFamily="InterSemiBold"
+                                            FontSize="13"
+                                            TextColor="{DynamicResource BotonPrimario}"
+                                            VerticalOptions="Center"
+                                            SemanticProperties.Description="Ver u ocultar las unidades disponibles">
+                                            <Label.GestureRecognizers>
+                                                <TapGestureRecognizer Command="{Binding AlternarUnidadesCommand}" />
+                                            </Label.GestureRecognizers>
+                                        </Label>
+                                        <Label
+                                            Grid.Column="1"
+                                            Text="Actualizar"
+                                            FontFamily="InterSemiBold"
+                                            FontSize="13"
+                                            TextColor="{DynamicResource BotonPrimario}"
+                                            VerticalOptions="Center"
+                                            SemanticProperties.Description="Actualizar la lista de unidades">
+                                            <Label.GestureRecognizers>
+                                                <TapGestureRecognizer Command="{Binding ActualizarUnidadesCommand}" />
+                                            </Label.GestureRecognizers>
+                                        </Label>
+                                    </Grid>
+
+                                    <VerticalStackLayout Margin="0,8,0,0" Spacing="6" IsVisible="{Binding MostrarUnidades}">
+                                        <Label
+                                            Text="Aún no hay unidades abiertas en esta salida."
+                                            FontSize="12"
+                                            TextColor="{DynamicResource TextoSuave}"
+                                            IsVisible="{Binding SinUnidadesAbiertas}" />
+                                        <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding UnidadesAbiertas}">
+                                            <BindableLayout.ItemTemplate>
+                                                <DataTemplate x:DataType="vm:UnidadEnMapa">
+                                                    <Border
+                                                        Padding="10,6"
+                                                        BackgroundColor="{DynamicResource Superficie}"
+                                                        Stroke="{DynamicResource Borde}"
+                                                        StrokeThickness="1"
+                                                        StrokeShape="RoundRectangle 8">
+                                                        <Grid ColumnDefinitions="*,36" ColumnSpacing="8">
+                                                            <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                                                <Label Text="{Binding Titulo}" FontFamily="InterSemiBold" FontSize="13" TextColor="{DynamicResource Texto}" />
+                                                                <Label Text="{Binding TextoOcupacion}" FontSize="12" TextColor="{DynamicResource TextoSuave}" />
+                                                            </VerticalStackLayout>
+                                                            <Border
+                                                                Grid.Column="1"
+                                                                WidthRequest="32"
+                                                                HeightRequest="32"
+                                                                BackgroundColor="{DynamicResource Superficie}"
+                                                                Stroke="{DynamicResource BordeControl}"
+                                                                StrokeThickness="1"
+                                                                StrokeShape="RoundRectangle 6"
+                                                                IsVisible="{Binding SePuedeEliminar}"
+                                                                SemanticProperties.Description="Eliminar unidad">
+                                                                <Border.GestureRecognizers>
+                                                                    <TapGestureRecognizer Command="{Binding Source={x:Reference PaginaDeRegistro}, Path=BindingContext.EliminarUnidadCommand}" CommandParameter="{Binding .}" />
+                                                                </Border.GestureRecognizers>
+                                                                <Path Data="{StaticResource IconoBasura}" WidthRequest="16" HeightRequest="16" Stroke="{DynamicResource Peligro}" HorizontalOptions="Center" VerticalOptions="Center" />
+                                                            </Border>
+                                                        </Grid>
+                                                    </Border>
+                                                </DataTemplate>
+                                            </BindableLayout.ItemTemplate>
+                                        </VerticalStackLayout>
+                                    </VerticalStackLayout>
+
+                                    <!-- Vehículo con que se abre la próxima unidad. -->
+                                    <Label Margin="0,14,0,0" Text="Vehículo de la nueva unidad" Style="{StaticResource EtiquetaDelRegistro}" />
+                                    <Border Margin="0,6,0,0" Style="{StaticResource CampoDelAsiento}" Padding="4,0">
+                                        <Picker
+                                            ItemsSource="{Binding TiposDeVehiculo}"
+                                            ItemDisplayBinding="{Binding Nombre}"
+                                            SelectedItem="{Binding TipoDeNuevaUnidad}"
+                                            SemanticProperties.Description="Vehículo de la nueva unidad" />
+                                    </Border>
+                                    <Label Margin="0,6,0,0" Text="{Binding TextoNuevaUnidad}" FontSize="12" TextColor="{DynamicResource TextoSuave}" />
+
                                     <Button
-                                        Margin="0,14,0,0"
+                                        Margin="0,10,0,0"
                                         Text="Abrir otra unidad"
                                         ImageSource="{AppThemeBinding Light=icono_mas_claro.png, Dark=icono_mas_oscuro.png}"
                                         ContentLayout="Left,8"
@@ -1122,7 +1203,16 @@
                                     </HorizontalStackLayout>
                                 </Grid>
 
-                                <Label Margin="0,16,0,0" Text="Medio de pago" Style="{StaticResource EtiquetaDelRegistro}" />
+                                <Label Margin="0,16,0,0" Text="Monto total del pasaje (S/)" Style="{StaticResource EtiquetaDelRegistro}" />
+                                <Border Margin="0,6,0,0" Style="{StaticResource CampoDelCobro}">
+                                    <Entry
+                                        Text="{Binding MontoTotal}"
+                                        Placeholder="S/ 0.00"
+                                        Keyboard="Numeric"
+                                        HeightRequest="36" />
+                                </Border>
+
+                                <Label Margin="0,14,0,0" Text="Medio de pago" Style="{StaticResource EtiquetaDelRegistro}" />
                                 <Border Margin="0,6,0,0" Style="{StaticResource CampoDelCobro}" Padding="4,0">
                                     <Picker
                                         ItemsSource="{Binding MediosDePago}"
@@ -1130,7 +1220,7 @@
                                         SelectedItem="{Binding MedioDePagoSeleccionado}" />
                                 </Border>
 
-                                <Label Margin="0,14,0,0" Text="Monto" Style="{StaticResource EtiquetaDelRegistro}" />
+                                <Label Margin="0,14,0,0" Text="Adelanto o pago (S/)" Style="{StaticResource EtiquetaDelRegistro}" />
                                 <Border Margin="0,6,0,0" Style="{StaticResource CampoDelCobro}">
                                     <Entry
                                         Text="{Binding MontoEfectivo}"

@@ -113,10 +113,19 @@ public partial class ConfiguracionViewModel : ObservableObject
     private string anchoDelPapel = "57 mm";
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AvisoDeImpresoraLista))]
+    [NotifyPropertyChangedFor(nameof(AvisoDeImpresoraConFalla))]
     private string mensajeDeLaImpresora = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(AvisoDeImpresoraLista))]
+    [NotifyPropertyChangedFor(nameof(AvisoDeImpresoraConFalla))]
     private bool impresoraLista = true;
+
+    // Celular: el aviso verde o rojo bajo la impresora.
+    public bool AvisoDeImpresoraLista => ImpresoraLista && MensajeDeLaImpresora.Length > 0;
+
+    public bool AvisoDeImpresoraConFalla => !ImpresoraLista && MensajeDeLaImpresora.Length > 0;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(NoProbandoImpresora))]
@@ -164,12 +173,12 @@ public partial class ConfiguracionViewModel : ObservableObject
 
     public bool SinImpresoras => Impresoras.Count == 0;
 
-    /// <summary>Vuelve a leer las impresoras instaladas y la elegida en esta laptop.</summary>
+    /// <summary>Vuelve a leer las impresoras del equipo (Windows o Bluetooth) y la elegida.</summary>
     public void CargarImpresoras()
     {
         if (_impresion is null)
         {
-            return; // el celular no tiene la pestaña «Equipo» (punto 27)
+            return;
         }
 
         var guardada = ConfiguracionDeImpresora.Leer();
@@ -193,11 +202,13 @@ public partial class ConfiguracionViewModel : ObservableObject
     // El Picker de Windows pone el valor en null mientras carga su lista: se conserva el anterior.
     partial void OnImpresoraChanged(string? oldValue, string? newValue)
     {
-        if (newValue is null && oldValue is not null && Impresoras.Contains(oldValue))
+        if (newValue is null && oldValue is not null && Impresoras.Contains(oldValue) && !_quitandoImpresora)
         {
             Impresora = oldValue;
         }
     }
+
+    private bool _quitandoImpresora;
 
     partial void OnAnchoDelPapelChanged(string? oldValue, string newValue)
     {
@@ -485,7 +496,19 @@ public partial class ConfiguracionViewModel : ObservableObject
 
         ConfiguracionElegida().Guardar();
         ImpresoraLista = true;
-        MensajeDeLaImpresora = $"La configuración de «{Impresora.Trim()}» se guardó en esta laptop.";
+        MensajeDeLaImpresora = $"La configuración de «{Impresora.Trim()}» se guardó en este equipo.";
+    }
+
+    /// <summary>Celular: deja de imprimir (sin impresora elegida, como antes).</summary>
+    [RelayCommand]
+    private void QuitarImpresora()
+    {
+        new ConfiguracionDeImpresora(string.Empty, AnchoDelPapel == "80 mm" ? AnchoDePapel.Mm80 : AnchoDePapel.Mm57).Guardar();
+        _quitandoImpresora = true;
+        Impresora = null;
+        _quitandoImpresora = false;
+        ImpresoraLista = true;
+        MensajeDeLaImpresora = "Este celular ya no imprime boletos. Elija una impresora para volver a imprimir.";
     }
 
     [RelayCommand(AllowConcurrentExecutions = false)]

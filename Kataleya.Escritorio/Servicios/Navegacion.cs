@@ -67,7 +67,7 @@ public sealed class Navegacion : INavegacion
         var pagina = _servicios.GetRequiredService<PanelPrincipalPage>();
         Preparar(pagina);
 
-        await Shell.Current.Navigation.PushAsync(pagina);
+        await EntrarAsync(pagina);
     }
 
     public Task IrAlInicioDeSesionAsync() =>
@@ -134,7 +134,47 @@ public sealed class Navegacion : INavegacion
 
         var pagina = _servicios.GetRequiredService<TPagina>();
         Preparar(pagina);
-        await Shell.Current.Navigation.PushAsync(pagina);
+        await EntrarAsync(pagina);
+    }
+
+    // Cambiar de módulo desde el menú lateral es como cambiar de pestaña: la animación de Windows
+    // (la pantalla que sube desde abajo) tardaba casi medio segundo y se sentía lenta. Ahora la
+    // pantalla cambia al instante y su contenido aparece con un fundido corto.
+    private const uint DuracionDelFundido = 120;
+
+    private static async Task EntrarAsync(ContentPage pagina)
+    {
+        var contenido = pagina.Content;
+        if (contenido is not null)
+        {
+            contenido.Opacity = 0;
+        }
+
+        try
+        {
+            await Shell.Current.Navigation.PushAsync(pagina, animated: false);
+        }
+        finally
+        {
+            await AparecerAsync(contenido);
+        }
+    }
+
+    private static async Task AparecerAsync(VisualElement? contenido)
+    {
+        if (contenido is null)
+        {
+            return;
+        }
+
+        contenido.AbortAnimation("FadeTo");
+        if (contenido.Opacity >= 1)
+        {
+            contenido.Opacity = 0;
+        }
+
+        await contenido.FadeToAsync(1, DuracionDelFundido, Easing.CubicOut);
+        contenido.Opacity = 1;
     }
 
     // Las pantallas navegan con su propia barra lateral: el botón «atrás» de Shell
@@ -151,9 +191,9 @@ public sealed class Navegacion : INavegacion
 
     /// <summary>
     /// Vuelve a una pantalla que ya está abierta más atrás (por ejemplo, de Registro diferido al
-    /// Panel principal). Las pantallas de en medio se quitan sin animación y solo se ve UNA
-    /// transición, igual de suave que al avanzar; antes se cerraban una por una, cada una con su
-    /// animación, y el regreso se veía pesado.
+    /// Panel principal). Las pantallas de en medio se quitan sin animación y solo se ve el mismo
+    /// fundido corto que al avanzar; antes se cerraban una por una, cada una con su animación, y
+    /// el regreso se veía pesado.
     /// </summary>
     private static async Task LlevarAlTopeAsync(Page pagina)
     {
@@ -174,7 +214,20 @@ public sealed class Navegacion : INavegacion
             }
         }
 
-        await navegacion.PopAsync(animated: true);
+        var contenido = (pagina as ContentPage)?.Content;
+        if (contenido is not null)
+        {
+            contenido.Opacity = 0;
+        }
+
+        try
+        {
+            await navegacion.PopAsync(animated: false);
+        }
+        finally
+        {
+            await AparecerAsync(contenido);
+        }
     }
 
     public Task VolverAsync() =>

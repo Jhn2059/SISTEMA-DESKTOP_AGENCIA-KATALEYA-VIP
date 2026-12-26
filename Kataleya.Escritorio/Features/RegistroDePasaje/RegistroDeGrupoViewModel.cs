@@ -23,7 +23,11 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
     private readonly INavegacion _navegacion;
     private readonly TemaServicio _tema;
     // Nulo en el celular, que no imprime (IH-07).
-    private readonly IImpresionDeBoletos? _impresion;
+    private readonly IImpresionDeBoletos? _impresionDelEquipo;
+
+    // La impresión del equipo, solo si está lista para usarse: en la laptop siempre; en el
+    // celular, cuando se eligió una impresora Bluetooth (si no, se comporta como antes, sin imprimir).
+    private IImpresionDeBoletos? Impresion => _impresionDelEquipo is { EstaDisponible: true } ? _impresionDelEquipo : null;
     private bool _catalogosCargados;
 
     public RegistroDeGrupoViewModel(
@@ -35,7 +39,7 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
         _cliente = cliente ?? throw new ArgumentNullException(nameof(cliente));
         _navegacion = navegacion ?? throw new ArgumentNullException(nameof(navegacion));
         _tema = tema ?? throw new ArgumentNullException(nameof(tema));
-        _impresion = impresion;
+        _impresionDelEquipo = impresion;
 
         TiposDeDocumento =
         [
@@ -184,7 +188,7 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
     public string TextoBotonRegistrar => EsModificacion
         ? "Guardar cambios del grupo"
         : EsVenta
-        ? "Registrar grupo e imprimir boleto"
+        ? Impresion is null ? "Registrar grupo" : "Registrar grupo e imprimir boleto"
         : "Registrar reserva del grupo";
 
     public int CantidadIntegrantes => 1 + Integrantes.Count;
@@ -237,6 +241,7 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
             OnPropertyChanged(nameof(Rol));
             OnPropertyChanged(nameof(Sede));
             OnPropertyChanged(nameof(EsAdministrador));
+            OnPropertyChanged(nameof(TextoBotonRegistrar)); // la impresora del celular pudo cambiar
 
             if (_catalogosCargados)
             {
@@ -428,13 +433,13 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
 
             // Un solo boleto, a nombre del responsable (punto 15); la lista de integrantes
             // se imprime después desde el detalle («Imprimir con los integrantes»).
-            ResultadoDeImpresion? impresion = grupo.Boleto is null || _impresion is null
+            ResultadoDeImpresion? impresion = grupo.Boleto is null || Impresion is null
                 ? null
-                : await _impresion.ImprimirBoletoDelGrupoAsync(grupo, conIntegrantes: false);
+                : await Impresion.ImprimirBoletoDelGrupoAsync(grupo, conIntegrantes: false);
 
             LimpiarDespuesDeRegistrar();
 
-            if (grupo.Boleto is not null && _impresion is null)
+            if (grupo.Boleto is not null && Impresion is null)
             {
                 // Celular (punto 27): el boleto del grupo se imprime desde la laptop.
                 MensajeDeExito = $"Grupo {grupo.Codigo} registrado: {grupo.Pasajes.Count} pasajes. El boleto se imprime desde la laptop de la agencia.";

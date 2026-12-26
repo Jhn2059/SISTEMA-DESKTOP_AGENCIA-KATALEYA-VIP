@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<comp:PaginaMovil xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" xmlns:comp="clr-namespace:Kataleya.Movil.Components" xmlns:ui="clr-namespace:Kataleya.Escritorio.UIHelpers.Behaviors" xmlns:vm="clr-namespace:Kataleya.Escritorio.Features.RegistroDePasaje" x:Class="Kataleya.Movil.Features.RegistroDePasaje.RegistroDePasajePage" x:DataType="vm:RegistroDePasajeViewModel" ui:CicloDeVidaDePagina.AlAparecer="{Binding CargarCommand}">
+<comp:PaginaMovil xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" xmlns:comp="clr-namespace:Kataleya.Movil.Components" xmlns:ui="clr-namespace:Kataleya.Escritorio.UIHelpers.Behaviors" xmlns:vm="clr-namespace:Kataleya.Escritorio.Features.RegistroDePasaje" x:Name="PaginaDeRegistro" x:Class="Kataleya.Movil.Features.RegistroDePasaje.RegistroDePasajePage" x:DataType="vm:RegistroDePasajeViewModel" ui:CicloDeVidaDePagina.AlAparecer="{Binding CargarCommand}">
     <ContentPage.Resources>
         <!-- Asiento del dibujo del vehículo, a escala del celular (56 × 56). -->
         <DataTemplate x:Key="AsientoMovil" x:DataType="vm:CeldaDeAsiento">
@@ -331,7 +331,49 @@
                         <Border Style="{StaticResource CampoMovil}" Padding="8,0">
                             <Picker ItemsSource="{Binding Unidades}" ItemDisplayBinding="{Binding Texto}" SelectedItem="{Binding UnidadSeleccionada}"/>
                         </Border>
-                        <Button Margin="0,12,0,0" Text="Abrir otra unidad" ImageSource="{AppThemeBinding Light=icono_mas_claro.png, Dark=icono_mas_oscuro.png}" ContentLayout="Left,8" Command="{Binding AbrirUnidadCommand}" IsEnabled="{Binding PuedeAbrirUnidad}" HeightRequest="40" FontSize="14" Padding="16,0" HorizontalOptions="Start" Style="{StaticResource BotonContornoMovil}"/>
+                        <!-- Unidades ya abiertas en esta salida: se ven y se eliminan las que no tienen pasajeros. -->
+                        <Grid Margin="0,10,0,0" ColumnDefinitions="*,Auto" MinimumHeightRequest="36">
+                            <Label Text="{Binding TextoVerUnidades}" FontFamily="InterSemiBold" FontSize="14" TextColor="{DynamicResource BotonPrimario}" VerticalOptions="Center">
+                                <Label.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding AlternarUnidadesCommand}"/>
+                                </Label.GestureRecognizers>
+                            </Label>
+                            <Label Grid.Column="1" Text="Actualizar" FontFamily="InterSemiBold" FontSize="14" TextColor="{DynamicResource BotonPrimario}" VerticalOptions="Center">
+                                <Label.GestureRecognizers>
+                                    <TapGestureRecognizer Command="{Binding ActualizarUnidadesCommand}"/>
+                                </Label.GestureRecognizers>
+                            </Label>
+                        </Grid>
+                        <VerticalStackLayout Margin="0,6,0,0" Spacing="6" IsVisible="{Binding MostrarUnidades}">
+                            <Label Text="Aún no hay unidades abiertas en esta salida." FontSize="13" TextColor="{DynamicResource TextoSuave}" IsVisible="{Binding SinUnidadesAbiertas}"/>
+                            <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding UnidadesAbiertas}">
+                                <BindableLayout.ItemTemplate>
+                                    <DataTemplate x:DataType="vm:UnidadEnMapa">
+                                        <Border Padding="12,8" BackgroundColor="{DynamicResource Superficie}" Stroke="{DynamicResource Borde}" StrokeThickness="1" StrokeShape="RoundRectangle 8">
+                                            <Grid ColumnDefinitions="*,40" ColumnSpacing="8">
+                                                <VerticalStackLayout Spacing="2" VerticalOptions="Center">
+                                                    <Label Text="{Binding Titulo}" FontFamily="InterSemiBold" FontSize="14" TextColor="{DynamicResource Texto}"/>
+                                                    <Label Text="{Binding TextoOcupacion}" FontSize="12" TextColor="{DynamicResource TextoSuave}"/>
+                                                </VerticalStackLayout>
+                                                <Border Grid.Column="1" WidthRequest="40" HeightRequest="40" BackgroundColor="{DynamicResource Superficie}" Stroke="{DynamicResource BordeControl}" StrokeThickness="1" StrokeShape="RoundRectangle 6" IsVisible="{Binding SePuedeEliminar}" SemanticProperties.Description="Eliminar unidad">
+                                                    <Border.GestureRecognizers>
+                                                        <TapGestureRecognizer Command="{Binding Source={x:Reference PaginaDeRegistro}, Path=BindingContext.EliminarUnidadCommand}" CommandParameter="{Binding .}"/>
+                                                    </Border.GestureRecognizers>
+                                                    <Path Data="{StaticResource IconoBasura}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource Peligro}" HorizontalOptions="Center" VerticalOptions="Center"/>
+                                                </Border>
+                                            </Grid>
+                                        </Border>
+                                    </DataTemplate>
+                                </BindableLayout.ItemTemplate>
+                            </VerticalStackLayout>
+                        </VerticalStackLayout>
+                        <!-- Vehículo con que se abre la próxima unidad. -->
+                        <Label Margin="0,12,0,0" Text="Vehículo de la nueva unidad" Style="{StaticResource EtiquetaMovil}"/>
+                        <Border Style="{StaticResource CampoMovil}" Padding="8,0">
+                            <Picker ItemsSource="{Binding TiposDeVehiculo}" ItemDisplayBinding="{Binding Nombre}" SelectedItem="{Binding TipoDeNuevaUnidad}" Title="Seleccione"/>
+                        </Border>
+                        <Label Margin="0,6,0,0" Text="{Binding TextoNuevaUnidad}" FontSize="12" TextColor="{DynamicResource TextoSuave}"/>
+                        <Button Margin="0,10,0,0" Text="Abrir otra unidad" ImageSource="{AppThemeBinding Light=icono_mas_claro.png, Dark=icono_mas_oscuro.png}" ContentLayout="Left,8" Command="{Binding AbrirUnidadCommand}" IsEnabled="{Binding PuedeAbrirUnidad}" HeightRequest="40" FontSize="14" Padding="16,0" HorizontalOptions="Start" Style="{StaticResource BotonContornoMovil}"/>
                         <!-- Auto de 4: la carrocería del diseño a 280 px de ancho, con los asientos encima. -->
                         <Grid Margin="0,14,0,0" WidthRequest="280" HeightRequest="391" HorizontalOptions="Center" IsVisible="{Binding MostrarCarroceriaDeAuto}">
                             <Image Source="vehiculo_auto_de_4.png" WidthRequest="280" HeightRequest="391" Aspect="Fill" InputTransparent="True"/>
@@ -460,11 +502,15 @@
                                 <Label Text="Completo" FontFamily="InterSemiBold" FontSize="14" TextColor="{DynamicResource Exito}" VerticalOptions="Center"/>
                             </HorizontalStackLayout>
                         </Grid>
+                        <Label Text="Monto total del pasaje (S/)" Style="{StaticResource EtiquetaMovil}"/>
+                        <Border Style="{StaticResource CampoMovil}">
+                            <Entry Text="{Binding MontoTotal}" Placeholder="S/ 0.00" Keyboard="Numeric"/>
+                        </Border>
                         <Label Text="Medio de pago" Style="{StaticResource EtiquetaMovil}"/>
                         <Border Style="{StaticResource CampoMovil}" Padding="8,0">
                             <Picker ItemsSource="{Binding MediosDePago}" ItemDisplayBinding="{Binding Nombre}" SelectedItem="{Binding MedioDePagoSeleccionado}" Title="Seleccione"/>
                         </Border>
-                        <Label Text="Monto" Style="{StaticResource EtiquetaMovil}"/>
+                        <Label Text="Adelanto o pago (S/)" Style="{StaticResource EtiquetaMovil}"/>
                         <Border Style="{StaticResource CampoMovil}">
                             <Entry Text="{Binding MontoEfectivo}" Placeholder="S/ 0.00" Keyboard="Numeric"/>
                         </Border>
@@ -491,8 +537,8 @@
                     <Button ImageSource="{AppThemeBinding Light=icono_cerrar_claro.png, Dark=icono_cerrar_oscuro.png}" ContentLayout="Left,8" Text="Cancelar" Command="{Binding CancelarCommand}" Style="{StaticResource BotonContornoMovil}"/>
                 </VerticalStackLayout>
                 <VerticalStackLayout Spacing="10" IsVisible="{Binding EsPaso2}">
-                    <!-- El celular no imprime (IH-07): «Registrar venta», sin «e imprimir boleto». -->
-                    <Button Text="Registrar venta" ImageSource="icono_boleto_blanco.png" ContentLayout="Left,8" Command="{Binding RegistrarVentaCommand}" IsEnabled="{Binding PuedeRegistrar}" Style="{StaticResource BotonPrimarioMovil}"/>
+                    <!-- «e imprimir boleto» solo si el celular tiene una impresora Bluetooth elegida. -->
+                    <Button Text="{Binding TextoBotonVenta}" ImageSource="icono_boleto_blanco.png" ContentLayout="Left,8" Command="{Binding RegistrarVentaCommand}" IsEnabled="{Binding PuedeRegistrar}" Style="{StaticResource BotonPrimarioMovil}"/>
                     <Button Text="Guardar reserva" ImageSource="{AppThemeBinding Light=icono_check_claro.png, Dark=icono_check_oscuro.png}" ContentLayout="Left,8" Command="{Binding GuardarReservaCommand}" IsEnabled="{Binding PuedeRegistrar}" Style="{StaticResource BotonContornoMovil}"/>
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="10">
                         <Button Text="Volver" ImageSource="{AppThemeBinding Light=icono_chevron_izquierda_claro.png, Dark=icono_chevron_izquierda_oscuro.png}" ContentLayout="Left,8" Command="{Binding IrAlPaso1Command}" Style="{StaticResource BotonContornoMovil}"/>

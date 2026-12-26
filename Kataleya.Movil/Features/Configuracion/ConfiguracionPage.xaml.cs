@@ -8,8 +8,8 @@ using Path = Microsoft.Maui.Controls.Shapes.Path;
 namespace Kataleya.Movil.Features.Configuracion;
 
 /// <summary>
-/// Configuración en el celular: solo «Tarifas y parámetros» y «Cuentas de usuario»; la pestaña
-/// Equipo (impresora de la laptop) no existe aquí (IH-07).
+/// Configuración en el celular: «Tarifas y parámetros», «Cuentas de usuario» y «Equipo», donde se
+/// elige la impresora térmica Bluetooth emparejada con el celular.
 /// </summary>
 public partial class ConfiguracionPage : PaginaMovil
 {
@@ -34,12 +34,12 @@ public partial class ConfiguracionPage : PaginaMovil
     protected override void OnAppearing()
     {
         base.OnAppearing();
+        ActualizarPestanas();
         if (_modelo.EsPestanaEquipo)
         {
-            _modelo.PestanaSeleccionada = 0;
+            _ = ActualizarImpresorasAsync();
         }
 
-        ActualizarPestanas();
         _tema.TemaCambiado -= AlCambiarTema;
         _tema.TemaCambiado += AlCambiarTema;
     }
@@ -59,6 +59,32 @@ public partial class ConfiguracionPage : PaginaMovil
     private void AlTocarPestanaDeCuentas(object? remitente, TappedEventArgs argumentos) =>
         CambiarPestana(1);
 
+    private async void AlTocarPestanaDeEquipo(object? remitente, TappedEventArgs argumentos)
+    {
+        CambiarPestana(2);
+        await ActualizarImpresorasAsync();
+    }
+
+    private async void AlActualizarImpresoras(object? remitente, EventArgs argumentos) =>
+        await ActualizarImpresorasAsync();
+
+    // Android 12+ pide «Dispositivos cercanos» para ver las impresoras emparejadas.
+    private async Task ActualizarImpresorasAsync()
+    {
+#if ANDROID
+        if (!await Kataleya.Movil.Impresion.PermisoBluetooth.PedirAsync())
+        {
+            _modelo.CargarImpresoras();
+            _modelo.ImpresoraLista = false;
+            _modelo.MensajeDeLaImpresora = "Sin el permiso «Dispositivos cercanos» el celular no puede usar la impresora Bluetooth. Actívelo en los ajustes de la aplicación.";
+            return;
+        }
+#else
+        await Task.CompletedTask;
+#endif
+        _modelo.CargarImpresoras();
+    }
+
     private void CambiarPestana(int indice)
     {
         _modelo.PestanaSeleccionada = indice;
@@ -69,6 +95,7 @@ public partial class ConfiguracionPage : PaginaMovil
     {
         AplicarEstado(PestanaTarifas, TextoTarifasPestana, IconoTarifasPestana, _modelo.EsPestanaTarifas);
         AplicarEstado(PestanaCuentas, TextoCuentasPestana, IconoCuentasPestana, _modelo.EsPestanaCuentas);
+        AplicarEstado(PestanaEquipo, TextoEquipoPestana, IconoEquipoPestana, _modelo.EsPestanaEquipo);
     }
 
     // La pestaña activa va en azul (IU-P10), con colores leídos del tema actual.

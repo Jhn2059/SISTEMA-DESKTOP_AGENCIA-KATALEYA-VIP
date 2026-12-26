@@ -62,9 +62,13 @@ public sealed class BarraSinConexion : ContentView
         if (acceso != NetworkAccess.Internet)
         {
             _sinConexionDesde ??= DateTime.Now;
-            _texto.Text =
-                $"Sin conexión desde las {_sinConexionDesde.Value.ToString("HH:mm", CultureInfo.InvariantCulture)}. " +
-                "Emita con talonario; los pasajes de hoy se consultan en la copia local.";
+            var hora = _sinConexionDesde.Value.ToString("HH:mm", CultureInfo.InvariantCulture);
+
+            // Punto 47: en la laptop, el Administrador puede escribir el registro diferido sin
+            // conexión; la barra del Encargado de ventas no cambia.
+            _texto.Text = EsAdministrador()
+                ? $"Sin conexión desde las {hora}. Emita con talonario y regístrelo en «Registro diferido»: se enviará al volver el internet."
+                : $"Sin conexión desde las {hora}. Emita con talonario; los pasajes de hoy se consultan en la copia local.";
             Pintar("AdvertenciaFondo", "AdvertenciaBorde", "AdvertenciaTexto");
             IsVisible = true;
             return;
@@ -86,6 +90,10 @@ public sealed class BarraSinConexion : ContentView
         var cancelar = _ocultar = new CancellationTokenSource();
         _ = OcultarDespuesAsync(cancelar.Token);
     }
+
+    private static bool EsAdministrador() =>
+        Application.Current?.Handler?.MauiContext?.Services.GetService(typeof(Kataleya.Cliente.ClienteApi))
+            is Kataleya.Cliente.ClienteApi { EsAdministrador: true };
 
     private async Task OcultarDespuesAsync(CancellationToken cancelar)
     {

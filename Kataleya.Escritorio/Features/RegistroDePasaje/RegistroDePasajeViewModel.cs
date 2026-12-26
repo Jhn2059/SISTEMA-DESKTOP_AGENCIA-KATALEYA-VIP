@@ -24,9 +24,19 @@ public partial class RegistroDePasajeViewModel : ObservableObject
     private readonly INavegacion _navegacion;
     private readonly TemaServicio _tema;
     // Nulo en el celular, que no imprime (IH-07).
-    private readonly IImpresionDeBoletos? _impresion;
+    private readonly IImpresionDeBoletos? _impresionDelEquipo;
+
+    // La impresión del equipo, solo si está lista para usarse: en la laptop siempre; en el
+    // celular, cuando se eligió una impresora Bluetooth (si no, se comporta como antes, sin imprimir).
+    private IImpresionDeBoletos? Impresion => _impresionDelEquipo is { EstaDisponible: true } ? _impresionDelEquipo : null;
+    private readonly IDialogos? _dialogos;
     private readonly SemaphoreSlim _turnoDeCarga = new(1, 1);
     private bool _catalogosCargados;
+    // Cada consulta de unidades lleva un número: si el usuario cambia la fecha o la hora antes de
+    // que llegue la respuesta, la respuesta vieja se descarta y no pisa la lista de la salida nueva.
+    private int _consultaDeUnidades;
+    // Al abrir una unidad, la lista nueva queda en ella (antes se quedaba en la anterior).
+    private long? _unidadPorElegir;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PuedeRegistrar))]
@@ -92,6 +102,16 @@ public partial class RegistroDePasajeViewModel : ObservableObject
     [ObservableProperty]
     private UnidadEnMapa? unidadSeleccionada;
 
+    // El vehículo con que se abrirá la próxima unidad («Abrir otra unidad»).
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PuedeAbrirUnidad))]
+    [NotifyPropertyChangedFor(nameof(TextoNuevaUnidad))]
+    private DatosDeTipoDeVehiculo? tipoDeNuevaUnidad;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TextoVerUnidades))]
+    private bool mostrarUnidades;
+
     [ObservableProperty]
     private DatosDeDestino? origenSeleccionado;
 
@@ -130,6 +150,12 @@ public partial class RegistroDePasajeViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(TextoSaldo))]
     private decimal importe;
 
+    // «Monto total»: empieza con la tarifa vigente y se puede cambiar para cada pasajero.
+    [ObservableProperty]
+    private string montoTotal = string.Empty;
+
+    private decimal _tarifaVigente;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TextoPago))]
     [NotifyPropertyChangedFor(nameof(TextoSaldo))]
@@ -160,12 +186,16 @@ public partial class RegistroDePasajeViewModel : ObservableObject
         ClienteApi cliente,
         INavegacion navegacion,
         TemaServicio tema,
-        IImpresionDeBoletos? impresion = null)
+        IImpresionDeBoletos? impresion = null,
+        IColaDeDiferidos? cola = null,
+        IDialogos? dialogos = null)
     {
+        _dialogos = dialogos;
         _cliente = cliente ?? throw new ArgumentNullException(nameof(cliente));
         _navegacion = navegacion ?? throw new ArgumentNullException(nameof(navegacion));
         _tema = tema ?? throw new ArgumentNullException(nameof(tema));
-        _impresion = impresion;
+        _impresionDelEquipo = impresion;
+        _cola = cola;
 
         Sentidos =
         [
@@ -234,13 +264,30 @@ public partial class RegistroDePasajeViewModel : ObservableObject
 
     public bool EsPaso2 => PasoActual == 2;
 
-    public bool PuedeAbrirUnidad => !EstaCargando && TipoVehiculoSeleccionado is not null;
+    public bool PuedeAbrirUnidad => !EstaCargando && TipoDeNuevaUnidad is not null;
+
+    public string TextoNuevaUnidad => TipoDeNuevaUnidad is null
+        ? "Elija el vehículo de la nueva unidad."
+        : $"Se abrirá la Unidad {SiguienteNumeroDeUnidad()} con {TipoDeNuevaUnidad.Nombre} " +
+          $"({TipoDeNuevaUnidad.CantidadDeAsientos} asientos).";
+
+    // Las unidades ya abiertas en la salida (sin la «Unidad 1» que se muestra cuando aún no hay ninguna).
+    public IReadOnlyList<UnidadEnMapa> UnidadesAbiertas => Unidades.Where(unidad => unidad.Id > 0).ToList();
+
+    public bool SinUnidadesAbiertas => !Unidades.Any(unidad => unidad.Id > 0);
+
+    public string TextoVerUnidades => MostrarUnidades
+        ? "Ocultar unidades"
+        : $"Ver unidades disponibles ({Unidades.Count(unidad => unidad.Id > 0)})";
 
     public bool MostrarCamposDeMenor => EsMenor;
 
     public bool EsVenta => TipoRegistroSeleccionado.EsVenta;
 
     public string TextoBotonRegistrar => EsVenta ? "Registrar venta" : "Registrar reserva";
+
+    // Celular: «e imprimir boleto» solo si tiene una impresora Bluetooth elegida.
+    public string TextoBotonVenta => Impresion is null ? "Registrar venta" : "Registrar venta e imprimir boleto";
 
     public string TextoImporte => FormatearSoles(Importe);
 
@@ -294,8 +341,8 @@ public partial class RegistroDePasajeViewModel : ObservableObject
             : "Elija un asiento libre en el dibujo.";
 
     public string TextoTarifaVigente =>
-        Importe > 0
-            ? $"{(string.IsNullOrWhiteSpace(NombreDeTarifa) ? "Regular" : NombreDeTarifa)} · {FormatearSoles(Importe)}"
+        _tarifaVigente > 0
+            ? $"{(string.IsNullOrWhiteSpace(NombreDeTarifa) ? "Regular" : NombreDeTarifa)} · {FormatearSoles(_tarifaVigente)}"
             : "Falta el viaje";
 
     public string TextoSaldoDelCobro =>
@@ -407,6 +454,9 @@ public partial class RegistroDePasajeViewModel : ObservableObject
         await RegistrarAsync();
     }
 
+    private const string MensajeSinMontoTotal =
+        "Escriba un monto total mayor que cero y con hasta dos decimales.";
+
     private decimal MontoPagado =>
         LeerMonto(MontoEfectivo) + LeerMonto(MontoYape);
 
@@ -419,6 +469,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
 
         try
         {
+            OnPropertyChanged(nameof(TextoBotonVenta)); // la impresora del celular pudo cambiar
             OnPropertyChanged(nameof(Nombre));
             OnPropertyChanged(nameof(Rol));
             OnPropertyChanged(nameof(Sede));
@@ -440,6 +491,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
         {
             EstaCargando = false;
             _turnoDeCarga.Release();
+            MostrarAvisoPendiente();
         }
     }
 
@@ -481,6 +533,14 @@ public partial class RegistroDePasajeViewModel : ObservableObject
         }
 
         TipoVehiculoSeleccionado = TiposDeVehiculo.FirstOrDefault();
+
+        // Por defecto, la nueva unidad es del vehículo de 4 asientos (como la Web API);
+        // si ya se había elegido otro, se conserva.
+        var tipoElegido = TipoDeNuevaUnidad?.Id;
+        TipoDeNuevaUnidad =
+            TiposDeVehiculo.FirstOrDefault(tipo => tipo.Id == tipoElegido) ??
+            TiposDeVehiculo.FirstOrDefault(tipo => tipo.CantidadDeAsientos == 4) ??
+            TiposDeVehiculo.FirstOrDefault();
 
         var parametros = await parametrosTask;
         CargarHorarios(parametros);
@@ -583,10 +643,100 @@ public partial class RegistroDePasajeViewModel : ObservableObject
         await Task.CompletedTask;
     }
 
-    partial void OnUnidadSeleccionadaChanged(UnidadEnMapa? value)
+    partial void OnUnidadSeleccionadaChanged(UnidadEnMapa? oldValue, UnidadEnMapa? newValue)
     {
+        // Los selectores de Windows ponen el valor en null al repintar su lista; si la unidad
+        // sigue en la lista, se vuelve a elegir para que el campo no quede vacío.
+        if (newValue is null && oldValue is not null && Unidades.Contains(oldValue))
+        {
+            UnidadSeleccionada = oldValue;
+            return;
+        }
+
         ActualizarMapa();
         OnPropertyChanged(nameof(PuedeRegistrar));
+    }
+
+    partial void OnTipoDeNuevaUnidadChanged(DatosDeTipoDeVehiculo? oldValue, DatosDeTipoDeVehiculo? newValue)
+    {
+        if (newValue is null && oldValue is not null && TiposDeVehiculo.Contains(oldValue))
+        {
+            TipoDeNuevaUnidad = oldValue;
+        }
+    }
+
+    private int SiguienteNumeroDeUnidad() =>
+        Unidades.Where(unidad => unidad.Id > 0).Select(unidad => unidad.Datos.Numero).DefaultIfEmpty(0).Max() + 1;
+
+    [RelayCommand]
+    private void AlternarUnidades() => MostrarUnidades = !MostrarUnidades;
+
+    [RelayCommand]
+    private async Task ActualizarUnidadesAsync()
+    {
+        if (EstaCargando)
+        {
+            return;
+        }
+
+        EstaCargando = true;
+        MensajeDeExito = string.Empty;
+        try
+        {
+            await CargarSalidaAsync();
+        }
+        finally
+        {
+            EstaCargando = false;
+        }
+    }
+
+    [RelayCommand]
+    private async Task EliminarUnidadAsync(UnidadEnMapa? unidad)
+    {
+        if (unidad is null || EstaCargando)
+        {
+            return;
+        }
+
+        if (!unidad.SePuedeEliminar)
+        {
+            MensajeDeError = $"No se puede eliminar la {unidad.Titulo}: tiene pasajeros.";
+            return;
+        }
+
+        if (_dialogos is not null && !await _dialogos.ConfirmarAsync(
+                $"¿Eliminar la {unidad.Titulo}?",
+                $"{unidad.Vehiculo} de las {HoraSeleccionada?.Texto} sin pasajeros. Se quitará de esta salida.",
+                "Sí, eliminar",
+                "No, volver"))
+        {
+            return;
+        }
+
+        EstaCargando = true;
+        MensajeDeError = string.Empty;
+        MensajeDeExito = string.Empty;
+        try
+        {
+            var resultado = await _cliente.EliminarUnidadAsync(unidad.Id);
+            if (!resultado.Exito)
+            {
+                await ManejarErrorAsync(resultado, $"No se pudo eliminar la {unidad.Titulo}.");
+                await CargarSalidaAsync(conservarMensaje: true);
+                return;
+            }
+
+            await CargarSalidaAsync();
+            if (string.IsNullOrWhiteSpace(MensajeDeError))
+            {
+                MensajeDeExito = $"Se eliminó la {unidad.Titulo}.";
+            }
+        }
+        finally
+        {
+            EstaCargando = false;
+        }
     }
 
     /// <summary>Registro diferido: muestra «Seleccione» en el campo de asiento mientras no se elige.</summary>
@@ -625,6 +775,23 @@ public partial class RegistroDePasajeViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(TextoResumenPasajero));
         OnPropertyChanged(nameof(PasajeroCompleto));
+    }
+
+    partial void OnMontoTotalChanged(string value) =>
+        Importe = EsMontoValido(value ?? string.Empty) ? LeerMonto(value ?? string.Empty) : 0m;
+
+    // Se repone la tarifa cuando cambia o el campo está vacío; lo escrito a mano se conserva.
+    private void AplicarTarifa(decimal tarifa)
+    {
+        var cambio = tarifa != _tarifaVigente;
+        _tarifaVigente = tarifa;
+
+        if (cambio || string.IsNullOrWhiteSpace(MontoTotal))
+        {
+            MontoTotal = tarifa > 0 ? tarifa.ToString("0.00", CultureInfo.InvariantCulture) : string.Empty;
+        }
+
+        OnPropertyChanged(nameof(TextoTarifaVigente));
     }
 
     partial void OnImporteChanged(decimal value)
@@ -690,14 +857,20 @@ public partial class RegistroDePasajeViewModel : ObservableObject
         OnPropertyChanged(nameof(CobroCompleto));
     }
 
-    private async Task CargarSalidaAsync()
+    private async Task CargarSalidaAsync(bool conservarMensaje = false)
     {
         if (SentidoSeleccionado is null || HoraSeleccionada is null)
         {
             return;
         }
 
-        MensajeDeError = string.Empty;
+        var consulta = Interlocked.Increment(ref _consultaDeUnidades);
+
+        if (!conservarMensaje)
+        {
+            MensajeDeError = string.Empty;
+        }
+
         ErrorAsiento = string.Empty;
 
         var fechaHora = ObtenerFechaHoraSalida();
@@ -707,6 +880,11 @@ public partial class RegistroDePasajeViewModel : ObservableObject
         var unidadesTask = _cliente.ObtenerAsientosAsync(SentidoSeleccionado.Valor, fechaHora);
 
         await Task.WhenAll(tarifaTask, unidadesTask);
+
+        if (consulta != _consultaDeUnidades)
+        {
+            return; // llegó tarde: ya se pidió la lista de otra salida
+        }
 
         var unidades = await unidadesTask;
         if (!unidades.Exito || unidades.Datos is null)
@@ -722,19 +900,25 @@ public partial class RegistroDePasajeViewModel : ObservableObject
             return;
         }
 
-        Importe = tarifa.Exito && tarifa.Datos is not null
+        AplicarTarifa(tarifa.Exito && tarifa.Datos is not null
             ? tarifa.Datos.Importe
-            : 0m;
+            : 0m);
         NombreDeTarifa = tarifa.Exito && tarifa.Datos is not null
             ? tarifa.Datos.Nombre ?? string.Empty
             : string.Empty;
 
-        var idAnterior = UnidadSeleccionada?.Id ?? -1;
+        var idAnterior = _unidadPorElegir ?? UnidadSeleccionada?.Id ?? -1;
+        _unidadPorElegir = null;
         Unidades.Clear();
         foreach (var unidad in unidades.Datos.OrderBy(unidad => unidad.Numero))
         {
             Unidades.Add(new UnidadEnMapa(unidad));
         }
+
+        OnPropertyChanged(nameof(TextoVerUnidades));
+        OnPropertyChanged(nameof(TextoNuevaUnidad));
+        OnPropertyChanged(nameof(UnidadesAbiertas));
+        OnPropertyChanged(nameof(SinUnidadesAbiertas));
 
         if (Unidades.Count == 0)
         {
@@ -757,7 +941,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
             TipoVehiculoSeleccionado = tipo;
         }
 
-        if (Importe <= 0)
+        if (_tarifaVigente <= 0)
         {
             MensajeDeError = MensajeSinTarifa();
         }
@@ -1008,7 +1192,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
     [RelayCommand]
     private async Task AbrirUnidadAsync()
     {
-        if (TipoVehiculoSeleccionado is null || HoraSeleccionada is null)
+        if (TipoDeNuevaUnidad is null || HoraSeleccionada is null)
         {
             MensajeDeError = "Elija el tipo de vehículo para abrir una unidad.";
             return;
@@ -1028,7 +1212,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
             var resultado = await _cliente.AbrirUnidadAsync(
                 SentidoSeleccionado.Valor,
                 ObtenerFechaHoraSalida(),
-                TipoVehiculoSeleccionado.Id);
+                TipoDeNuevaUnidad.Id);
 
             if (!resultado.Exito || resultado.Datos is null)
             {
@@ -1036,12 +1220,13 @@ public partial class RegistroDePasajeViewModel : ObservableObject
                 return;
             }
 
+            _unidadPorElegir = resultado.Datos.Id;
             await CargarSalidaAsync();
 
             if (string.IsNullOrWhiteSpace(MensajeDeError))
             {
                 MensajeDeExito =
-                    $"Unidad {resultado.Datos.Numero} abierta para las {HoraSeleccionada.Texto}.";
+                    $"Unidad {resultado.Datos.Numero} ({resultado.Datos.TipoVehiculoNombre}) abierta para las {HoraSeleccionada.Texto}.";
             }
         }
         finally
@@ -1096,7 +1281,8 @@ public partial class RegistroDePasajeViewModel : ObservableObject
                 pagos,
                 null,
                 null,
-                ObtenerFechaHoraSalida());
+                ObtenerFechaHoraSalida(),
+                ImporteAcordado: Importe);
 
             var resultado = EsVenta
                 ? await _cliente.RegistrarVentaAsync(solicitud)
@@ -1112,9 +1298,9 @@ public partial class RegistroDePasajeViewModel : ObservableObject
 
             // La venta emite el boleto y lo imprime en la impresora de etiquetas (CDU-05).
             ResultadoDeImpresion? impresion = null;
-            if (!string.IsNullOrWhiteSpace(numeroDeBoleto) && _impresion is not null)
+            if (!string.IsNullOrWhiteSpace(numeroDeBoleto) && Impresion is not null)
             {
-                impresion = await _impresion.ImprimirBoletoAsync(resultado.Datos);
+                impresion = await Impresion.ImprimirBoletoAsync(resultado.Datos);
             }
 
             LimpiarPasajero();
@@ -1201,15 +1387,23 @@ public partial class RegistroDePasajeViewModel : ObservableObject
                 pagos,
                 talonario,
                 emision,
-                ObtenerFechaHoraSalida());
+                ObtenerFechaHoraSalida(),
+                ImporteAcordado: Importe);
 
-            var resultado = await _cliente.RegistrarDiferidoAsync(solicitud);
+            var resultado = await RegistrarOEnviarCorregidoAsync(solicitud);
+
+            if (await GuardarSinConexionAsync(solicitud, resultado.CodigoDeError))
+            {
+                return;
+            }
 
             if (!resultado.Exito || resultado.Datos is null)
             {
                 await ManejarErrorDeRegistroAsync(resultado);
                 return;
             }
+
+            await QuitarDiferidoResueltoAsync();
 
             var numeroDeBoleto = resultado.Datos.Boleto?.Numero;
 
@@ -1281,9 +1475,15 @@ public partial class RegistroDePasajeViewModel : ObservableObject
             return false;
         }
 
-        if (Importe <= 0)
+        if (_tarifaVigente <= 0)
         {
             MensajeDeError = MensajeSinTarifa();
+            return false;
+        }
+
+        if (Importe <= 0)
+        {
+            MensajeDeError = MensajeSinMontoTotal;
             return false;
         }
 
@@ -1413,7 +1613,13 @@ public partial class RegistroDePasajeViewModel : ObservableObject
             return false;
         }
 
-        if (Importe <= 0)
+        if (_tarifaVigente > 0 && Importe <= 0)
+        {
+            ErrorPago = MensajeSinMontoTotal;
+            return false;
+        }
+
+        if (_tarifaVigente <= 0)
         {
             if (!PedirDialogo("VAL-01", "No se guardó el pasaje", MensajeSinTarifa()))
             {
@@ -1519,6 +1725,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
         MotivoMenor = string.Empty;
         MontoEfectivo = string.Empty;
         MontoYape = string.Empty;
+        MontoTotal = string.Empty;
         TipoDocumentoSeleccionado = TiposDeDocumento[0];
         AsientoSeleccionado = null;
     }

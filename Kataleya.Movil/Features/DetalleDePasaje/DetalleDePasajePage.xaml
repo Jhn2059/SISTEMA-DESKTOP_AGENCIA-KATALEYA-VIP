@@ -361,8 +361,12 @@
                             </VerticalStackLayout>
                         </Grid>
                         <Label Text="{Binding DetalleDelPagoTexto}" Style="{StaticResource NotaMovil}" IsVisible="{Binding EsGrupo}"/>
-                        <!-- Sin «Imprimir», «Reimprimir» ni «con integrantes» en el celular (IH-07). -->
+                        <!-- Imprimir y reimprimir en la impresora Bluetooth (solo si se eligió una en Configuración › Equipo). -->
                         <VerticalStackLayout Spacing="10" IsVisible="{Binding NoEsGrupo}">
+                            <Grid ColumnDefinitions="*,*" ColumnSpacing="10" IsVisible="{Binding ImprimeEnEsteEquipo}">
+                                <Button ImageSource="icono_impresora_blanco.png" ContentLayout="Left,8" Text="Imprimir boleto" Clicked="AlTocarImprimir" IsEnabled="{Binding PuedeImprimir}" Style="{StaticResource BotonPrimarioMovil}"/>
+                                <Button Grid.Column="1" ImageSource="{AppThemeBinding Light=icono_refrescar_claro.png, Dark=icono_refrescar_oscuro.png}" ContentLayout="Left,8" Text="Reimprimir" Clicked="AlTocarReimprimir" IsEnabled="{Binding PuedeReimprimir}" Style="{StaticResource BotonContornoMovil}"/>
+                            </Grid>
                             <Button ImageSource="icono_billetera_blanco.png" ContentLayout="Left,8" Text="Cobrar saldo" Command="{Binding AlternarCobroCommand}" IsVisible="{Binding PuedeCobrar}" Style="{StaticResource BotonPrimarioMovil}"/>
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="10" IsVisible="{Binding PuedeModificar}">
                                 <Button ImageSource="{AppThemeBinding Light=icono_editar_claro.png, Dark=icono_editar_oscuro.png}" ContentLayout="Left,8" Text="Modificar" Clicked="AlTocarModificar" Style="{StaticResource BotonContornoMovil}"/>
@@ -378,6 +382,8 @@
                         </VerticalStackLayout>
                         <VerticalStackLayout Spacing="10" IsVisible="{Binding EsGrupo}">
                             <!-- RF-31: el Administrador modifica el grupo con los pasos de su registro; un grupo no se anula. -->
+                            <Button ImageSource="icono_impresora_blanco.png" ContentLayout="Left,8" Text="{Binding TextoBotonDelGrupo}" Clicked="AlTocarImprimirDelGrupo" IsVisible="{Binding PuedeImprimirDelGrupo}" Style="{StaticResource BotonPrimarioMovil}"/>
+                            <Button ImageSource="{AppThemeBinding Light=icono_usuarios_claro.png, Dark=icono_usuarios_oscuro.png}" ContentLayout="Left,8" Text="Imprimir con los integrantes" Clicked="AlTocarImprimirConIntegrantes" IsVisible="{Binding PuedeImprimirDelGrupo}" Style="{StaticResource BotonContornoMovil}"/>
                             <Button ImageSource="{AppThemeBinding Light=icono_editar_claro.png, Dark=icono_editar_oscuro.png}" ContentLayout="Left,8" Text="Modificar" Clicked="AlTocarModificarGrupo" IsVisible="{Binding PuedeModificarGrupo}" Style="{StaticResource BotonContornoMovil}"/>
                             <Label Text="{Binding NotaDelBoletoDelGrupo}" Style="{StaticResource NotaMovil}"/>
                         </VerticalStackLayout>
