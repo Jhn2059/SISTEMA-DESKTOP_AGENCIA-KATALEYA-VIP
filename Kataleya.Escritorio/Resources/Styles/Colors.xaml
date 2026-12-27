@@ -58,6 +58,8 @@
     <Color x:Key="TarjetaEfectivoTexto">#FFFFFF</Color>
     <Color x:Key="TarjetaYape">#9117A0</Color>
     <Color x:Key="TarjetaYapeTexto">#FFFFFF</Color>
+    <Color x:Key="TarjetaPlin">#0F766E</Color>
+    <Color x:Key="TarjetaPlinTexto">#FFFFFF</Color>
     <Color x:Key="TarjetaAdelantos">#2D1F08</Color>
     <Color x:Key="TarjetaAdelantosTexto">#FCD38D</Color>
     <Color x:Key="BarraOcupacion">#262B33</Color>

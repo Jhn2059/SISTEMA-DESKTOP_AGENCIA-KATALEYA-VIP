@@ -220,6 +220,7 @@ public sealed class FilaDeCuadre : INotifyPropertyChanged
             .Count();
         Efectivo = datos.Totales.CobradoEfectivo;
         Yape = datos.Totales.CobradoYape;
+        Plin = datos.Totales.CobradoPlin;
         AdelantosPorCobrar = datos.Totales.ImporteAdelantosPendientes;
         AdelantosRetenidos = datos.Totales.AdelantosRetenidos;
         Devoluciones = datos.Totales.Devoluciones;
@@ -236,6 +237,9 @@ public sealed class FilaDeCuadre : INotifyPropertyChanged
     public decimal Efectivo { get; }
 
     public decimal Yape { get; }
+
+    // Plin, como Yape (llamada del 25/12/2026, l. 5).
+    public decimal Plin { get; }
 
     public decimal AdelantosPorCobrar { get; }
 
@@ -271,6 +275,8 @@ public sealed class FilaDeCuadre : INotifyPropertyChanged
     public string TextoEfectivo => Formatear(Efectivo);
 
     public string TextoYape => Formatear(Yape);
+
+    public string TextoPlin => Formatear(Plin);
 
     public string TextoAdelantosPorCobrar => Formatear(AdelantosPorCobrar);
 

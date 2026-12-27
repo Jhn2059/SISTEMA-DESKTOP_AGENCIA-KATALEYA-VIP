@@ -71,6 +71,11 @@ public partial class PanelPrincipalViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(CobradoYapeTexto))]
     private decimal cobradoYape;
 
+    // Plin, como Yape (llamada del 25/12/2026, l. 5).
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(CobradoPlinTexto))]
+    private decimal cobradoPlin;
+
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(AdelantosPorCobrarTexto))]
     private decimal adelantosPorCobrar;
@@ -118,6 +123,8 @@ public partial class PanelPrincipalViewModel : ObservableObject
     public string CobradoEfectivoTexto => FormatearSoles(CobradoEfectivo);
 
     public string CobradoYapeTexto => FormatearSoles(CobradoYape);
+
+    public string CobradoPlinTexto => FormatearSoles(CobradoPlin);
 
     public string AdelantosPorCobrarTexto => FormatearSoles(AdelantosPorCobrar);
 
@@ -191,6 +198,7 @@ public partial class PanelPrincipalViewModel : ObservableObject
 
             CobradoEfectivo = cuadre.Datos.Totales.CobradoEfectivo;
             CobradoYape = cuadre.Datos.Totales.CobradoYape;
+            CobradoPlin = cuadre.Datos.Totales.CobradoPlin;
             AdelantosPorCobrar = cuadre.Datos.Totales.ImporteAdelantosPendientes;
 
             var valorHorarios = parametros.Datos?

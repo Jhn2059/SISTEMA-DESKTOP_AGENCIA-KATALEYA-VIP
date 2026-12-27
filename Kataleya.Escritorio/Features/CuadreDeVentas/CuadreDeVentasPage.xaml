@@ -222,18 +222,19 @@
                 <Grid RowDefinitions="40,1,*">
                     <Grid
                         HeightRequest="40"
-                        ColumnDefinitions="98,76,112,112,162,162,122,122,*"
+                        ColumnDefinitions="98,76,100,100,100,120,120,110,122,*"
                         Padding="12,0,12,0"
                         BackgroundColor="{AppThemeBinding Light=#EEF0F3, Dark=#22262E}">
                         <Label Grid.Column="0" Text="Emisor" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" />
                         <Label Grid.Column="1" Text="Pasajes" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="Center" />
                         <Label Grid.Column="2" Text="Efectivo" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" />
                         <Label Grid.Column="3" Text="Yape" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" />
-                        <Label Grid.Column="4" Text="Adelantos por cobrar" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" />
-                        <Label Grid.Column="5" Text="Adelantos retenidos" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" />
-                        <Label Grid.Column="6" Text="Devoluciones" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" />
-                        <Label Grid.Column="7" Text="Anulados" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" />
-                        <Label Grid.Column="8" Text="Total neto" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" />
+                        <Label Grid.Column="4" Text="Plin" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" />
+                        <Label Grid.Column="5" Text="Adelantos por cobrar" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" LineBreakMode="WordWrap" />
+                        <Label Grid.Column="6" Text="Adelantos retenidos" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" LineBreakMode="WordWrap" />
+                        <Label Grid.Column="7" Text="Devoluciones" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" />
+                        <Label Grid.Column="8" Text="Anulados" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" />
+                        <Label Grid.Column="9" Text="Total neto" Style="{StaticResource EtiquetaDeCabeceraDeTabla}" TextColor="{DynamicResource Texto}" HorizontalTextAlignment="End" />
                     </Grid>
 
                     <BoxView Grid.Row="1" HeightRequest="1" Color="{DynamicResource Borde}" />
@@ -289,16 +290,17 @@
                                             <Setter Property="StrokeThickness" Value="1" />
                                         </DataTrigger>
                                     </Border.Triggers>
-                                    <Grid ColumnDefinitions="98,76,112,112,162,162,122,122,*" Padding="12,0,12,0">
+                                    <Grid ColumnDefinitions="98,76,100,100,100,120,120,110,122,*" Padding="12,0,12,0">
                                         <Label Grid.Column="0" Text="{Binding Emisor}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" />
                                         <Label Grid.Column="1" Text="{Binding TextoPasajes}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="Center" />
                                         <Label Grid.Column="2" Text="{Binding TextoEfectivo}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
                                         <Label Grid.Column="3" Text="{Binding TextoYape}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
-                                        <Label Grid.Column="4" Text="{Binding TextoAdelantosPorCobrar}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
-                                        <Label Grid.Column="5" Text="{Binding TextoAdelantosRetenidos}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
-                                        <Label Grid.Column="6" Text="{Binding TextoDevoluciones}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
-                                        <Label Grid.Column="7" Text="{Binding TextoAnulados}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
-                                        <Label Grid.Column="8" Text="{Binding TextoTotalNeto}" FontFamily="InterSemiBold" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
+                                        <Label Grid.Column="4" Text="{Binding TextoPlin}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
+                                        <Label Grid.Column="5" Text="{Binding TextoAdelantosPorCobrar}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
+                                        <Label Grid.Column="6" Text="{Binding TextoAdelantosRetenidos}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
+                                        <Label Grid.Column="7" Text="{Binding TextoDevoluciones}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
+                                        <Label Grid.Column="8" Text="{Binding TextoAnulados}" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
+                                        <Label Grid.Column="9" Text="{Binding TextoTotalNeto}" FontFamily="InterSemiBold" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" HorizontalTextAlignment="End" />
                                     </Grid>
                                 </Border>
                             </DataTemplate>

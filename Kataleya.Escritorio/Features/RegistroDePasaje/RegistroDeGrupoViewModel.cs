@@ -155,6 +155,12 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(TextoSaldo))]
     private string montoYape = string.Empty;
 
+    // Plin, como Yape (llamada del 25/12/2026, l. 5).
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(TextoPagado))]
+    [NotifyPropertyChangedFor(nameof(TextoSaldo))]
+    private string montoPlin = string.Empty;
+
     public ObservableCollection<DatosDeTipoDeVehiculo> TiposDeVehiculo { get; } = [];
 
     public ObservableCollection<UnidadDelGrupoVisible> UnidadesDelGrupo { get; } = [];
@@ -211,7 +217,7 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
     public decimal Precio => LeerMonto(PrecioAcordado);
 
     public decimal MontoPagado =>
-        LeerMonto(MontoEfectivo) + LeerMonto(MontoYape);
+        LeerMonto(MontoEfectivo) + LeerMonto(MontoYape) + LeerMonto(MontoPlin);
 
     public string TextoTotal => FormatearSoles(Precio);
 
@@ -581,20 +587,20 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
         // Al modificar un grupo guardado no se cobra: el precio acordado y sus pagos no cambian (RF-31).
         if (EsVenta && !EsModificacion)
         {
-            if (!EsMontoValido(MontoEfectivo) || !EsMontoValido(MontoYape))
+            if (!EsMontoValido(MontoEfectivo) || !EsMontoValido(MontoYape) || !EsMontoValido(MontoPlin))
             {
                 ErrorPago = "Escriba montos válidos con hasta dos decimales.";
             }
             else if (MontoPagado > precio)
             {
                 ErrorPago =
-                    $"El monto ({FormatearSoles(MontoPagado)}) supera el importe " +
+                    $"Paga ahora ({FormatearSoles(MontoPagado)}) es mayor que el precio acordado " +
                     $"({FormatearSoles(precio)}). Corrija el monto.";
             }
             else if (MontoPagado < precio)
             {
                 ErrorPago =
-                    $"Falta {FormatearSoles(precio - MontoPagado)} para completar el importe. " +
+                    $"Falta {FormatearSoles(precio - MontoPagado)} para completar el precio acordado. " +
                     "Regístrelo como reserva o complete el pago.";
             }
         }
@@ -698,6 +704,12 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
             pagos.Add(new PagoSolicitado(MedioPago.Yape, yape));
         }
 
+        var plin = LeerMonto(MontoPlin);
+        if (plin > 0)
+        {
+            pagos.Add(new PagoSolicitado(MedioPago.Plin, plin));
+        }
+
         return pagos;
     }
 
@@ -749,6 +761,7 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
         {
             MontoEfectivo = string.Empty;
             MontoYape = string.Empty;
+            MontoPlin = string.Empty;
             ErrorPago = string.Empty;
         }
 
@@ -769,6 +782,7 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
         PrecioAcordado = string.Empty;
         MontoEfectivo = string.Empty;
         MontoYape = string.Empty;
+        MontoPlin = string.Empty;
         ErrorPago = string.Empty;
         ReiniciarCamposDelDiseno();
         PasoActual = 1;
