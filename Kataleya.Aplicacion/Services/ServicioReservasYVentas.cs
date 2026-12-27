@@ -305,16 +305,19 @@ public sealed class ServicioReservasYVentas
                 "unidadDeSalidaId");
         }
 
-        if (unidad.Estado != EstadoUnidadDeSalida.Abierta)
+        if (!unidad.AdmitePasajes)
         {
-            throw new ReglaDeNegocioException(
-                "La unidad de salida no está programada.",
-                "unidadDeSalidaId");
+            throw UnidadQueNoAdmitePasajes(unidad.Estado);
         }
 
         var plazo = await _servicioParametros.ObtenerPlazoDeReservaAsync();
 
-        if (unidad.FechaHoraSalida <= ahora || unidad.FechaHoraSalida > ahora.AddDays(plazo))
+        // RP-5: una unidad de hoy que se atrasó y todavía no marcó su salida sigue vendiendo.
+        var atrasadaDeHoy = !crearUnidad &&
+            ZonaHorariaLima.FechaLocal(unidad.FechaHoraSalida) == ZonaHorariaLima.FechaLocal(ahora);
+
+        if ((unidad.FechaHoraSalida <= ahora && !atrasadaDeHoy) ||
+            unidad.FechaHoraSalida > ahora.AddDays(plazo))
         {
             throw new ReglaDeNegocioException(
                 $"La salida debe ser desde ahora hasta dentro de {plazo} días.",
@@ -476,7 +479,20 @@ public sealed class ServicioReservasYVentas
         }
 
         var unidades = await _unidades.ListarPorSalidaAsync(sentido, fechaHoraSalida);
-        var disponible = unidades
+        var abiertas = unidades
+            .Where(unidad => unidad.Estado
+                is EstadoUnidadDeSalida.Abierta or EstadoUnidadDeSalida.ConConductor)
+            .ToList();
+
+        if (unidades.Count > 0 && abiertas.Count == 0)
+        {
+            throw UnidadQueNoAdmitePasajes(
+                unidades.Any(unidad => unidad.Estado == EstadoUnidadDeSalida.Autorizada)
+                    ? EstadoUnidadDeSalida.Autorizada
+                    : EstadoUnidadDeSalida.EnViaje);
+        }
+
+        var disponible = abiertas
             .Where(unidad => unidad.AsientosOcupados.Count < unidad.CantidadAsientos)
             .OrderBy(unidad => unidad.Numero)
             .FirstOrDefault();
@@ -503,6 +519,11 @@ public sealed class ServicioReservasYVentas
             new UnidadDeSalida(1, sentido, tipoPorDefecto.Id, fechaHoraSalida, Actor),
             true);
     }
+
+    private static ReglaDeNegocioException UnidadQueNoAdmitePasajes(EstadoUnidadDeSalida estado) =>
+        estado == EstadoUnidadDeSalida.Autorizada
+            ? new("Esa salida ya fue autorizada. Elija otra unidad.", "unidadDeSalidaId")
+            : new("Ese horario ya salió. Elija otro.", "fechaHoraSalida", "RP-6");
 
     private async Task ValidarDestinosDelPasajeAsync(DatosDelViaje viaje)
     {

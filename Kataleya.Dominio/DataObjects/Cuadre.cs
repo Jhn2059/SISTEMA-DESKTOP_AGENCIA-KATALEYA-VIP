@@ -16,6 +16,8 @@ public sealed record TotalesDeCuadre(
     public decimal TotalNeto => CobradoEfectivo + CobradoYape + CobradoPlin - Devoluciones;
 }
 
+public sealed record TotalesPorEmisor(int EmisorId, string Emisor, TotalesDeCuadre Totales);
+
 public sealed record CuadrePorEmisor(
     int EmisorId,
     string Emisor,

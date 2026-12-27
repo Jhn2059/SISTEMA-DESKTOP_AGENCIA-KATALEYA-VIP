@@ -14,7 +14,7 @@ Los datos descifrados son un `.zip` con un CSV por tabla (con encabezado).
 1. Descargar la copia de Google Drive y descifrarla:
    `python descifrar-copia.py kataleya-copia-AAAA-MM-DD-HHMM.cifrada "<clave en base64>"`
 2. Descomprimir el `.zip`.
-3. En una base vacía, ejecutar los scripts de esquema (en orden: `01-esquema.sql`, `04-tarifas-y-parametros.sql`, `06-unidades-salidas-pasajes.sql`, `07-grupos.sql`, `13-viajes-grupos-vehiculos-v2.sql`, `14-pagos-v2.sql`, `15-preferencias.sql`, `16-copia-de-respaldo.sql`, `17-concurrencia-e-impresion-v3.sql`, `18-seguridad-y-diferidos-v4.sql`, `19-soporte-v4.sql`) sin ejecutar los de datos iniciales ni limpieza.
+3. En una base vacía, ejecutar los scripts de esquema (en orden: `01-esquema.sql`, `04-tarifas-y-parametros.sql`, `06-unidades-salidas-pasajes.sql`, `07-grupos.sql`, `08-gestion-pasajes.sql`, `09-cuadre.sql`, `10-bitacora.sql`, `11-contingencia.sql`, `12-cuentas-y-bitacora-v2.sql`, `13-viajes-grupos-vehiculos-v2.sql`, `14-pagos-v2.sql`, `15-preferencias.sql`, `16-copia-de-respaldo.sql`, `17-concurrencia-e-impresion-v3.sql`, `18-seguridad-y-diferidos-v4.sql`, `19-soporte-v4.sql`, `22-precio-del-pasaje-y-plin.sql`, `23-ampliacion-v5.sql`) sin ejecutar los de datos iniciales ni limpieza.
 4. Cargar las tablas en este orden, desde la carpeta de los CSV:
 
 ```

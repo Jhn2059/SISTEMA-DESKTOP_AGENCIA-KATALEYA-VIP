@@ -88,6 +88,122 @@ public sealed class RepositorioPagos : IRepositorioPagos
     public Task<IReadOnlyList<Pago>> ListarPorGrupoAsync(long grupoId) =>
         ListarAsync("grupo_id", grupoId);
 
+    public async Task<IReadOnlyDictionary<long, decimal>> SumarPorPasajeAsync(
+        IReadOnlyCollection<long> pasajeIds)
+    {
+        ArgumentNullException.ThrowIfNull(pasajeIds);
+
+        var sumas = new Dictionary<long, decimal>();
+        if (pasajeIds.Count == 0)
+        {
+            return sumas;
+        }
+
+        var conexion = await _contexto.ObtenerConexionAsync();
+        await using var comando = new NpgsqlCommand(
+            """
+            SELECT pasaje_id, SUM(CASE WHEN tipo = 'Devolucion' THEN -monto ELSE monto END)
+            FROM pago
+            WHERE pasaje_id = ANY(@ids)
+            GROUP BY pasaje_id
+            """,
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+        comando.Parameters.Add("ids", NpgsqlDbType.Array | NpgsqlDbType.Bigint).Value =
+            pasajeIds.ToArray();
+
+        await using var lector = await comando.ExecuteReaderAsync();
+        while (await lector.ReadAsync())
+        {
+            sumas[lector.GetInt64(0)] = lector.GetDecimal(1);
+        }
+
+        return sumas;
+    }
+
+    public async Task<IReadOnlyList<TotalesPorEmisor>> SumarCuadreAsync(
+        DateTime desdeUtc,
+        DateTime hastaUtcExclusivo,
+        int? emisorId)
+    {
+        var conexion = await _contexto.ObtenerConexionAsync();
+        await using var comando = new NpgsqlCommand(
+            """
+            WITH pagado AS (
+                SELECT p.id, p.estado, p.emisor_id, p.emisor, p.importe, p.fecha_anulacion,
+                       COALESCE(SUM(CASE WHEN pg.tipo = 'Devolucion' THEN -pg.monto ELSE pg.monto END), 0) AS pagado
+                FROM pasaje p
+                LEFT JOIN pago pg ON pg.pasaje_id = p.id
+                WHERE p.tipo_registro = 'Individual'
+                  AND (@emisor_id IS NULL OR p.emisor_id = @emisor_id)
+                  AND (p.estado IN ('Reservado', 'ReservadoConAdelanto')
+                       OR (p.estado = 'Anulado'
+                           AND p.fecha_anulacion >= @desde AND p.fecha_anulacion < @hasta))
+                GROUP BY p.id
+            ),
+            lineas AS (
+                SELECT COALESCE(p.emisor_id, g.creado_por) AS emisor_id,
+                       COALESCE(p.emisor, g.creado_por_nombre) AS emisor,
+                       CASE WHEN pg.tipo <> 'Devolucion' AND pg.medio_pago = 'Efectivo' THEN pg.monto ELSE 0 END AS efectivo,
+                       CASE WHEN pg.tipo <> 'Devolucion' AND pg.medio_pago = 'Yape' THEN pg.monto ELSE 0 END AS yape,
+                       CASE WHEN pg.tipo <> 'Devolucion' AND pg.medio_pago = 'Plin' THEN pg.monto ELSE 0 END AS plin,
+                       CASE WHEN pg.tipo = 'Devolucion' THEN pg.monto ELSE 0 END AS devoluciones,
+                       0::numeric AS retenido, 0 AS anulados, 0::numeric AS importe_anulado,
+                       0 AS pendientes, 0::numeric AS importe_pendiente
+                FROM pago pg
+                LEFT JOIN pasaje p ON p.id = pg.pasaje_id
+                LEFT JOIN grupo g ON g.id = pg.grupo_id
+                WHERE pg.fecha_pago >= @desde AND pg.fecha_pago < @hasta
+                  AND (@emisor_id IS NULL OR COALESCE(p.emisor_id, g.creado_por) = @emisor_id)
+                UNION ALL
+                SELECT emisor_id, emisor, 0, 0, 0, 0,
+                       GREATEST(pagado, 0), 1, importe, 0, 0
+                FROM pagado
+                WHERE estado = 'Anulado'
+                UNION ALL
+                SELECT emisor_id, emisor, 0, 0, 0, 0, 0, 0, 0, 1, importe - pagado
+                FROM pagado
+                WHERE estado <> 'Anulado' AND importe > pagado
+            )
+            SELECT emisor_id, MIN(emisor), SUM(efectivo), SUM(yape), SUM(plin), SUM(devoluciones),
+                   SUM(retenido), SUM(anulados)::int, SUM(importe_anulado),
+                   SUM(pendientes)::int, SUM(importe_pendiente)
+            FROM lineas
+            GROUP BY emisor_id
+            """,
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+        comando.Parameters.Add("desde", NpgsqlDbType.TimestampTz).Value = desdeUtc;
+        comando.Parameters.Add("hasta", NpgsqlDbType.TimestampTz).Value = hastaUtcExclusivo;
+        comando.Parameters.Add("emisor_id", NpgsqlDbType.Integer).Value =
+            (object?)emisorId ?? DBNull.Value;
+
+        var totales = new List<TotalesPorEmisor>();
+        await using var lector = await comando.ExecuteReaderAsync();
+        while (await lector.ReadAsync())
+        {
+            totales.Add(new TotalesPorEmisor(
+                lector.GetInt32(0),
+                lector.GetString(1),
+                new TotalesDeCuadre(
+                    lector.GetDecimal(2),
+                    lector.GetDecimal(3),
+                    lector.GetDecimal(5),
+                    lector.GetDecimal(6),
+                    lector.GetInt32(7),
+                    lector.GetDecimal(8),
+                    lector.GetInt32(9),
+                    lector.GetDecimal(10),
+                    lector.GetDecimal(4))));
+        }
+
+        return totales;
+    }
+
     public async Task<IReadOnlyList<MovimientoDeCuadre>> ListarMovimientosDeCuadreAsync(
         DateTime desdeUtc,
         DateTime hastaUtcExclusivo,

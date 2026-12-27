@@ -16,6 +16,7 @@ public sealed class ServicioAsientos
     private readonly IRepositorioUnidadesSalida _unidades;
     private readonly IRepositorioParametros _parametros;
     private readonly ServicioParametros _servicioParametros;
+    private readonly ColaDeTurnos _cola;
     private readonly ServicioBitacora _bitacora;
     private readonly IUnidadDeTrabajo _unidadDeTrabajo;
     private readonly IReloj _reloj;
@@ -25,6 +26,7 @@ public sealed class ServicioAsientos
         IRepositorioUnidadesSalida unidades,
         IRepositorioParametros parametros,
         ServicioParametros servicioParametros,
+        ColaDeTurnos cola,
         ServicioBitacora bitacora,
         IUnidadDeTrabajo unidadDeTrabajo,
         IReloj reloj,
@@ -33,6 +35,7 @@ public sealed class ServicioAsientos
         _unidades = unidades ?? throw new ArgumentNullException(nameof(unidades));
         _parametros = parametros ?? throw new ArgumentNullException(nameof(parametros));
         _servicioParametros = servicioParametros ?? throw new ArgumentNullException(nameof(servicioParametros));
+        _cola = cola ?? throw new ArgumentNullException(nameof(cola));
         _bitacora = bitacora ?? throw new ArgumentNullException(nameof(bitacora));
         _unidadDeTrabajo = unidadDeTrabajo ?? throw new ArgumentNullException(nameof(unidadDeTrabajo));
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
@@ -124,6 +127,11 @@ public sealed class ServicioAsientos
                     }
 
                     yaSalio = false;
+                    if (!unidad.AdmitePasajes)
+                    {
+                        continue; // ya autorizada: no vende, aunque le sobren asientos
+                    }
+
                     var tipo = await _parametros.BuscarTipoDeVehiculoAsync(unidad.TipoVehiculoId)
                         ?? tipoPorDefecto;
                     var ocupados = await _unidades.ContarAsientosOcupadosAsync(unidad.Id);
@@ -234,6 +242,13 @@ public sealed class ServicioAsientos
                 "unidadDeSalidaId");
         }
 
+        if (!unidad.AdmitePasajes)
+        {
+            throw new ReglaDeNegocioException(
+                $"La Unidad {unidad.Numero} ya fue autorizada o salió; no se puede eliminar.",
+                "unidadDeSalidaId");
+        }
+
         if (unidad.FechaHoraSalida <= _reloj.Ahora)
         {
             throw new ReglaDeNegocioException(
@@ -249,6 +264,11 @@ public sealed class ServicioAsientos
                     $"No se puede eliminar la Unidad {unidad.Numero}: tiene pasajes registrados " +
                     "(también cuentan los anulados).",
                     "unidadDeSalidaId");
+            }
+
+            if (unidad.ConductorId is int conductorId)
+            {
+                await _cola.DevolverAsync(conductorId, unidad.Sentido, unidad.FechaHoraSalida);
             }
 
             await _bitacora.RegistrarAsync(new MovimientoDeBitacora(

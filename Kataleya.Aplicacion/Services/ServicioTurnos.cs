@@ -69,7 +69,12 @@ public sealed class ServicioTurnos
             ?? throw new ReglaDeNegocioException(
                 "La cuenta no está vinculada a un conductor.",
                 "conductor");
-        var marcadaUtc = AZonaUtc(reporte.FechaHoraMarcada);
+        var marcadaUtc = ZonaHorariaLima.AUtc(reporte.FechaHoraMarcada);
+        if (marcadaUtc > _reloj.Ahora)
+        {
+            marcadaUtc = _reloj.Ahora;
+        }
+
         var fecha = ZonaHorariaLima.FechaLocal(marcadaUtc);
         var hora = TimeOnly.FromDateTime(ZonaHorariaLima.AHoraLocal(marcadaUtc));
         var sedeId = actor.Sede.Id;
@@ -87,10 +92,12 @@ public sealed class ServicioTurnos
             throw new ReglaDeNegocioException(mensaje, "conductor", "RN-77");
         }
 
+        var levantada = conductor.LevantarSuspensionVencida(fecha);
+
         var existente = await _turnos.BuscarDelDiaAsync(conductor.Id, sedeId, fecha);
         if (existente is not null)
         {
-            return MapearDelConductor(existente);
+            return MapeadorDelConductor.Turno(existente);
         }
 
         if (await DebeLaCocheraAsync(conductor, fecha))
@@ -107,25 +114,24 @@ public sealed class ServicioTurnos
             var registrado = await _turnos.BuscarDelDiaAsync(conductor.Id, sedeId, fecha);
             if (registrado is not null)
             {
-                return MapearDelConductor(registrado);
+                return MapeadorDelConductor.Turno(registrado);
             }
         }
 
         var horaLimite = await _servicioParametros.ObtenerHoraLimiteAsync(actor.Sede.Nombre);
         var fueraDeHora = hora > horaLimite;
 
-        string? ruta = null;
-        if (reporte.Foto is { Length: > 0 })
-        {
-            var extension = string.IsNullOrWhiteSpace(reporte.ExtensionDeFoto)
-                ? "jpg"
-                : reporte.ExtensionDeFoto.Trim().TrimStart('.');
-            ruta = await _fotos.SubirAsync(reporte.Foto, extension, "turnos");
-        }
+        var extension = FotoDelReporte.Validar(reporte);
+        var ruta = await _fotos.SubirAsync(reporte.Foto!, extension, "turnos");
 
         Turno? turno = null;
         await _unidadDeTrabajo.EjecutarEnTransaccionAsync(async () =>
         {
+            if (levantada)
+            {
+                await _conductores.ActualizarAsync(conductor);
+            }
+
             var lugar = await _turnos.SiguienteLugarAsync(sedeId, fecha);
             turno = new Turno(
                 conductor.Id,
@@ -156,7 +162,7 @@ public sealed class ServicioTurnos
                 })));
         });
 
-        return MapearDelConductor(turno!);
+        return MapeadorDelConductor.Turno(turno!);
     }
 
     /// <summary>El Administrador marca ausente al conductor que no está: pierde su lugar.</summary>
@@ -285,20 +291,6 @@ public sealed class ServicioTurnos
             turno.RutaFoto);
     }
 
-    private static TurnoDelConductor MapearDelConductor(Turno turno) =>
-        new(
-            turno.Id,
-            turno.ConductorId,
-            turno.SedeId,
-            turno.Fecha,
-            turno.FechaHoraLlegada,
-            turno.Lugar,
-            turno.FueraDeHora,
-            turno.Estado,
-            turno.RutaFoto,
-            turno.Latitud,
-            turno.Longitud);
-
     private static string Serializar(Turno turno) =>
         JsonSerializer.Serialize(new
         {
@@ -310,13 +302,6 @@ public sealed class ServicioTurnos
             turno.FueraDeHora,
             Estado = turno.Estado.ToString()
         });
-
-    private static DateTime AZonaUtc(DateTime fecha) => fecha.Kind switch
-    {
-        DateTimeKind.Utc => fecha,
-        DateTimeKind.Local => fecha.ToUniversalTime(),
-        _ => ZonaHorariaLima.ALocalAUtc(fecha)
-    };
 
     private Usuario Actor =>
         _contexto.Usuario ?? throw new InvalidOperationException("No hay un usuario autenticado.");

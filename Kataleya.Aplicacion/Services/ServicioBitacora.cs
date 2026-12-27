@@ -119,7 +119,7 @@ public sealed class ServicioBitacora
         var hastaUtc = ZonaHorariaLima.ALocalAUtc(
             consulta.Hasta.AddDays(1).ToDateTime(TimeOnly.MinValue));
 
-        if (consulta.Pagina < 1)
+        if (consulta.Pagina < 0)
         {
             throw new ReglaDeNegocioException(
                 "La página debe ser mayor que cero.",

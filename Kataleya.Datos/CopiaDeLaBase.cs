@@ -15,8 +15,10 @@ public sealed class CopiaDeLaBase : ICopiaDeLaBase
     public static readonly string[] Tablas =
     [
         "rol", "sede", "usuario", "preferencias", "tipo_vehiculo", "destino",
-        "parametro_negocio", "tarifa", "boleto_correlativo", "grupo", "unidad_salida",
-        "pasaje", "pago", "boleto", "registro_bitacora", "copia_respaldo", "acceso_fallido"
+        "parametro_negocio", "tarifa", "boleto_correlativo", "grupo", "vehiculo",
+        "conductor", "unidad_salida", "pasaje", "pago", "boleto", "registro_bitacora",
+        "copia_respaldo", "acceso_fallido", "turno", "averia", "liquidacion", "movimiento",
+        "pago_cochera", "sancion", "aviso", "dispositivo"
     ];
 
     private static readonly byte[] CabeceraV1 = "KTLY1"u8.ToArray();

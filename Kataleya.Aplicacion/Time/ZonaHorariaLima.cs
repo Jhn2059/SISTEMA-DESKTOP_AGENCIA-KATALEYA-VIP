@@ -16,6 +16,14 @@ public static class ZonaHorariaLima
         return TimeZoneInfo.ConvertTimeToUtc(sinZona, Zona);
     }
 
+    /// <summary>La hora que manda un equipo: sin zona, se entiende que es la de Lima.</summary>
+    public static DateTime AUtc(DateTime fecha) => fecha.Kind switch
+    {
+        DateTimeKind.Utc => fecha,
+        DateTimeKind.Local => fecha.ToUniversalTime(),
+        _ => ALocalAUtc(fecha)
+    };
+
     public static DateOnly FechaLocal(DateTime utc) =>
         DateOnly.FromDateTime(AHoraLocal(utc));
 }

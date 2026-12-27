@@ -1099,103 +1099,44 @@ public sealed class RepositorioMovimientos : IRepositorioMovimientos
         var conexion = await _contexto.ObtenerConexionAsync();
 
         var ambitos = new Dictionary<(AmbitoDelMovimiento, TipoDeMovimientoDeDinero), decimal>();
-        await using (var comando = new NpgsqlCommand(
+        var porMedio = new Dictionary<(MedioPago, TipoDeMovimientoDeDinero), decimal>();
+        var comisionesPorVehiculo = new List<ComisionPorVehiculoDelMes>();
+        decimal comisiones = 0, reingresos = 0, multas = 0, cocheraCobrada = 0;
+        decimal cocheraPendienteCantidad = 0;
+
+        // OP-3: una sola consulta; cada fila dice en «clase» qué total trae.
+        await using var comando = new NpgsqlCommand(
             """
-            SELECT ambito, tipo, COALESCE(SUM(importe), 0)
-            FROM movimiento
-            WHERE fecha >= @inicio AND fecha < @fin
-            GROUP BY ambito, tipo
-            """,
-            conexion)
-        {
-            Transaction = _contexto.TransaccionActual
-        })
-        {
-            comando.Parameters.Add("inicio", NpgsqlDbType.Date).Value = inicio;
-            comando.Parameters.Add("fin", NpgsqlDbType.Date).Value = fin;
-            await using var lector = await comando.ExecuteReaderAsync();
-            while (await lector.ReadAsync())
-            {
-                if (lector.IsDBNull(0) || lector.IsDBNull(1))
-                {
-                    continue;
-                }
-
-                ambitos[(
-                    Enum.Parse<AmbitoDelMovimiento>(lector.GetString(0)),
-                    Enum.Parse<TipoDeMovimientoDeDinero>(lector.GetString(1)))] = lector.GetDecimal(2);
-            }
-        }
-
-        decimal LeerEscalar(
-            string sql,
-            Action<NpgsqlCommand>? parametros = null,
-            string? texto = null)
-        {
-            using var comando = new NpgsqlCommand(sql, conexion)
-            {
-                Transaction = _contexto.TransaccionActual
-            };
-            parametros?.Invoke(comando);
-            if (texto is not null)
-            {
-                comando.Parameters.Add("texto", NpgsqlDbType.Text).Value = texto;
-            }
-
-            var valor = comando.ExecuteScalar();
-            return valor is decimal numero ? numero : 0;
-        }
-
-        decimal EscalarDelMes(string condicion) =>
-            LeerEscalar(
-                $"""
-                 SELECT COALESCE(SUM(importe), 0)
-                 FROM movimiento
-                 WHERE origen = 'Automatico' AND fecha >= @inicio AND fecha < @fin
-                   AND {condicion}
-                 """,
-                comando =>
-                {
-                    comando.Parameters.Add("inicio", NpgsqlDbType.Date).Value = inicio;
-                    comando.Parameters.Add("fin", NpgsqlDbType.Date).Value = fin;
-                });
-
-        // Reingresos y multas: movimientos automáticos cuyo concepto empieza con esa palabra.
-        var reingresos = LeerEscalar(
-            """
-            SELECT COALESCE(SUM(importe), 0)
-            FROM movimiento
-            WHERE origen = 'Automatico' AND fecha >= @inicio AND fecha < @fin
-              AND concepto ILIKE 'Reingreso%'
-            """,
-            comando =>
-            {
-                comando.Parameters.Add("inicio", NpgsqlDbType.Date).Value = inicio;
-                comando.Parameters.Add("fin", NpgsqlDbType.Date).Value = fin;
-            });
-
-        var multas = LeerEscalar(
-            """
-            SELECT COALESCE(SUM(importe), 0)
-            FROM movimiento
-            WHERE origen = 'Automatico' AND fecha >= @inicio AND fecha < @fin
-              AND concepto ILIKE 'Multa%'
-            """,
-            comando =>
-            {
-                comando.Parameters.Add("inicio", NpgsqlDbType.Date).Value = inicio;
-                comando.Parameters.Add("fin", NpgsqlDbType.Date).Value = fin;
-            });
-
-        var comisiones = EscalarDelMes("concepto ILIKE 'Comisión%'");
-
-        var cocheraCobrada = LeerEscalar(
-            "SELECT COALESCE(SUM(importe), 0) FROM pago_cochera WHERE mes = @mes",
-            comando => comando.Parameters.Add("mes", NpgsqlDbType.Date).Value = inicio);
-
-        var cocheraPendienteCantidad = LeerEscalar(
-            """
-            SELECT count(*)::int
+            WITH del_mes AS (
+                SELECT ambito, tipo, concepto, importe, medio, origen, vehiculo_id
+                FROM movimiento
+                WHERE fecha >= @inicio AND fecha < @fin
+            )
+            SELECT 'ambito' AS clase, ambito::text AS clave, tipo::text AS tipo, NULL::int AS id, SUM(importe) AS valor
+            FROM del_mes GROUP BY ambito, tipo
+            UNION ALL
+            SELECT 'medio', medio, tipo, NULL, SUM(importe)
+            FROM del_mes GROUP BY medio, tipo
+            UNION ALL
+            SELECT 'comision', NULL, NULL, NULL, COALESCE(SUM(importe), 0)
+            FROM del_mes WHERE origen = 'Automatico' AND concepto LIKE 'Comisión%'
+            UNION ALL
+            SELECT 'reingreso', NULL, NULL, NULL, COALESCE(SUM(importe), 0)
+            FROM del_mes WHERE origen = 'Automatico' AND concepto LIKE 'Reingreso%'
+            UNION ALL
+            SELECT 'multa', NULL, NULL, NULL, COALESCE(SUM(importe), 0)
+            FROM del_mes WHERE origen = 'Automatico' AND concepto LIKE 'Multa%'
+            UNION ALL
+            SELECT 'vehiculo', v.placa, NULL, v.id, SUM(m.importe)
+            FROM del_mes m
+            INNER JOIN vehiculo v ON v.id = m.vehiculo_id
+            WHERE m.origen = 'Automatico' AND m.concepto LIKE 'Comisión%'
+            GROUP BY v.id, v.placa
+            UNION ALL
+            SELECT 'cochera', NULL, NULL, NULL, COALESCE(SUM(importe), 0)
+            FROM pago_cochera WHERE mes = @inicio
+            UNION ALL
+            SELECT 'pendiente', NULL, NULL, NULL, count(*)::numeric
             FROM vehiculo v
             WHERE v.estado = 'Activo'
               AND v.titular = 'Propio'
@@ -1208,64 +1149,55 @@ public sealed class RepositorioMovimientos : IRepositorioMovimientos
                       WHERE c.vehiculo_id = v.id AND c.estado <> 'Retirado'))
               AND NOT EXISTS (
                   SELECT 1 FROM pago_cochera p
-                  WHERE p.vehiculo_id = v.id AND p.mes = @mes)
-            """,
-            comando => comando.Parameters.Add("mes", NpgsqlDbType.Date).Value = inicio);
-
-        var comisionesPorVehiculo = new List<ComisionPorVehiculoDelMes>();
-        await using (var comando = new NpgsqlCommand(
-            """
-            SELECT m.vehiculo_id, v.placa, COALESCE(SUM(m.importe), 0)
-            FROM movimiento m
-            INNER JOIN vehiculo v ON v.id = m.vehiculo_id
-            WHERE m.origen = 'Automatico' AND m.fecha >= @inicio AND m.fecha < @fin
-              AND m.concepto ILIKE 'Comisión%'
-            GROUP BY m.vehiculo_id, v.placa
-            ORDER BY v.placa
+                  WHERE p.vehiculo_id = v.id AND p.mes = @inicio)
+            ORDER BY 1, 2
             """,
             conexion)
         {
             Transaction = _contexto.TransaccionActual
-        })
-        {
-            comando.Parameters.Add("inicio", NpgsqlDbType.Date).Value = inicio;
-            comando.Parameters.Add("fin", NpgsqlDbType.Date).Value = fin;
-            await using var lector = await comando.ExecuteReaderAsync();
-            while (await lector.ReadAsync())
-            {
-                comisionesPorVehiculo.Add(new ComisionPorVehiculoDelMes(
-                    lector.GetInt32(0),
-                    lector.IsDBNull(1) ? string.Empty : lector.GetString(1),
-                    lector.GetDecimal(2)));
-            }
-        }
+        };
+        comando.Parameters.Add("inicio", NpgsqlDbType.Date).Value = inicio;
+        comando.Parameters.Add("fin", NpgsqlDbType.Date).Value = fin;
 
-        var porMedio = new Dictionary<(MedioPago, TipoDeMovimientoDeDinero), decimal>();
-        await using (var comando = new NpgsqlCommand(
-            """
-            SELECT medio, tipo, COALESCE(SUM(importe), 0)
-            FROM movimiento
-            WHERE fecha >= @inicio AND fecha < @fin
-            GROUP BY medio, tipo
-            """,
-            conexion)
+        await using (var lector = await comando.ExecuteReaderAsync())
         {
-            Transaction = _contexto.TransaccionActual
-        })
-        {
-            comando.Parameters.Add("inicio", NpgsqlDbType.Date).Value = inicio;
-            comando.Parameters.Add("fin", NpgsqlDbType.Date).Value = fin;
-            await using var lector = await comando.ExecuteReaderAsync();
             while (await lector.ReadAsync())
             {
-                if (lector.IsDBNull(0) || lector.IsDBNull(1))
+                var valor = lector.GetDecimal(4);
+                switch (lector.GetString(0))
                 {
-                    continue;
+                    case "ambito":
+                        ambitos[(
+                            Enum.Parse<AmbitoDelMovimiento>(lector.GetString(1)),
+                            Enum.Parse<TipoDeMovimientoDeDinero>(lector.GetString(2)))] = valor;
+                        break;
+                    case "medio":
+                        porMedio[(
+                            Enum.Parse<MedioPago>(lector.GetString(1)),
+                            Enum.Parse<TipoDeMovimientoDeDinero>(lector.GetString(2)))] = valor;
+                        break;
+                    case "vehiculo":
+                        comisionesPorVehiculo.Add(new ComisionPorVehiculoDelMes(
+                            lector.GetInt32(3),
+                            lector.IsDBNull(1) ? string.Empty : lector.GetString(1),
+                            valor));
+                        break;
+                    case "comision":
+                        comisiones = valor;
+                        break;
+                    case "reingreso":
+                        reingresos = valor;
+                        break;
+                    case "multa":
+                        multas = valor;
+                        break;
+                    case "cochera":
+                        cocheraCobrada = valor;
+                        break;
+                    case "pendiente":
+                        cocheraPendienteCantidad = valor;
+                        break;
                 }
-
-                porMedio[(
-                    Enum.Parse<MedioPago>(lector.GetString(0)),
-                    Enum.Parse<TipoDeMovimientoDeDinero>(lector.GetString(1)))] = lector.GetDecimal(2);
             }
         }
 
@@ -1383,6 +1315,19 @@ public sealed class RepositorioCochera : IRepositorioCochera
             SELECT NOT EXISTS (
                 SELECT 1 FROM pago_cochera
                 WHERE vehiculo_id = @vehiculo_id AND mes = @mes)
+              AND (
+                  EXISTS (
+                      SELECT 1
+                      FROM turno t
+                      INNER JOIN conductor c ON c.id = t.conductor_id
+                      WHERE c.vehiculo_id = @vehiculo_id
+                        AND t.fecha >= @mes AND t.fecha < (@mes + interval '1 month'))
+                  OR EXISTS (
+                      SELECT 1
+                      FROM unidad_salida u
+                      WHERE u.vehiculo_id = @vehiculo_id
+                        AND (u.fecha_hora_salida AT TIME ZONE 'America/Lima') >= @mes
+                        AND (u.fecha_hora_salida AT TIME ZONE 'America/Lima') < (@mes + interval '1 month')))
             """,
             conexion)
         {

@@ -107,6 +107,10 @@ public interface IRepositorioCochera
 
     Task<PagoDeCochera?> BuscarAsync(int vehiculoId, DateOnly mes);
 
+    /// <summary>
+    /// RN-65: el mes, si el vehículo trabajó en él y no lo pagó; nulo si no debe. Un vehículo que
+    /// recién entra no debe los meses en que no estuvo.
+    /// </summary>
     Task<DateOnly?> BuscarMesImpagoAsync(int vehiculoId, DateOnly hastaMes);
 
     Task<long> RegistrarAsync(PagoDeCochera pago);

@@ -605,6 +605,56 @@ internal sealed class RepositorioPagosFalso : IRepositorioPagos
 
     public List<MovimientoDeCuadre> MovimientosDeCuadre { get; } = [];
 
+    public IRepositorioPasajes? Pasajes { get; set; }
+
+    public Task<IReadOnlyDictionary<long, decimal>> SumarPorPasajeAsync(
+        IReadOnlyCollection<long> pasajeIds) =>
+        Task.FromResult<IReadOnlyDictionary<long, decimal>>(Pagos
+            .Where(p => p.PasajeId is long id && pasajeIds.Contains(id))
+            .GroupBy(p => p.PasajeId!.Value)
+            .ToDictionary(
+                g => g.Key,
+                g => g.Sum(p => p.EsDevolucion ? -p.Monto : p.Monto)));
+
+    public async Task<IReadOnlyList<TotalesPorEmisor>> SumarCuadreAsync(
+        DateTime desdeUtc,
+        DateTime hastaUtcExclusivo,
+        int? emisorId)
+    {
+        var movimientos = await ListarMovimientosDeCuadreAsync(desdeUtc, hastaUtcExclusivo, emisorId);
+        var anulados = Pasajes is null
+            ? []
+            : await Pasajes.ListarAnuladosEnPeriodoAsync(desdeUtc, hastaUtcExclusivo, emisorId);
+        var pendientes = Pasajes is null
+            ? []
+            : await Pasajes.ListarPendientesDeSaldoAsync(emisorId);
+
+        decimal Cobrado(int id, MedioPago medio) => movimientos
+            .Where(m => m.EmisorId == id && m.Tipo != TipoDeMovimiento.Devolucion && m.MedioDePago == medio)
+            .Sum(m => m.Monto);
+
+        return movimientos.Select(m => (m.EmisorId, m.Emisor))
+            .Concat(anulados.Select(p => (p.EmisorId, p.Emisor)))
+            .Concat(pendientes.Select(p => (p.EmisorId, p.Emisor)))
+            .DistinctBy(e => e.EmisorId)
+            .Select(e => new TotalesPorEmisor(
+                e.EmisorId,
+                e.Emisor,
+                new TotalesDeCuadre(
+                    Cobrado(e.EmisorId, MedioPago.Efectivo),
+                    Cobrado(e.EmisorId, MedioPago.Yape),
+                    movimientos
+                        .Where(m => m.EmisorId == e.EmisorId && m.Tipo == TipoDeMovimiento.Devolucion)
+                        .Sum(m => m.Monto),
+                    anulados.Where(p => p.EmisorId == e.EmisorId).Sum(p => Math.Max(0, p.Pagado)),
+                    anulados.Count(p => p.EmisorId == e.EmisorId),
+                    anulados.Where(p => p.EmisorId == e.EmisorId).Sum(p => p.Importe),
+                    pendientes.Count(p => p.EmisorId == e.EmisorId),
+                    pendientes.Where(p => p.EmisorId == e.EmisorId).Sum(p => p.Saldo),
+                    Cobrado(e.EmisorId, MedioPago.Plin))))
+            .ToList();
+    }
+
     public Task<IReadOnlyList<MovimientoDeCuadre>> ListarMovimientosDeCuadreAsync(
         DateTime desdeUtc,
         DateTime hastaUtcExclusivo,
@@ -820,6 +870,7 @@ internal sealed class EscenarioDeConfiguracion
         UnidadesSalidaRepositorio.Tipos = ParametrosRepositorio;
         UnidadesSalidaRepositorio.Pasajes = PasajesRepositorio;
         PasajesRepositorio.Unidades = UnidadesSalidaRepositorio;
+        PagosRepositorio.Pasajes = PasajesRepositorio;
 
         var servicioBitacora = new ServicioBitacora(Bitacora, Contexto);
         BitacoraServicio = servicioBitacora;
@@ -839,10 +890,13 @@ internal sealed class EscenarioDeConfiguracion
             Contexto);
         Hidratador = new HidratadorDePasajes(PagosRepositorio, BoletosRepositorio);
         Consultas = new ServicioConsultas(PasajesRepositorio, Hidratador);
+        CatalogosRepositorio = new RepositorioCatalogosFalso();
+        Cola = new ColaDeTurnos(TurnosRepositorio, CatalogosRepositorio);
         Asientos = new ServicioAsientos(
             UnidadesSalidaRepositorio,
             ParametrosRepositorio,
             Parametros,
+            Cola,
             servicioBitacora,
             unidad,
             Reloj,
@@ -881,6 +935,7 @@ internal sealed class EscenarioDeConfiguracion
             ParametrosRepositorio,
             Parametros,
             Hidratador,
+            Cola,
             servicioBitacora,
             unidad,
             Reloj,
@@ -891,7 +946,7 @@ internal sealed class EscenarioDeConfiguracion
             Contexto);
         Cuentas = new ServicioCuentas(
             new RepositorioUsuariosFalso(),
-            new RepositorioCatalogosFalso(),
+            CatalogosRepositorio,
             new RepositorioPreferenciasFalso(),
             ConductoresRepositorio,
             servicioBitacora,
@@ -946,6 +1001,10 @@ internal sealed class EscenarioDeConfiguracion
     public EnviadorDeAvisosFalso EnviadorDeAvisos { get; }
 
     public Usuario Administradora { get; }
+
+    public RepositorioCatalogosFalso CatalogosRepositorio { get; }
+
+    public ColaDeTurnos Cola { get; }
 
     public ServicioTarifas Tarifas { get; }
 

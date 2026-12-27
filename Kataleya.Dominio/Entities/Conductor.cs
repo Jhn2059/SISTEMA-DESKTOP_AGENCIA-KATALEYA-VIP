@@ -132,6 +132,19 @@ public sealed class Conductor
         FinSuspension = hasta;
     }
 
+    /// <summary>Al pasar la fecha de fin, el suspendido vuelve a estar activo. Dice si cambió.</summary>
+    public bool LevantarSuspensionVencida(DateOnly hoy)
+    {
+        if (Estado != EstadoConductor.Suspendido || EstaSuspendido(hoy))
+        {
+            return false;
+        }
+
+        Estado = EstadoConductor.Activo;
+        FinSuspension = null;
+        return true;
+    }
+
     public void Retirar()
     {
         Estado = EstadoConductor.Retirado;

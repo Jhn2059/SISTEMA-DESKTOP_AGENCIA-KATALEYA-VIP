@@ -163,7 +163,8 @@ public sealed record SolicitudDeSancion(
     string Motivo,
     decimal? Importe,
     short? Dias,
-    long? TurnoId = null);
+    long? TurnoId = null,
+    IReadOnlyList<PagoSolicitado>? Pagos = null);
 
 public sealed record SolicitudDeConductor(
     string NombreCompleto,

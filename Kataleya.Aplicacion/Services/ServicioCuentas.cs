@@ -207,12 +207,29 @@ public sealed class ServicioCuentas
             return await _usuarios.BuscarPorIdAsync(usuario.Id) ?? usuario;
         }
 
+        var eraConductor = EsRolConductor(usuario.Rol);
+        if (EsRolConductor(rol) && !eraConductor)
+        {
+            throw new ReglaDeNegocioException(
+                "Para dar acceso a un conductor, cree una cuenta nueva y elija al conductor.",
+                "idRol");
+        }
+
+        var conductor = eraConductor && !EsRolConductor(rol)
+            ? await _conductores.BuscarPorUsuarioAsync(usuario.Id)
+            : null;
         var anterior = Serializar(usuario);
         usuario.Editar(nombre, rol);
 
         await _unidadDeTrabajo.EjecutarEnTransaccionAsync(async () =>
         {
             await _usuarios.ActualizarAsync(usuario);
+            if (conductor is not null)
+            {
+                conductor.DesvincularCuenta();
+                await _conductores.ActualizarAsync(conductor);
+            }
+
             await RegistrarBitacoraAsync(
                 OperacionEditar,
                 usuario.Id,
@@ -355,6 +372,9 @@ public sealed class ServicioCuentas
         preferencias.ElegirTema(tema);
         await _preferencias.GuardarAsync(preferencias);
     }
+
+    private static bool EsRolConductor(Rol rol) =>
+        string.Equals(rol.Nombre, "Conductor", StringComparison.OrdinalIgnoreCase);
 
     private async Task<bool> YaSeRegistroAsync() =>
         _contexto.ClaveDeOperacion is Guid clave &&

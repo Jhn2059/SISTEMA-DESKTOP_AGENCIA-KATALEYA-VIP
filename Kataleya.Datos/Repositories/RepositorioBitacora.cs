@@ -104,7 +104,7 @@ public sealed class RepositorioBitacora : IRepositorioBitacora
               AND b.fecha_hora < @hasta
               AND (@usuario_id IS NULL OR b.usuario_id = @usuario_id)
             ORDER BY b.fecha_hora DESC, b.id DESC
-            LIMIT 50 OFFSET (@pagina - 1) * 50
+            LIMIT CASE WHEN @pagina > 0 THEN 50 END OFFSET GREATEST(@pagina - 1, 0) * 50
             """,
             conexion)
         {
@@ -114,7 +114,7 @@ public sealed class RepositorioBitacora : IRepositorioBitacora
         comando.Parameters.Add("hasta", NpgsqlDbType.TimestampTz).Value = hastaUtcExclusivo;
         comando.Parameters.Add("usuario_id", NpgsqlDbType.Integer).Value =
             usuarioId is null ? DBNull.Value : usuarioId.Value;
-        comando.Parameters.Add("pagina", NpgsqlDbType.Integer).Value = Math.Max(1, pagina);
+        comando.Parameters.Add("pagina", NpgsqlDbType.Integer).Value = Math.Max(0, pagina);
 
         var registros = new List<RegistroDeBitacora>();
         await using var lector = await comando.ExecuteReaderAsync();

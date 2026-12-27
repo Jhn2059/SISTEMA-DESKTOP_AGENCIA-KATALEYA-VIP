@@ -49,16 +49,8 @@ public sealed class ServicioTareasDiarias
         var corteDeTresMeses = ahora.AddMonths(-3);
         var corteDeSieteDias = ahora.AddDays(-7);
 
-        // 1) Fotos de salida y llegada de más de tres meses (RN-26).
-        await _fotos.BorrarAnterioresAsync(CarpetaDeSalidas, corteDeTresMeses);
-        await _fotos.BorrarAnterioresAsync(CarpetaDeLlegadas, corteDeTresMeses);
-        await _unidades.LimpiarFotosAnterioresAsync(corteDeTresMeses);
-
-        // 2) Fotos de turnos de más de siete días (RN-72).
-        await _fotos.BorrarAnterioresAsync(CarpetaDeTurnos, corteDeSieteDias);
-        await _turnos.LimpiarFotosAnterioresAsync(hoy.AddDays(-7));
-
-        // 3) Aviso al celular de la empresa por cada licencia que vence en 30 días (RN-79).
+        // 1) Aviso al celular de la empresa por cada licencia que vence en 30 días (RN-79). Va primero:
+        //    una falla del almacén de fotos no debe dejar sin avisos.
         var desdeUtc = ZonaHorariaLima.ALocalAUtc(hoy.ToDateTime(TimeOnly.MinValue));
         var hastaUtc = ZonaHorariaLima.ALocalAUtc(hoy.AddDays(1).ToDateTime(TimeOnly.MinValue));
         var conductores = await _conductores.ListarAsync();
@@ -92,5 +84,14 @@ public sealed class ServicioTareasDiarias
                 conductor.Id,
                 ahora);
         }
+
+        // 2) Fotos de salida y llegada de más de tres meses (RN-26).
+        await _fotos.BorrarAnterioresAsync(CarpetaDeSalidas, corteDeTresMeses);
+        await _fotos.BorrarAnterioresAsync(CarpetaDeLlegadas, corteDeTresMeses);
+        await _unidades.LimpiarFotosAnterioresAsync(corteDeTresMeses);
+
+        // 3) Fotos de turnos de más de siete días (RN-72).
+        await _fotos.BorrarAnterioresAsync(CarpetaDeTurnos, corteDeSieteDias);
+        await _turnos.LimpiarFotosAnterioresAsync(hoy.AddDays(-7));
     }
 }

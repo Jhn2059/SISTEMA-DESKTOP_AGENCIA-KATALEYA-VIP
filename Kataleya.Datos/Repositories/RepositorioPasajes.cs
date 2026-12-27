@@ -149,22 +149,22 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
              SELECT {Columnas}
              FROM pasaje p
              LEFT JOIN unidad_salida u ON u.id = p.unidad_salida_id
-             WHERE p.fecha_hora_salida >= (@fecha::date AT TIME ZONE 'America/Lima')
-               AND p.fecha_hora_salida < ((@fecha::date + 1) AT TIME ZONE 'America/Lima')
+             WHERE p.fecha_hora_salida >= (@fecha::date::timestamp AT TIME ZONE 'America/Lima')
+               AND p.fecha_hora_salida < ((@fecha::date + 1)::timestamp AT TIME ZONE 'America/Lima')
                AND (@hora::time IS NULL
                     OR (p.fecha_hora_salida AT TIME ZONE 'America/Lima')::time = @hora)
                AND (@sentido::varchar IS NULL OR u.sentido = @sentido)
                AND (@estado::varchar IS NULL OR p.estado = @estado)
                AND (@documento::varchar IS NULL OR p.numero_documento = @documento)
              ORDER BY p.fecha_hora_salida, p.numero_asiento NULLS LAST, p.id
-             LIMIT 50 OFFSET (@pagina - 1) * 50
+             LIMIT CASE WHEN @pagina > 0 THEN 50 END OFFSET GREATEST(@pagina - 1, 0) * 50
              """,
             conexion)
         {
             Transaction = _contexto.TransaccionActual
         };
         comando.Parameters.Add("fecha", NpgsqlDbType.Date).Value = filtro.Fecha;
-        comando.Parameters.Add("pagina", NpgsqlDbType.Integer).Value = Math.Max(1, filtro.Pagina);
+        comando.Parameters.Add("pagina", NpgsqlDbType.Integer).Value = Math.Max(0, filtro.Pagina);
         comando.Parameters.Add("hora", NpgsqlDbType.Time).Value =
             filtro.Hora is null ? DBNull.Value : filtro.Hora.Value;
         comando.Parameters.Add("sentido", NpgsqlDbType.Varchar).Value =

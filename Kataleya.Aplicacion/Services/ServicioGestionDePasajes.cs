@@ -23,6 +23,7 @@ public sealed class ServicioGestionDePasajes
     private readonly IRepositorioParametros _parametros;
     private readonly ServicioParametros _servicioParametros;
     private readonly HidratadorDePasajes _hidratador;
+    private readonly ColaDeTurnos _cola;
     private readonly ServicioBitacora _bitacora;
     private readonly IUnidadDeTrabajo _unidadDeTrabajo;
     private readonly IReloj _reloj;
@@ -36,6 +37,7 @@ public sealed class ServicioGestionDePasajes
         IRepositorioParametros parametros,
         ServicioParametros servicioParametros,
         HidratadorDePasajes hidratador,
+        ColaDeTurnos cola,
         ServicioBitacora bitacora,
         IUnidadDeTrabajo unidadDeTrabajo,
         IReloj reloj,
@@ -48,6 +50,7 @@ public sealed class ServicioGestionDePasajes
         _parametros = parametros ?? throw new ArgumentNullException(nameof(parametros));
         _servicioParametros = servicioParametros ?? throw new ArgumentNullException(nameof(servicioParametros));
         _hidratador = hidratador ?? throw new ArgumentNullException(nameof(hidratador));
+        _cola = cola ?? throw new ArgumentNullException(nameof(cola));
         _bitacora = bitacora ?? throw new ArgumentNullException(nameof(bitacora));
         _unidadDeTrabajo = unidadDeTrabajo ?? throw new ArgumentNullException(nameof(unidadDeTrabajo));
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
@@ -650,6 +653,21 @@ public sealed class ServicioGestionDePasajes
                 "tiposDeVehiculo");
         }
 
+        if (unidadesActuales.Any(unidad => !unidad.AdmitePasajes))
+        {
+            throw new ReglaDeNegocioException(
+                "Una unidad del grupo ya fue autorizada o salió; el grupo no se puede modificar.",
+                "tiposDeVehiculo");
+        }
+
+        // Si cambia la fecha o se quita la unidad, su conductor queda libre y vuelve a la cola.
+        var cambiaLaSalida = fechaHoraSalida != grupo.Viaje.FechaHoraSalida;
+        var conductoresLibres = unidadesActuales
+            .Where((unidad, indice) => cambiaLaSalida || indice >= tiposValidos.Count)
+            .Where(unidad => unidad.ConductorId is not null)
+            .Select(unidad => (ConductorId: unidad.ConductorId!.Value, unidad.FechaHoraSalida))
+            .ToList();
+
         var pasajesFinales = new List<Pasaje>();
         var errores = new List<ErrorDeCampo>();
 
@@ -741,7 +759,13 @@ public sealed class ServicioGestionDePasajes
                     fechaHoraSalida,
                     actual.Estado,
                     actual.AbiertaPorId,
-                    actual.AbiertaPor));
+                    actual.AbiertaPor,
+                    actual.ConductorId,
+                    actual.VehiculoId));
+                if (cambiaLaSalida)
+                {
+                    unidad.QuitarConductor();
+                }
             }
             else
             {
@@ -776,6 +800,12 @@ public sealed class ServicioGestionDePasajes
         await _unidadDeTrabajo.EjecutarEnTransaccionAsync(async () =>
         {
             await _grupos.ActualizarAsync(actualizado);
+
+            DatosDelViaje.TryDeterminarSentido(viaje.Origen, viaje.Destino, out var sentido);
+            foreach (var (conductorId, salida) in conductoresLibres)
+            {
+                await _cola.DevolverAsync(conductorId, sentido, salida);
+            }
 
             for (var indice = tiposValidos.Count; indice < unidadesActuales.Count; indice++)
             {

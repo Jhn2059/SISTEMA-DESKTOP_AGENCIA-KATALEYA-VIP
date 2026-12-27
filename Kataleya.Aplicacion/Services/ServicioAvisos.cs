@@ -39,6 +39,19 @@ public sealed class ServicioAvisos
         int? conductorId = null,
         DateTime? fechaHora = null)
     {
+        var aviso = await RegistrarAsync(tipo, texto, unidadSalidaId, conductorId, fechaHora);
+        await EnviarAsync(aviso);
+        return aviso;
+    }
+
+    /// <summary>Solo guarda el aviso; va dentro de la transacción de la operación que lo origina.</summary>
+    public async Task<Aviso> RegistrarAsync(
+        TipoDeAviso tipo,
+        string texto,
+        long? unidadSalidaId = null,
+        int? conductorId = null,
+        DateTime? fechaHora = null)
+    {
         var aviso = new Aviso(
             tipo,
             fechaHora ?? _reloj.Ahora,
@@ -47,11 +60,18 @@ public sealed class ServicioAvisos
             conductorId);
         var id = await _avisos.RegistrarAsync(aviso);
         aviso.AsignarId(id);
+        return aviso;
+    }
+
+    /// <summary>Envía al celular de la empresa un aviso ya guardado; si falla, no detiene nada.</summary>
+    public async Task EnviarAsync(Aviso aviso)
+    {
+        ArgumentNullException.ThrowIfNull(aviso);
 
         var tokens = await _dispositivos.ListarTokensAsync();
         if (tokens.Count > 0)
         {
-            var titulo = tipo switch
+            var titulo = aviso.Tipo switch
             {
                 TipoDeAviso.Salida => "Salida de unidad",
                 TipoDeAviso.Llegada => "Llegada de unidad",
@@ -68,8 +88,6 @@ public sealed class ServicioAvisos
                 // El aviso ya quedó guardado; un fallo de Firebase no debe anular la operación.
             }
         }
-
-        return aviso;
     }
 
     /// <summary>El celular de la empresa registra el token con el que recibe los avisos.</summary>

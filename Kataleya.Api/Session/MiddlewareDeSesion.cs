@@ -28,7 +28,8 @@ public sealed class MiddlewareDeSesion
 
         if (HttpMethods.IsPost(contexto.Request.Method) &&
             (contexto.Request.Path.Equals("/sesiones", StringComparison.OrdinalIgnoreCase) ||
-             contexto.Request.Path.Equals("/copia-de-datos/semanal", StringComparison.OrdinalIgnoreCase)))
+             contexto.Request.Path.Equals("/copia-de-datos/semanal", StringComparison.OrdinalIgnoreCase) ||
+             contexto.Request.Path.Equals("/tareas/diarias", StringComparison.OrdinalIgnoreCase)))
         {
             await _next(contexto);
             return;

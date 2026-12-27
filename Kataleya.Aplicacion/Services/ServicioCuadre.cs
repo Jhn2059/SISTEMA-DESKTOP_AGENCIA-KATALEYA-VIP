@@ -1,7 +1,6 @@
 using Kataleya.Aplicacion.Excepciones;
 using Kataleya.Aplicacion.Time;
 using Kataleya.Dominio.DataObjects;
-using Kataleya.Dominio.Enums;
 using Kataleya.Dominio.Interfaces;
 
 namespace Kataleya.Aplicacion.Services;
@@ -66,40 +65,24 @@ public sealed class ServicioCuadre
         {
             var acumulador = Obtener(movimiento.EmisorId, movimiento.Emisor);
             acumulador.Movimientos.Add(movimiento);
-
-            if (movimiento.Tipo == TipoDeMovimiento.Devolucion)
-            {
-                acumulador.Devoluciones += movimiento.Monto;
-                continue;
-            }
-
-            switch (movimiento.MedioDePago)
-            {
-                case MedioPago.Efectivo:
-                    acumulador.CobradoEfectivo += movimiento.Monto;
-                    break;
-                case MedioPago.Yape:
-                    acumulador.CobradoYape += movimiento.Monto;
-                    break;
-                case MedioPago.Plin:
-                    acumulador.CobradoPlin += movimiento.Monto;
-                    break;
-            }
         }
 
         foreach (var anulado in anulados)
         {
             var acumulador = Obtener(anulado.EmisorId, anulado.Emisor);
             acumulador.PasajesAnulados.Add(anulado);
-            acumulador.ImportePasajesAnulados += anulado.Importe;
-            acumulador.AdelantosRetenidos += Math.Max(0, anulado.Pagado);
         }
 
         foreach (var pendiente in pendientes)
         {
             var acumulador = Obtener(pendiente.EmisorId, pendiente.Emisor);
             acumulador.AdelantosPendientes.Add(pendiente);
-            acumulador.ImporteAdelantosPendientes += pendiente.Saldo;
+        }
+
+        // OP-3: los totales los suma PostgreSQL; las listas son solo el detalle.
+        foreach (var suma in await _pagos.SumarCuadreAsync(desdeUtc, hastaUtc, emisorId))
+        {
+            Obtener(suma.EmisorId, suma.Emisor).Totales = suma.Totales;
         }
 
         var emisores = acumuladores.Values
@@ -151,37 +134,14 @@ public sealed class ServicioCuadre
 
         public List<PasajeDeCuadre> AdelantosPendientes { get; } = [];
 
-        public decimal CobradoEfectivo { get; set; }
-
-        public decimal CobradoYape { get; set; }
-
-        public decimal CobradoPlin { get; set; }
-
-        public decimal Devoluciones { get; set; }
-
-        public decimal AdelantosRetenidos { get; set; }
-
-        public decimal ImportePasajesAnulados { get; set; }
-
-        public decimal ImporteAdelantosPendientes { get; set; }
+        public TotalesDeCuadre Totales { get; set; } = new(0, 0, 0, 0, 0, 0, 0, 0);
 
         public CuadrePorEmisor Construir()
         {
-            var totales = new TotalesDeCuadre(
-                CobradoEfectivo,
-                CobradoYape,
-                Devoluciones,
-                AdelantosRetenidos,
-                PasajesAnulados.Count,
-                ImportePasajesAnulados,
-                AdelantosPendientes.Count,
-                ImporteAdelantosPendientes,
-                CobradoPlin);
-
             return new CuadrePorEmisor(
                 EmisorId,
                 Emisor,
-                totales,
+                Totales,
                 Movimientos
                     .OrderBy(movimiento => movimiento.FechaPago)
                     .ThenBy(movimiento => movimiento.PagoId)

@@ -3,6 +3,7 @@ using System.Security.Cryptography;
 using System.Text;
 using System.Text.Json.Serialization;
 using System.Threading.RateLimiting;
+using Kataleya.Api;
 using Kataleya.Api.Copia;
 using Kataleya.Api.Session;
 using Kataleya.Aplicacion;
@@ -124,6 +125,16 @@ builder.Services.AddScoped<IRepositorioGrupos, RepositorioGrupos>();
 builder.Services.AddScoped<IRepositorioPagos, RepositorioPagos>();
 builder.Services.AddScoped<IRepositorioBoletos, RepositorioBoletos>();
 builder.Services.AddScoped<IRepositorioCopias, RepositorioCopias>();
+builder.Services.AddScoped<IRepositorioConductores, RepositorioConductores>();
+builder.Services.AddScoped<IRepositorioVehiculos, RepositorioVehiculos>();
+builder.Services.AddScoped<IRepositorioTurnos, RepositorioTurnos>();
+builder.Services.AddScoped<IRepositorioAverias, RepositorioAverias>();
+builder.Services.AddScoped<IRepositorioLiquidaciones, RepositorioLiquidaciones>();
+builder.Services.AddScoped<IRepositorioMovimientos, RepositorioMovimientos>();
+builder.Services.AddScoped<IRepositorioCochera, RepositorioCochera>();
+builder.Services.AddScoped<IRepositorioSanciones, RepositorioSanciones>();
+builder.Services.AddScoped<IRepositorioAvisos, RepositorioAvisos>();
+builder.Services.AddScoped<IRepositorioDispositivos, RepositorioDispositivos>();
 builder.Services.AddScoped<ICopiaDeLaBase>(servicios => new CopiaDeLaBase(
     servicios.GetRequiredService<FuenteDeDatos>(),
     builder.Configuration["Copias:Clave"] ?? string.Empty,
@@ -137,6 +148,31 @@ builder.Services.AddHttpClient<IFuenteDeInstaladores, InstaladoresEnGitHub>((htt
         http,
         builder.Configuration["Versiones:Repositorio"] ?? string.Empty,
         builder.Configuration["Versiones:Token"] ?? string.Empty));
+var opcionesDeFotos = builder.Configuration
+    .GetSection(OpcionesDeSupabaseStorage.Seccion)
+    .Get<OpcionesDeSupabaseStorage>() ?? new OpcionesDeSupabaseStorage();
+builder.Services.AddHttpClient<IAlmacenDeFotos, FotosEnSupabaseStorage>((http, _) =>
+{
+    http.Timeout = TimeSpan.FromSeconds(30);
+    return new FotosEnSupabaseStorage(http, opcionesDeFotos);
+});
+
+var opcionesDeFirebase = builder.Configuration
+    .GetSection(OpcionesDeFirebase.Seccion)
+    .Get<OpcionesDeFirebase>() ?? new OpcionesDeFirebase();
+builder.Services.AddHttpClient("avisos", http => http.Timeout = TimeSpan.FromSeconds(10));
+builder.Services.AddSingleton<IEnviadorDeAvisos>(servicios => new AvisosPorFirebase(
+    () => servicios.GetRequiredService<IHttpClientFactory>().CreateClient("avisos"),
+    opcionesDeFirebase));
+
+var opcionesDeDni = builder.Configuration
+    .GetSection(OpcionesDeConsultaDeDni.Seccion)
+    .Get<OpcionesDeConsultaDeDni>() ?? new OpcionesDeConsultaDeDni();
+builder.Services.AddHttpClient<IConsultaDeDni, ConsultaDeDniPorApis>((http, _) =>
+{
+    http.Timeout = TimeSpan.FromSeconds(5);
+    return new ConsultaDeDniPorApis(http, opcionesDeDni);
+});
 builder.Services.AddSingleton(new DatosDeEmpresa(
     builder.Configuration["Empresa:RazonSocial"] ?? "Agencia Kataleya VIP",
     builder.Configuration["Empresa:Ruc"] ?? string.Empty));
@@ -162,6 +198,21 @@ builder.Services.AddScoped<ServicioCopiaDeDatos>();
 builder.Services.AddScoped<ServicioReporteAnual>();
 builder.Services.AddScoped<ServicioVersiones>();
 builder.Services.AddScoped<ServicioSeguridad>();
+builder.Services.AddScoped<ColaDeTurnos>();
+builder.Services.AddScoped<LectorDePasajeros>();
+builder.Services.AddScoped<ServicioTurnos>();
+builder.Services.AddScoped<ServicioSalidas>();
+builder.Services.AddScoped<ServicioAverias>();
+builder.Services.AddScoped<ServicioLiquidaciones>();
+builder.Services.AddScoped<ServicioMovimientos>();
+builder.Services.AddScoped<ServicioCochera>();
+builder.Services.AddScoped<ServicioSanciones>();
+builder.Services.AddScoped<ServicioConductores>();
+builder.Services.AddScoped<ServicioVehiculos>();
+builder.Services.AddScoped<ServicioDelConductor>();
+builder.Services.AddScoped<ServicioAvisos>();
+builder.Services.AddScoped<ServicioTareasDiarias>();
+builder.Services.AddScoped<ServicioDeDni>();
 builder.Services.AddSingleton<EjecutorDeCopias>();
 builder.Services.AddHostedService(servicios => servicios.GetRequiredService<EjecutorDeCopias>());
 builder.Services.AddOptions<OpcionesDeSesion>()
@@ -193,9 +244,16 @@ app.UseExceptionHandler(manejador =>
             };
             extensiones["asientoOcupado"] = ocupado.Detalle;
         }
+        else if (excepcion is ServicioExternoNoDisponibleException externo)
+        {
+            estado = StatusCodes.Status503ServiceUnavailable;
+            titulo = externo.Message;
+        }
         else if (excepcion is ReglaDeNegocioException regla)
         {
-            estado = StatusCodes.Status400BadRequest;
+            estado = regla is SinPermisoException
+                ? StatusCodes.Status403Forbidden
+                : StatusCodes.Status400BadRequest;
             titulo = regla.Message;
             codigo = regla.Codigo;
 
@@ -224,6 +282,9 @@ app.UseExceptionHandler(manejador =>
                 "ux_unidad_salida_numero" => (
                     "VAL-06",
                     "La unidad de esta salida ya se abrió en el otro equipo. Elija el asiento otra vez: el dibujo ya está actualizado."),
+                "un_fijo_por_vehiculo" => (
+                    "RN-10",
+                    "Ese vehículo ya tiene un conductor fijo."),
                 _ => (
                     null,
                     "La operación ya fue registrada. Actualice los datos e intente de nuevo.")
@@ -742,6 +803,7 @@ ventas.MapGet("/pasajes", async (
     Sentido? sentido,
     EstadoPasaje? estado,
     string? documento,
+    int? pagina,
     ServicioConsultas servicio,
     IReloj reloj) =>
 {
@@ -771,7 +833,8 @@ ventas.MapGet("/pasajes", async (
         horaFiltro,
         sentido,
         estado,
-        documento));
+        documento,
+        Pagina: pagina ?? 0));
 
     return Results.Ok(pasajes.Select(MapearPasaje).ToList());
 });
@@ -825,118 +888,9 @@ ventas.MapPost("/boletos/{serie}-{numero:int}/fallas", async (
     return Results.NoContent();
 });
 
+app.MapearRutasDeSalidas();
 
-
-// Servicios nuevos v5 (puntos 58-77)
-var conductores = app.MapGroup("/conductores")
-    .AddEndpointFilter<FiltroDeSoporte>();
-
-conductores.MapGet("", async (ServicioConductores servicio) =>
-    Results.Ok(await servicio.ListarAsync()));
-
-conductores.MapGet("/por-documento/{tipo}/{numero}", async (
-    string tipo,
-    string numero) =>
-{
-    var tipoDoc = (Kataleya.Dominio.Enums.TipoDocumento)Enum.Parse(
-        typeof(Kataleya.Dominio.Enums.TipoDocumento), tipo, true);
-    return Results.Ok(await servicio.BuscarPorDocumentoAsync(tipoDoc, numero));
-});
-
-conductores.MapGet("/paginado", async (int pagina = 1, int tamano = 20) =>
-    Results.Ok(await servicio.ListarPaginadoAsync(pagina, tamano)));
-
-// Servicios de averías
-var averias = app.MapGroup("/averias")
-    .AddEndpointFilter<FiltroDeVentas>();
-
-averias.MapPost("", async (Averia averia) =>
-    Results.Ok(await servicioAverias.RegistrarAsync(
-        averia.Descripcion, averia.UnidadSalidaId, 
-        averia.ConductorAveriadoId, averia.VehiculoAveriadoId, 
-        Actor.Id)));
-
-averias.MapGet("/conductor/{conductorId}", async (int conductorId) =>
-    Results.Ok(await servicioAverias.ListarPorConductorAsync(
-        conductorId, DateTime.UtcNow.AddYears(-1), DateTime.UtcNow.AddYears(1))));
-
-// Servicios de liquidaciones
-var liquidaciones = app.MapGroup("/liquidaciones")
-    .AddEndpointFilter<FiltroDeAdministrador>();
-
-liquidaciones.MapPost("/generar", async (long unidadSalidaId, int conductorId) =>
-    Results.Ok(await servicioLiquidaciones.GenerarAsync(unidadSalidaId, conductorId)));
-
-liquidaciones.MapGet("/conductor/{conductorId:int}/{anio:int}", async (
-    int conductorId,
-    int anio) =>
-{
-    var desde = new DateTime(anio, 1, 1, 0, 0, 0, DateTimeKind.Utc);
-    var hasta = desde.AddYears(1);
-    return Results.Ok(await servicioLiquidaciones.ListarPorConductorAsync(
-        conductorId, desde, hasta));
-});
-
-// Servicios de movimientos
-var movimientos = app.MapGroup("/movimientos")
-    .AddEndpointFilter<FiltroDeVentas>();
-
-movimientos.MapPost("", async (AmbitoDelMovimiento ambito,
-    TipoDeMovimientoDeDinero tipo,
-    string concepto,
-    decimal monto,
-    MedioPago medio,
-    OrigenDelMovimiento origen,
-    int conductorId) =>
-{
-    return Results.Ok(await servicioMovimientos.RegistrarAsync(
-        ambito, tipo, concepto, monto, medio, origen, conductorId, Actor.Id));
-});
-
-movimientos.MapGet("/paginado", async (FiltroDeMovimientos filtro) =>
-{
-    var result = await servicioMovimientos.ListarPaginadoAsync(filtro);
-    return Results.Ok((result.Items, result.Total));
-});
-
-// Servicios de cochera
-var cochera = app.MapGroup("/cochera")
-    .AddEndpointFilter<FiltroDeSoporte>();
-
-cochera.MapPost("/registrar", async (int vehiculoId,
-    DateOnly mes,
-    decimal monto,
-    string formaPago) =>
-{
-    return Results.Ok(await servicioCochera.RegistrarPagoAsync(
-        vehiculoId, mes, monto, formaPago, Actor.Id));
-});
-
-cochera.MapGet("/mes/{mes:int}", async (int mes) =>
-{
-    return Results.Ok(await servicioCochera.ListarPagosDelMesAsync(
-        new DateOnly(2000, mes, 1)));
-});
-
-// Servicios de sanciones
-var sanciones = app.MapGroup("/sanciones")
-    .AddEndpointFilter<FiltroDeAdministrador>();
-
-sanciones.MapPost("", async (int conductorId,
-    string motivo,
-    Kataleya.Dominio.Enums.TipoDeSancion tipo,
-    short dias,
-    decimal? importe) =>
-{
-    return Results.Ok(await servicioSanciones.RegistrarAsync(
-        conductorId, motivo, tipo, dias, importe, Actor.Id));
-});
-
-sanciones.MapGet("/conductor/{conductorId:int}", async (int conductorId) =>
-{
-    var paginado = await servicioSanciones.ListarPorConductorAsync(conductorId, 1, 20);
-    return Results.Ok(paginado);
-});var cuadre = app.MapGroup("/cuadre")
+var cuadre = app.MapGroup("/cuadre")
     .AddEndpointFilter<FiltroDeCuadre>();
 
 cuadre.MapGet("", async (
@@ -1011,6 +965,7 @@ var bitacora = app.MapGroup("/bitacora")
 bitacora.MapGet("", async (
     string? desde,
     string? hasta,
+    int? pagina,
     ServicioBitacora servicio) =>
 {
     var errores = new Dictionary<string, string[]>();
@@ -1057,27 +1012,32 @@ bitacora.MapGet("", async (
     }
 
     var resultado = await servicio.ConsultarAsync(
-        new ConsultaDeBitacora(fechaDesde, fechaHasta));
+        new ConsultaDeBitacora(fechaDesde, fechaHasta, Pagina: pagina ?? 0));
     return Results.Ok(resultado.Select(MapearRegistroDeBitacora).ToList());
 });
 
 // La llama el programador de tareas de Supabase con su clave, sin sesión (CDU-22).
 app.MapPost("/copia-de-datos/semanal", (HttpContext contexto, EjecutorDeCopias ejecutor) =>
 {
-    var clave = contexto.Request.Headers["X-Clave-Programador"].ToString();
-
-    if (string.IsNullOrEmpty(opcionesDeCopia.ClaveDelProgramador) ||
-        !CryptographicOperations.FixedTimeEquals(
-            Encoding.UTF8.GetBytes(clave),
-            Encoding.UTF8.GetBytes(opcionesDeCopia.ClaveDelProgramador)))
+    if (!TieneLaClaveDelProgramador(contexto, opcionesDeCopia))
     {
-        return Results.Problem(
-            statusCode: StatusCodes.Status401Unauthorized,
-            title: "La clave del programador de tareas no es válida.");
+        return ClaveDelProgramadorInvalida();
     }
 
     ejecutor.Pedir();
     return Results.Accepted();
+});
+
+// Punto 70: la llama cada día el programador de tareas de Supabase con la misma clave, sin sesión.
+app.MapPost("/tareas/diarias", async (HttpContext contexto, ServicioTareasDiarias servicio) =>
+{
+    if (!TieneLaClaveDelProgramador(contexto, opcionesDeCopia))
+    {
+        return ClaveDelProgramadorInvalida();
+    }
+
+    await servicio.HacerTareasDiariasAsync();
+    return Results.NoContent();
 });
 
 app.MapGet("/copia-de-datos/estado", async (ServicioCopiaDeDatos servicio) =>
@@ -1145,6 +1105,17 @@ app.MapPost("/reportes-anuales/{anio:int}", async (
     .AddEndpointFilter<FiltroDeAdministrador>();
 
 app.Run();
+
+static bool TieneLaClaveDelProgramador(HttpContext contexto, OpcionesDeCopia opciones) =>
+    !string.IsNullOrEmpty(opciones.ClaveDelProgramador) &&
+    CryptographicOperations.FixedTimeEquals(
+        Encoding.UTF8.GetBytes(contexto.Request.Headers["X-Clave-Programador"].ToString()),
+        Encoding.UTF8.GetBytes(opciones.ClaveDelProgramador));
+
+static IResult ClaveDelProgramadorInvalida() =>
+    Results.Problem(
+        statusCode: StatusCodes.Status401Unauthorized,
+        title: "La clave del programador de tareas no es válida.");
 
 static string ObtenerIp(HttpContext http) =>
     http.Connection.RemoteIpAddress?.ToString() ?? "127.0.0.1";

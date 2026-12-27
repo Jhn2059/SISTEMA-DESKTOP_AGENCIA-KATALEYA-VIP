@@ -179,6 +179,20 @@ public sealed class UnidadDeSalida
         Estado = EstadoUnidadDeSalida.ConConductor;
     }
 
+    /// <summary>Quita el conductor de una unidad que todavía no se autorizó (cambió su fecha).</summary>
+    public void QuitarConductor()
+    {
+        if (!AdmitePasajes)
+        {
+            throw new InvalidOperationException(
+                "La salida ya fue autorizada o salió; no se puede cambiar el conductor.");
+        }
+
+        ConductorId = null;
+        VehiculoId = null;
+        Estado = EstadoUnidadDeSalida.Abierta;
+    }
+
     /// <summary>CDU-28: solo se autoriza una salida con conductor y vehículo (RN-05).</summary>
     public void Autorizar(Usuario autorizadaPor, DateTime fechaHora)
     {
