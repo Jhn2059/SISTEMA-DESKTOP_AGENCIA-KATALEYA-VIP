@@ -13,6 +13,12 @@ public sealed class Pasaje
     public const int LongitudMaximaMotivoMenor = 200;
     public const int LongitudMaximaMotivoDeAnulacion = 200;
 
+    // pasaje.importe es numeric(8, 2) en la base.
+    public const decimal PrecioMaximo = 999999.99m;
+
+    public const string MensajePrecioNoValido =
+        "Escriba el precio del pasaje: un monto mayor que cero, con dos decimales como máximo.";
+
     private readonly List<Pago> _pagos = [];
 
     public Pasaje(
@@ -23,7 +29,8 @@ public sealed class Pasaje
         EstadoPasaje estado,
         Usuario emisor,
         DateTime fechaVenta,
-        bool esDiferido = false)
+        bool esDiferido = false,
+        decimal? tarifaOriginal = null)
         : this(
             0,
             (unidad ?? throw new ArgumentNullException(nameof(unidad))).Id,
@@ -48,7 +55,8 @@ public sealed class Pasaje
             false,
             null,
             esDiferido: esDiferido,
-            escritoSinConexion: solicitud.EscritoSinConexion)
+            escritoSinConexion: solicitud.EscritoSinConexion,
+            tarifaOriginal: tarifaOriginal)
     {
     }
 
@@ -113,7 +121,8 @@ public sealed class Pasaje
         string? motivoDeAnulacion = null,
         DateTime? fechaDeAnulacion = null,
         bool esDiferido = false,
-        bool escritoSinConexion = false)
+        bool escritoSinConexion = false,
+        decimal? tarifaOriginal = null)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(emisor);
 
@@ -145,6 +154,7 @@ public sealed class Pasaje
         FechaDeAnulacion = fechaDeAnulacion;
         EsDiferido = esDiferido;
         EscritoSinConexion = escritoSinConexion;
+        TarifaOriginal = tarifaOriginal;
     }
 
     public long Id { get; private set; }
@@ -199,6 +209,14 @@ public sealed class Pasaje
 
     public bool EscritoSinConexion { get; }
 
+    /// <summary>
+    /// La tarifa vigente al registrar, solo cuando el precio (Importe) se cambió;
+    /// nulo si se vendió con la tarifa (o si es de un grupo, que tiene su precio acordado).
+    /// </summary>
+    public decimal? TarifaOriginal { get; }
+
+    public bool PrecioCambiado => TarifaOriginal is decimal tarifa && tarifa != Importe;
+
     public bool EsDeGrupo => TipoRegistro == TipoDeRegistroDePasaje.Grupo;
 
     public IReadOnlyList<Pago> Pagos => _pagos;
@@ -249,6 +267,12 @@ public sealed class Pasaje
 
     public void MarcarPagado() =>
         Estado = EstadoPasaje.Pagado;
+
+    /// <summary>El precio del pasaje: mayor que cero, hasta S/ 999 999.99 y con dos decimales como máximo.</summary>
+    public static bool EsPrecioValido(decimal precio) =>
+        precio > 0 &&
+        precio <= PrecioMaximo &&
+        decimal.Round(precio, 2) == precio;
 
     public List<ErrorDeCampo> ValidarDatosDelPasajero()
     {
@@ -425,6 +449,7 @@ public sealed class Pasaje
             guardado.MotivoDeAnulacion,
             guardado.FechaDeAnulacion,
             guardado.EsDiferido,
-            guardado.EscritoSinConexion);
+            guardado.EscritoSinConexion,
+            guardado.TarifaOriginal);
     }
 }

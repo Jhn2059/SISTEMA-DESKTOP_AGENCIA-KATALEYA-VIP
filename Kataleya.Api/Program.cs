@@ -1079,6 +1079,8 @@ static DatosDePasaje MapearPasaje(Pasaje pasaje) => new()
     FechaHoraSalida = pasaje.FechaHoraSalida,
     FechaVenta = pasaje.FechaVenta,
     Importe = pasaje.Importe,
+    TarifaOriginal = pasaje.TarifaOriginal,
+    PrecioCambiado = pasaje.PrecioCambiado,
     Adelanto = pasaje.Estado == EstadoPasaje.ReservadoConAdelanto
         ? pasaje.Pagado
         : 0,
@@ -1151,6 +1153,7 @@ static DatosDeTotalesDeCuadre MapearTotalesDeCuadre(TotalesDeCuadre totales) => 
 {
     CobradoEfectivo = totales.CobradoEfectivo,
     CobradoYape = totales.CobradoYape,
+    CobradoPlin = totales.CobradoPlin,
     Devoluciones = totales.Devoluciones,
     TotalNeto = totales.TotalNeto,
     AdelantosRetenidos = totales.AdelantosRetenidos,

@@ -8,11 +8,12 @@ public sealed record TotalesDeCuadre(
     int CantidadPasajesAnulados,
     decimal ImportePasajesAnulados,
     int CantidadAdelantosPendientes,
-    decimal ImporteAdelantosPendientes)
+    decimal ImporteAdelantosPendientes,
+    decimal CobradoPlin = 0)
 {
     public static TotalesDeCuadre Vacio { get; } = new(0, 0, 0, 0, 0, 0, 0, 0);
 
-    public decimal TotalNeto => CobradoEfectivo + CobradoYape - Devoluciones;
+    public decimal TotalNeto => CobradoEfectivo + CobradoYape + CobradoPlin - Devoluciones;
 }
 
 public sealed record CuadrePorEmisor(

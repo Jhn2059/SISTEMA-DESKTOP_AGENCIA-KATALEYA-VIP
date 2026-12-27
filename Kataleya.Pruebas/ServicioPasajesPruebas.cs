@@ -380,7 +380,7 @@ public sealed class ServicioPasajesPruebas
                 ])));
 
         Assert.Equal("PAG-01", excepcion.Codigo);
-        Assert.Contains("mayor que el importe", excepcion.Message);
+        Assert.Contains("mayor que el precio del pasaje", excepcion.Message);
         Assert.Empty(escenario.PasajesRepositorio.Pasajes);
     }
 

@@ -28,4 +28,5 @@ public sealed record PasajeGuardado(
     string? MotivoDeAnulacion = null,
     DateTime? FechaDeAnulacion = null,
     bool EsDiferido = false,
-    bool EscritoSinConexion = false);
+    bool EscritoSinConexion = false,
+    decimal? TarifaOriginal = null);
