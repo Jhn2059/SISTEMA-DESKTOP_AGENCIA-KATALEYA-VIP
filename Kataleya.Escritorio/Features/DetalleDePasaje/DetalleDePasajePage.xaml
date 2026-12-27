@@ -503,7 +503,7 @@
                                 <Grid ColumnDefinitions="*,*,*" ColumnSpacing="12">
                                     <Border HeightRequest="72" Padding="14,10" BackgroundColor="{DynamicResource Superficie}" Stroke="{DynamicResource Borde}" StrokeThickness="1" StrokeShape="RoundRectangle 8">
                                         <VerticalStackLayout Spacing="4">
-                                            <Label Text="Importe" FontSize="13" TextColor="{DynamicResource TextoSuave}" />
+                                            <Label Text="Precio del pasaje" FontSize="13" TextColor="{DynamicResource TextoSuave}" />
                                             <Label Text="{Binding ImporteTexto}" FontFamily="InterSemiBold" FontSize="22" />
                                         </VerticalStackLayout>
                                     </Border>
@@ -526,6 +526,12 @@
                                         </VerticalStackLayout>
                                     </Border>
                                 </Grid>
+
+                                <!-- R5 de la llamada del 25/12/2026: el precio se cambió al registrar. -->
+                                <HorizontalStackLayout Spacing="6" IsVisible="{Binding PrecioCambiado}">
+                                    <Path Data="{StaticResource IconoInfo}" WidthRequest="16" HeightRequest="16" Stroke="{DynamicResource AdvertenciaTexto}" VerticalOptions="Center" />
+                                    <Label Text="{Binding TextoPrecioCambiado}" FontFamily="InterSemiBold" FontSize="13" TextColor="{DynamicResource AdvertenciaTexto}" VerticalOptions="Center" />
+                                </HorizontalStackLayout>
                             </VerticalStackLayout>
                         </Border>
 
@@ -978,7 +984,7 @@
                     <!-- Penpot: con un medio, «Monto» y «Medio de pago» en una fila; con «Efectivo y Yape», el medio y debajo los dos montos. -->
                     <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding CobroConUnMedio}">
                         <VerticalStackLayout Spacing="4">
-                            <Label Text="Monto *" Style="{StaticResource EtiquetaDeCampo}" />
+                            <Label Text="Paga ahora *" Style="{StaticResource EtiquetaDeCampo}" />
                             <Border
                                 HeightRequest="36"
                                 Padding="10,0"
@@ -1025,7 +1031,7 @@
                         </VerticalStackLayout>
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
                             <VerticalStackLayout Spacing="4">
-                                <Label Text="Monto en efectivo *" Style="{StaticResource EtiquetaDeCampo}" />
+                                <Label Text="{Binding EtiquetaDelPrimerMonto}" Style="{StaticResource EtiquetaDeCampo}" />
                                 <Border
                                 HeightRequest="36"
                                 Padding="10,0"
@@ -1034,13 +1040,13 @@
                                 StrokeThickness="1"
                                 StrokeShape="RoundRectangle 6">
                                 <Entry
-                                    Text="{Binding MontoEfectivo}"
+                                    Text="{Binding PrimerMontoDelCobro}"
                                     Keyboard="Numeric"
                                     Placeholder="S/ 0.00" />
                             </Border>
                             </VerticalStackLayout>
                             <VerticalStackLayout Grid.Column="1" Spacing="4">
-                                <Label Text="Monto por Yape *" Style="{StaticResource EtiquetaDeCampo}" />
+                                <Label Text="{Binding EtiquetaDelSegundoMonto}" Style="{StaticResource EtiquetaDeCampo}" />
                                 <Border
                                 HeightRequest="36"
                                 Padding="10,0"
@@ -1049,7 +1055,7 @@
                                 StrokeThickness="1"
                                 StrokeShape="RoundRectangle 6">
                                 <Entry
-                                    Text="{Binding MontoYape}"
+                                    Text="{Binding SegundoMontoDelCobro}"
                                     Keyboard="Numeric"
                                     Placeholder="S/ 0.00" />
                             </Border>

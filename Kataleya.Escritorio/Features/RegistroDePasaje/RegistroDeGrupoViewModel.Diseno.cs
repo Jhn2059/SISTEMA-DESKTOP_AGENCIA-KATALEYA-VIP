@@ -1,20 +1,26 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using CommunityToolkit.Mvvm.Input;
+using Kataleya.Dominio.Enums;
 
 namespace Kataleya.Escritorio.Features.RegistroDePasaje;
 
 /// <summary>
 /// Textos y estados que pide el diseño de IU-P03b (Penpot): resumen con marcas de «Completo»,
-/// «Medio de pago» con un solo monto o dos («Efectivo y Yape») y el paso 1 validado antes de seguir.
+/// «Medio de pago» con un solo monto o dos («Efectivo y Yape», «Efectivo y Plin», «Yape y Plin»)
+/// y el paso 1 validado antes de seguir.
 /// Reutiliza los montos, validaciones y el registro que ya tenía el modelo.
 /// </summary>
 public sealed partial class RegistroDeGrupoViewModel
 {
+    // Plin como Yape (llamada del 25/12/2026, l. 5): solo, o con Efectivo o con Yape.
     public IReadOnlyList<OpcionDeMedioDelGrupo> MediosDelGrupo { get; } =
     [
-        new("Efectivo", conEfectivo: true, conYape: false),
-        new("Yape", conEfectivo: false, conYape: true),
-        new("Efectivo y Yape", conEfectivo: true, conYape: true)
+        new("Efectivo", MedioPago.Efectivo),
+        new("Yape", MedioPago.Yape),
+        new("Plin", MedioPago.Plin),
+        new("Efectivo y Yape", MedioPago.Efectivo, MedioPago.Yape),
+        new("Efectivo y Plin", MedioPago.Efectivo, MedioPago.Plin),
+        new("Yape y Plin", MedioPago.Yape, MedioPago.Plin)
     ];
 
     [ObservableProperty]
@@ -27,26 +33,64 @@ public sealed partial class RegistroDeGrupoViewModel
     /// <summary>El diseño muestra «Monto» aunque aún no se elija el medio; con dos medios, dos montos.</summary>
     public bool MostrarCampoMonto => MostrarPago && !MostrarDosMontos;
 
-    public bool MostrarMontoUnico => MostrarPago && MedioDelGrupo is { ConEfectivo: true, ConYape: false } or { ConEfectivo: false, ConYape: true };
+    public bool MostrarMontoUnico => MostrarPago && MedioDelGrupo is { SegundoMedio: null };
 
-    public bool MostrarDosMontos => MostrarPago && MedioDelGrupo is { ConEfectivo: true, ConYape: true };
+    public bool MostrarDosMontos => MostrarPago && MedioDelGrupo is { SegundoMedio: not null };
 
-    /// <summary>El campo «Monto» del diseño: escribe en efectivo o en Yape según el medio elegido.</summary>
+    /// <summary>El campo «Paga ahora» del diseño: escribe en el monto del medio elegido.</summary>
     public string MontoUnico
     {
-        get => MedioDelGrupo?.ConYape == true && MedioDelGrupo.ConEfectivo == false ? MontoYape : MontoEfectivo;
-        set
+        get => LeerMontoDe(MedioDelGrupo?.PrimerMedio ?? MedioPago.Efectivo);
+        set => EscribirMontoDe(MedioDelGrupo?.PrimerMedio ?? MedioPago.Efectivo, value);
+    }
+
+    /// <summary>Con dos medios: el monto del primero (Efectivo o Yape).</summary>
+    public string PrimerMonto
+    {
+        get => LeerMontoDe(MedioDelGrupo?.PrimerMedio ?? MedioPago.Efectivo);
+        set => EscribirMontoDe(MedioDelGrupo?.PrimerMedio ?? MedioPago.Efectivo, value);
+    }
+
+    /// <summary>Con dos medios: el monto del segundo (Yape o Plin).</summary>
+    public string SegundoMonto
+    {
+        get => LeerMontoDe(MedioDelGrupo?.SegundoMedio ?? MedioPago.Yape);
+        set => EscribirMontoDe(MedioDelGrupo?.SegundoMedio ?? MedioPago.Yape, value);
+    }
+
+    public string EtiquetaDelPrimerMonto => EtiquetaDelMonto(MedioDelGrupo?.PrimerMedio ?? MedioPago.Efectivo);
+
+    public string EtiquetaDelSegundoMonto => EtiquetaDelMonto(MedioDelGrupo?.SegundoMedio ?? MedioPago.Yape);
+
+    private string LeerMontoDe(MedioPago medio) => medio switch
+    {
+        MedioPago.Yape => MontoYape,
+        MedioPago.Plin => MontoPlin,
+        _ => MontoEfectivo
+    };
+
+    private void EscribirMontoDe(MedioPago medio, string valor)
+    {
+        switch (medio)
         {
-            if (MedioDelGrupo?.ConYape == true && MedioDelGrupo.ConEfectivo == false)
-            {
-                MontoYape = value;
-            }
-            else
-            {
-                MontoEfectivo = value;
-            }
+            case MedioPago.Yape:
+                MontoYape = valor;
+                break;
+            case MedioPago.Plin:
+                MontoPlin = valor;
+                break;
+            default:
+                MontoEfectivo = valor;
+                break;
         }
     }
+
+    private static string EtiquetaDelMonto(MedioPago medio) => medio switch
+    {
+        MedioPago.Yape => "Paga ahora por Yape",
+        MedioPago.Plin => "Paga ahora por Plin",
+        _ => "Paga ahora en efectivo"
+    };
 
     public bool DocumentoResponsableValido =>
         TipoDocumentoResponsable is not null &&
@@ -293,6 +337,7 @@ public sealed partial class RegistroDeGrupoViewModel
     {
         var efectivo = MontoEfectivo;
         var yape = MontoYape;
+        var plin = MontoPlin;
         TipoRegistroSeleccionado = TiposDeRegistro[1];
 
         try
@@ -307,6 +352,7 @@ public sealed partial class RegistroDeGrupoViewModel
             {
                 MontoEfectivo = efectivo;
                 MontoYape = yape;
+                MontoPlin = plin;
             }
         }
     }
@@ -394,16 +440,21 @@ public sealed partial class RegistroDeGrupoViewModel
 
         if (newValue is not null)
         {
-            if (!newValue.ConEfectivo)
+            // Lo escrito en un medio que ya no está elegido se borra; si el primer medio nuevo
+            // está vacío, recibe ese monto (como antes, al pasar de Efectivo a Yape).
+            var sueltos = new List<string>();
+            foreach (var medio in new[] { MedioPago.Efectivo, MedioPago.Yape, MedioPago.Plin })
             {
-                MontoYape = string.IsNullOrWhiteSpace(MontoYape) ? MontoEfectivo : MontoYape;
-                MontoEfectivo = string.Empty;
+                if (!newValue.Incluye(medio) && !string.IsNullOrWhiteSpace(LeerMontoDe(medio)))
+                {
+                    sueltos.Add(LeerMontoDe(medio));
+                    EscribirMontoDe(medio, string.Empty);
+                }
             }
 
-            if (!newValue.ConYape)
+            if (sueltos.Count > 0 && string.IsNullOrWhiteSpace(LeerMontoDe(newValue.PrimerMedio)))
             {
-                MontoEfectivo = string.IsNullOrWhiteSpace(MontoEfectivo) ? MontoYape : MontoEfectivo;
-                MontoYape = string.Empty;
+                EscribirMontoDe(newValue.PrimerMedio, sueltos[0]);
             }
         }
 
@@ -413,6 +464,10 @@ public sealed partial class RegistroDeGrupoViewModel
         OnPropertyChanged(nameof(MostrarMontoUnico));
         OnPropertyChanged(nameof(MostrarDosMontos));
         OnPropertyChanged(nameof(MontoUnico));
+        OnPropertyChanged(nameof(PrimerMonto));
+        OnPropertyChanged(nameof(SegundoMonto));
+        OnPropertyChanged(nameof(EtiquetaDelPrimerMonto));
+        OnPropertyChanged(nameof(EtiquetaDelSegundoMonto));
     }
 
     partial void OnNombreResponsableChanged(string value) => NotificarResumenDelGrupo();
@@ -437,6 +492,8 @@ public sealed partial class RegistroDeGrupoViewModel
 
     partial void OnMontoYapeChanged(string value) => NotificarResumenDelGrupo();
 
+    partial void OnMontoPlinChanged(string value) => NotificarResumenDelGrupo();
+
     partial void OnPasoActualChanged(int value) => NotificarResumenDelGrupo();
 
     private void NotificarResumenDelGrupo()
@@ -459,6 +516,8 @@ public sealed partial class RegistroDeGrupoViewModel
         OnPropertyChanged(nameof(MostrarDosMontos));
         OnPropertyChanged(nameof(MostrarCampoMonto));
         OnPropertyChanged(nameof(MontoUnico));
+        OnPropertyChanged(nameof(PrimerMonto));
+        OnPropertyChanged(nameof(SegundoMonto));
         AbrirNuevoIntegranteCommand.NotifyCanExecuteChanged();
     }
 
@@ -468,18 +527,26 @@ public sealed partial class RegistroDeGrupoViewModel
 
 public sealed class OpcionDeMedioDelGrupo
 {
-    public OpcionDeMedioDelGrupo(string nombre, bool conEfectivo, bool conYape)
+    public OpcionDeMedioDelGrupo(string nombre, MedioPago primerMedio, MedioPago? segundoMedio = null)
     {
         Nombre = nombre;
-        ConEfectivo = conEfectivo;
-        ConYape = conYape;
+        PrimerMedio = primerMedio;
+        SegundoMedio = segundoMedio;
     }
 
     public string Nombre { get; }
 
-    public bool ConEfectivo { get; }
+    public MedioPago PrimerMedio { get; }
 
-    public bool ConYape { get; }
+    public MedioPago? SegundoMedio { get; }
+
+    public bool ConEfectivo => Incluye(MedioPago.Efectivo);
+
+    public bool ConYape => Incluye(MedioPago.Yape);
+
+    public bool ConPlin => Incluye(MedioPago.Plin);
+
+    public bool Incluye(MedioPago medio) => PrimerMedio == medio || SegundoMedio == medio;
 
     public override string ToString() => Nombre;
 }

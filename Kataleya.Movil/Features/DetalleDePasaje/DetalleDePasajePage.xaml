@@ -94,22 +94,22 @@
                             <Picker ItemsSource="{Binding MediosDeCobro}" SelectedItem="{Binding MedioDeCobro}" Title="Seleccione"/>
                         </Border>
                         <VerticalStackLayout IsVisible="{Binding CobroConUnMedio}">
-                            <Label Text="Monto *" Style="{StaticResource EtiquetaMovil}"/>
+                            <Label Text="Paga ahora *" Style="{StaticResource EtiquetaMovil}"/>
                             <Border Style="{StaticResource CampoMovil}">
                                 <Entry Text="{Binding MontoDelCobro}" Placeholder="S/ 0.00" Keyboard="Numeric"/>
                             </Border>
                         </VerticalStackLayout>
                         <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding CobroConDosMedios}">
                             <VerticalStackLayout>
-                                <Label Text="Monto en efectivo *" Style="{StaticResource EtiquetaMovil}"/>
+                                <Label Text="{Binding EtiquetaDelPrimerMonto}" Style="{StaticResource EtiquetaMovil}"/>
                                 <Border Style="{StaticResource CampoMovil}">
-                                    <Entry Text="{Binding MontoEfectivo}" Placeholder="S/ 0.00" Keyboard="Numeric"/>
+                                    <Entry Text="{Binding PrimerMontoDelCobro}" Placeholder="S/ 0.00" Keyboard="Numeric"/>
                                 </Border>
                             </VerticalStackLayout>
                             <VerticalStackLayout Grid.Column="1">
-                                <Label Text="Monto por Yape *" Style="{StaticResource EtiquetaMovil}"/>
+                                <Label Text="{Binding EtiquetaDelSegundoMonto}" Style="{StaticResource EtiquetaMovil}"/>
                                 <Border Style="{StaticResource CampoMovil}">
-                                    <Entry Text="{Binding MontoYape}" Placeholder="S/ 0.00" Keyboard="Numeric"/>
+                                    <Entry Text="{Binding SegundoMontoDelCobro}" Placeholder="S/ 0.00" Keyboard="Numeric"/>
                                 </Border>
                             </VerticalStackLayout>
                         </Grid>
@@ -283,7 +283,7 @@
                         <Label x:Name="SinPagos" Text="Todavía no se registraron pagos." Style="{StaticResource NotaMovil}" Margin="0,8,0,0"/>
                         <Grid Margin="0,12,0,0" ColumnDefinitions="*,*,*" ColumnSpacing="8">
                             <VerticalStackLayout>
-                                <Label Text="Importe" FontSize="12" TextColor="{DynamicResource TextoSuave}"/>
+                                <Label Text="Precio" FontSize="12" TextColor="{DynamicResource TextoSuave}"/>
                                 <Label Text="{Binding ImporteTexto}" FontFamily="InterSemiBold" FontSize="16"/>
                             </VerticalStackLayout>
                             <VerticalStackLayout Grid.Column="1">
@@ -301,6 +301,7 @@
                                 </Label>
                             </VerticalStackLayout>
                         </Grid>
+                        <Label Margin="0,8,0,0" Text="{Binding TextoPrecioCambiado}" IsVisible="{Binding PrecioCambiado}" FontFamily="InterSemiBold" FontSize="12" TextColor="{DynamicResource AdvertenciaTexto}" LineBreakMode="WordWrap"/>
                     </VerticalStackLayout>
                 </Border>
                 <Border Style="{StaticResource TarjetaMovil}" IsVisible="{Binding EsGrupo}">

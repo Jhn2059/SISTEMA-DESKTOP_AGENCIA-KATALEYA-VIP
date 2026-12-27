@@ -50,6 +50,8 @@ public partial class DetalleDePasajeViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(UnidadYAsientoTexto))]
     [NotifyPropertyChangedFor(nameof(Emisor))]
     [NotifyPropertyChangedFor(nameof(ImporteTexto))]
+    [NotifyPropertyChangedFor(nameof(PrecioCambiado))]
+    [NotifyPropertyChangedFor(nameof(TextoPrecioCambiado))]
     [NotifyPropertyChangedFor(nameof(PagadoTexto))]
     [NotifyPropertyChangedFor(nameof(SaldoTexto))]
     [NotifyPropertyChangedFor(nameof(SaldoCero))]
@@ -100,10 +102,14 @@ public partial class DetalleDePasajeViewModel : ObservableObject
     [ObservableProperty]
     private bool mostrarCobro;
 
-    /// <summary>Medio del cobro del saldo, como en el diseño: uno solo o «Efectivo y Yape».</summary>
+    /// <summary>Medio del cobro del saldo, como en el diseño: uno solo o dos («Efectivo y Yape», «Efectivo y Plin», «Yape y Plin»).</summary>
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(CobroConDosMedios))]
     [NotifyPropertyChangedFor(nameof(CobroConUnMedio))]
+    [NotifyPropertyChangedFor(nameof(PrimerMontoDelCobro))]
+    [NotifyPropertyChangedFor(nameof(SegundoMontoDelCobro))]
+    [NotifyPropertyChangedFor(nameof(EtiquetaDelPrimerMonto))]
+    [NotifyPropertyChangedFor(nameof(EtiquetaDelSegundoMonto))]
     private string medioDeCobro = MedioDeCobroEfectivo;
 
     /// <summary>Monto del cobro con un solo medio.</summary>
@@ -111,21 +117,99 @@ public partial class DetalleDePasajeViewModel : ObservableObject
     private string montoDelCobro = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PrimerMontoDelCobro))]
+    [NotifyPropertyChangedFor(nameof(SegundoMontoDelCobro))]
     private string montoEfectivo = string.Empty;
 
     [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PrimerMontoDelCobro))]
+    [NotifyPropertyChangedFor(nameof(SegundoMontoDelCobro))]
     private string montoYape = string.Empty;
+
+    // Plin, como Yape (llamada del 25/12/2026, l. 5).
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PrimerMontoDelCobro))]
+    [NotifyPropertyChangedFor(nameof(SegundoMontoDelCobro))]
+    private string montoPlin = string.Empty;
 
     private const string MedioDeCobroEfectivo = "Efectivo";
     private const string MedioDeCobroYape = "Yape";
+    private const string MedioDeCobroPlin = "Plin";
     private const string MedioDeCobroAmbos = "Efectivo y Yape";
+    private const string MedioDeCobroEfectivoYPlin = "Efectivo y Plin";
+    private const string MedioDeCobroYapeYPlin = "Yape y Plin";
 
     public IReadOnlyList<string> MediosDeCobro { get; } =
-        [MedioDeCobroEfectivo, MedioDeCobroYape, MedioDeCobroAmbos];
+    [
+        MedioDeCobroEfectivo,
+        MedioDeCobroYape,
+        MedioDeCobroPlin,
+        MedioDeCobroAmbos,
+        MedioDeCobroEfectivoYPlin,
+        MedioDeCobroYapeYPlin
+    ];
 
-    public bool CobroConDosMedios => MedioDeCobro == MedioDeCobroAmbos;
+    public bool CobroConDosMedios => MediosDe(MedioDeCobro).Segundo is not null;
 
     public bool CobroConUnMedio => !CobroConDosMedios;
+
+    /// <summary>Con dos medios: el monto del primero (Efectivo o Yape).</summary>
+    public string PrimerMontoDelCobro
+    {
+        get => LeerTextoDe(MediosDe(MedioDeCobro).Primero);
+        set => EscribirTextoDe(MediosDe(MedioDeCobro).Primero, value);
+    }
+
+    /// <summary>Con dos medios: el monto del segundo (Yape o Plin).</summary>
+    public string SegundoMontoDelCobro
+    {
+        get => LeerTextoDe(MediosDe(MedioDeCobro).Segundo ?? MedioPago.Yape);
+        set => EscribirTextoDe(MediosDe(MedioDeCobro).Segundo ?? MedioPago.Yape, value);
+    }
+
+    public string EtiquetaDelPrimerMonto => EtiquetaDelMonto(MediosDe(MedioDeCobro).Primero);
+
+    public string EtiquetaDelSegundoMonto => EtiquetaDelMonto(MediosDe(MedioDeCobro).Segundo ?? MedioPago.Yape);
+
+    private static (MedioPago Primero, MedioPago? Segundo) MediosDe(string? opcion) => opcion switch
+    {
+        MedioDeCobroYape => (MedioPago.Yape, null),
+        MedioDeCobroPlin => (MedioPago.Plin, null),
+        MedioDeCobroAmbos => (MedioPago.Efectivo, MedioPago.Yape),
+        MedioDeCobroEfectivoYPlin => (MedioPago.Efectivo, MedioPago.Plin),
+        MedioDeCobroYapeYPlin => (MedioPago.Yape, MedioPago.Plin),
+        _ => (MedioPago.Efectivo, null)
+    };
+
+    private string LeerTextoDe(MedioPago medio) => medio switch
+    {
+        MedioPago.Yape => MontoYape,
+        MedioPago.Plin => MontoPlin,
+        _ => MontoEfectivo
+    };
+
+    private void EscribirTextoDe(MedioPago medio, string valor)
+    {
+        switch (medio)
+        {
+            case MedioPago.Yape:
+                MontoYape = valor;
+                break;
+            case MedioPago.Plin:
+                MontoPlin = valor;
+                break;
+            default:
+                MontoEfectivo = valor;
+                break;
+        }
+    }
+
+    private static string EtiquetaDelMonto(MedioPago medio) => medio switch
+    {
+        MedioPago.Yape => "Monto por Yape *",
+        MedioPago.Plin => "Monto por Plin *",
+        _ => "Monto en efectivo *"
+    };
 
     partial void OnMedioDeCobroChanged(string? oldValue, string newValue)
     {
@@ -203,7 +287,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
     [ObservableProperty]
     private string montoAdicional = string.Empty;
 
-    public IReadOnlyList<string> MediosAdicionales { get; } = [MedioDeCobroEfectivo, MedioDeCobroYape];
+    public IReadOnlyList<string> MediosAdicionales { get; } = [MedioDeCobroEfectivo, MedioDeCobroYape, MedioDeCobroPlin];
 
     [ObservableProperty]
     private string medioAdicional = MedioDeCobroEfectivo;
@@ -323,6 +407,15 @@ public partial class DetalleDePasajeViewModel : ObservableObject
 
     public string ImporteTexto => FormatearSoles(
         EsGrupo ? Grupo?.PrecioAcordado ?? Pasaje?.Importe ?? 0m : Pasaje?.Importe ?? 0m);
+
+    // R5 de la llamada del 25/12/2026: si el precio se cambió al registrar, se muestra la tarifa original.
+    public bool PrecioCambiado =>
+        !EsGrupo && Pasaje is { PrecioCambiado: true, TarifaOriginal: decimal };
+
+    public string TextoPrecioCambiado =>
+        PrecioCambiado && Pasaje?.TarifaOriginal is decimal tarifa
+            ? $"Precio cambiado (tarifa {FormatearSoles(tarifa)})"
+            : string.Empty;
 
     public string PagadoTexto => FormatearSoles(
         EsGrupo ? Grupo?.Pagado ?? Pasaje?.Pagado ?? 0m : Pasaje?.Pagado ?? 0m);
@@ -462,6 +555,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
         MontoDelCobro = string.Empty;
         MontoEfectivo = string.Empty;
         MontoYape = string.Empty;
+        MontoPlin = string.Empty;
         ErrorDeCobro = string.Empty;
         MostrarModificacion = false;
         NombreEditado = string.Empty;
@@ -760,6 +854,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
             MontoDelCobro = (Pasaje?.Saldo ?? 0m).ToString("0.00", Cultura);
             MontoEfectivo = MontoDelCobro;
             MontoYape = string.Empty;
+            MontoPlin = string.Empty;
         }
     }
 
@@ -774,15 +869,12 @@ public partial class DetalleDePasajeViewModel : ObservableObject
         ErrorDeCobro = string.Empty;
         MensajeDeExito = string.Empty;
 
-        // Con un solo medio se cobra «Monto» con ese medio; con «Efectivo y Yape», los dos montos.
-        var textoEfectivo = CobroConDosMedios ? MontoEfectivo
-            : MedioDeCobro == MedioDeCobroEfectivo ? MontoDelCobro : string.Empty;
-        var textoYape = CobroConDosMedios ? MontoYape
-            : MedioDeCobro == MedioDeCobroYape ? MontoDelCobro : string.Empty;
-        var efectivo = LeerMonto(textoEfectivo);
-        var yape = LeerMonto(textoYape);
+        // Con un solo medio se cobra «Monto» con ese medio; con dos medios, los dos montos.
+        var (primerMedio, segundoMedio) = MediosDe(MedioDeCobro);
+        var textoPrimero = segundoMedio is null ? MontoDelCobro : PrimerMontoDelCobro;
+        var textoSegundo = segundoMedio is null ? string.Empty : SegundoMontoDelCobro;
 
-        if (!EsMontoValido(textoEfectivo) || !EsMontoValido(textoYape))
+        if (!EsMontoValido(textoPrimero) || !EsMontoValido(textoSegundo))
         {
             ErrorDeCobro = "Escriba montos válidos con hasta dos decimales.";
             return;
@@ -790,14 +882,14 @@ public partial class DetalleDePasajeViewModel : ObservableObject
 
         var pagos = new List<PagoSolicitado>();
 
-        if (efectivo > 0)
+        if (LeerMonto(textoPrimero) is var primero && primero > 0)
         {
-            pagos.Add(new PagoSolicitado(MedioPago.Efectivo, efectivo));
+            pagos.Add(new PagoSolicitado(primerMedio, primero));
         }
 
-        if (yape > 0)
+        if (segundoMedio is MedioPago medioDos && LeerMonto(textoSegundo) is var segundo && segundo > 0)
         {
-            pagos.Add(new PagoSolicitado(MedioPago.Yape, yape));
+            pagos.Add(new PagoSolicitado(medioDos, segundo));
         }
 
         if (pagos.Count == 0)
@@ -845,6 +937,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
             MontoDelCobro = string.Empty;
             MontoEfectivo = string.Empty;
             MontoYape = string.Empty;
+            MontoPlin = string.Empty;
             ErrorDeCobro = string.Empty;
             if (resultado.Datos.Estado == "Pagado" &&
                 (resultado.Datos.Boleto is { Numero.Length: > 0 } || EsGrupo))
@@ -962,7 +1055,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
         var pagosAdicionales = PideCobroAdicional && LeerMonto(MontoAdicional) > 0
             ? new List<PagoSolicitado>
             {
-                new(MedioAdicional == MedioDeCobroYape ? MedioPago.Yape : MedioPago.Efectivo, LeerMonto(MontoAdicional))
+                new(MediosDe(MedioAdicional).Primero, LeerMonto(MontoAdicional))
             }
             : null;
 
@@ -1384,6 +1477,7 @@ public sealed class FilaDePago
     {
         MedioPago.Efectivo => "Efectivo",
         MedioPago.Yape => "Yape",
+        MedioPago.Plin => "Plin",
         _ => medio.ToString()
     };
 }

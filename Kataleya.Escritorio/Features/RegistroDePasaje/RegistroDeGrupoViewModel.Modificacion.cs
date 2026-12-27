@@ -70,6 +70,7 @@ public sealed partial class RegistroDeGrupoViewModel
         PrecioAcordado = grupo.PrecioAcordado.ToString("0.00", CultureInfo.InvariantCulture);
         MontoEfectivo = string.Empty;
         MontoYape = string.Empty;
+        MontoPlin = string.Empty;
 
         if (responsable is not null)
         {

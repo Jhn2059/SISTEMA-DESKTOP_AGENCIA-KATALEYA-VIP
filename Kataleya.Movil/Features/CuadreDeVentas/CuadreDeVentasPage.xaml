@@ -56,7 +56,7 @@
                                         <Label Grid.Column="1" Text="{Binding Emisor}" FontFamily="InterSemiBold" FontSize="16" VerticalOptions="Center"/>
                                         <Label Grid.Column="2" Text="{Binding TextoPasajes}" FontSize="13" TextColor="{DynamicResource TextoSuave}" VerticalOptions="Center"/>
                                     </Grid>
-                                    <Grid ColumnDefinitions="*,*" ColumnSpacing="12">
+                                    <Grid ColumnDefinitions="*,*,*" ColumnSpacing="8">
                                         <VerticalStackLayout>
                                             <Label Text="Efectivo" FontSize="12" TextColor="{DynamicResource TextoSuave}"/>
                                             <Label Text="{Binding TextoEfectivo}" FontFamily="InterSemiBold" FontSize="14"/>
@@ -64,6 +64,10 @@
                                         <VerticalStackLayout Grid.Column="1">
                                             <Label Text="Yape" FontSize="12" TextColor="{DynamicResource TextoSuave}"/>
                                             <Label Text="{Binding TextoYape}" FontFamily="InterSemiBold" FontSize="14"/>
+                                        </VerticalStackLayout>
+                                        <VerticalStackLayout Grid.Column="2">
+                                            <Label Text="Plin" FontSize="12" TextColor="{DynamicResource TextoSuave}"/>
+                                            <Label Text="{Binding TextoPlin}" FontFamily="InterSemiBold" FontSize="14"/>
                                         </VerticalStackLayout>
                                     </Grid>
                                     <Grid ColumnDefinitions="*,*" ColumnSpacing="12">

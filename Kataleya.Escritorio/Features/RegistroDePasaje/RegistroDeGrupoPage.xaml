@@ -1026,7 +1026,7 @@
                                 </VerticalStackLayout>
 
                                 <VerticalStackLayout Spacing="5" IsVisible="{Binding MostrarCampoMonto}">
-                                    <Label Text="Monto" Style="{StaticResource EtiquetaDelRegistro}" />
+                                    <Label Text="Paga ahora (S/)" Style="{StaticResource EtiquetaDelRegistro}" />
                                     <Border Style="{StaticResource CampoDelCobro}">
                                         <Entry
                                             Text="{Binding MontoUnico}"
@@ -1039,15 +1039,15 @@
 
                                 <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding MostrarDosMontos}">
                                     <VerticalStackLayout Spacing="5">
-                                        <Label Text="Monto en efectivo" Style="{StaticResource EtiquetaDelRegistro}" />
+                                        <Label Text="{Binding EtiquetaDelPrimerMonto}" Style="{StaticResource EtiquetaDelRegistro}" />
                                         <Border Style="{StaticResource CampoDelCobro}">
-                                            <Entry Text="{Binding MontoEfectivo}" Placeholder="S/ 0.00" Keyboard="Numeric" HeightRequest="36" />
+                                            <Entry Text="{Binding PrimerMonto}" Placeholder="S/ 0.00" Keyboard="Numeric" HeightRequest="36" />
                                         </Border>
                                     </VerticalStackLayout>
                                     <VerticalStackLayout Grid.Column="1" Spacing="5">
-                                        <Label Text="Monto por Yape" Style="{StaticResource EtiquetaDelRegistro}" />
+                                        <Label Text="{Binding EtiquetaDelSegundoMonto}" Style="{StaticResource EtiquetaDelRegistro}" />
                                         <Border Style="{StaticResource CampoDelCobro}">
-                                            <Entry Text="{Binding MontoYape}" Placeholder="S/ 0.00" Keyboard="Numeric" HeightRequest="36" />
+                                            <Entry Text="{Binding SegundoMonto}" Placeholder="S/ 0.00" Keyboard="Numeric" HeightRequest="36" />
                                         </Border>
                                     </VerticalStackLayout>
                                 </Grid>
@@ -1062,7 +1062,7 @@
                                 <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto,Auto,Auto" ColumnSpacing="12">
                                     <Label Text="Precio acordado" Style="{StaticResource ValorDelResumen}" />
                                     <Label Grid.Row="1" Text="{Binding TextoTotal}" FontFamily="InterSemiBold" FontSize="14" TextColor="{DynamicResource Texto}" />
-                                    <Label Grid.Column="1" Text="Pagado" Style="{StaticResource ValorDelResumen}" />
+                                    <Label Grid.Column="1" Text="Paga ahora" Style="{StaticResource ValorDelResumen}" />
                                     <Label Grid.Column="1" Grid.Row="1" Text="{Binding TextoPagado}" FontFamily="InterSemiBold" FontSize="14" TextColor="{DynamicResource Texto}" />
                                     <Label Grid.Row="2" Text="Saldo" Style="{StaticResource ValorDelResumen}" Margin="0,6,0,0" />
                                     <Label
