@@ -825,7 +825,118 @@ ventas.MapPost("/boletos/{serie}-{numero:int}/fallas", async (
     return Results.NoContent();
 });
 
-var cuadre = app.MapGroup("/cuadre")
+
+
+// Servicios nuevos v5 (puntos 58-77)
+var conductores = app.MapGroup("/conductores")
+    .AddEndpointFilter<FiltroDeSoporte>();
+
+conductores.MapGet("", async (ServicioConductores servicio) =>
+    Results.Ok(await servicio.ListarAsync()));
+
+conductores.MapGet("/por-documento/{tipo}/{numero}", async (
+    string tipo,
+    string numero) =>
+{
+    var tipoDoc = (Kataleya.Dominio.Enums.TipoDocumento)Enum.Parse(
+        typeof(Kataleya.Dominio.Enums.TipoDocumento), tipo, true);
+    return Results.Ok(await servicio.BuscarPorDocumentoAsync(tipoDoc, numero));
+});
+
+conductores.MapGet("/paginado", async (int pagina = 1, int tamano = 20) =>
+    Results.Ok(await servicio.ListarPaginadoAsync(pagina, tamano)));
+
+// Servicios de averías
+var averias = app.MapGroup("/averias")
+    .AddEndpointFilter<FiltroDeVentas>();
+
+averias.MapPost("", async (Averia averia) =>
+    Results.Ok(await servicioAverias.RegistrarAsync(
+        averia.Descripcion, averia.UnidadSalidaId, 
+        averia.ConductorAveriadoId, averia.VehiculoAveriadoId, 
+        Actor.Id)));
+
+averias.MapGet("/conductor/{conductorId}", async (int conductorId) =>
+    Results.Ok(await servicioAverias.ListarPorConductorAsync(
+        conductorId, DateTime.UtcNow.AddYears(-1), DateTime.UtcNow.AddYears(1))));
+
+// Servicios de liquidaciones
+var liquidaciones = app.MapGroup("/liquidaciones")
+    .AddEndpointFilter<FiltroDeAdministrador>();
+
+liquidaciones.MapPost("/generar", async (long unidadSalidaId, int conductorId) =>
+    Results.Ok(await servicioLiquidaciones.GenerarAsync(unidadSalidaId, conductorId)));
+
+liquidaciones.MapGet("/conductor/{conductorId:int}/{anio:int}", async (
+    int conductorId,
+    int anio) =>
+{
+    var desde = new DateTime(anio, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+    var hasta = desde.AddYears(1);
+    return Results.Ok(await servicioLiquidaciones.ListarPorConductorAsync(
+        conductorId, desde, hasta));
+});
+
+// Servicios de movimientos
+var movimientos = app.MapGroup("/movimientos")
+    .AddEndpointFilter<FiltroDeVentas>();
+
+movimientos.MapPost("", async (AmbitoDelMovimiento ambito,
+    TipoDeMovimientoDeDinero tipo,
+    string concepto,
+    decimal monto,
+    MedioPago medio,
+    OrigenDelMovimiento origen,
+    int conductorId) =>
+{
+    return Results.Ok(await servicioMovimientos.RegistrarAsync(
+        ambito, tipo, concepto, monto, medio, origen, conductorId, Actor.Id));
+});
+
+movimientos.MapGet("/paginado", async (FiltroDeMovimientos filtro) =>
+{
+    var result = await servicioMovimientos.ListarPaginadoAsync(filtro);
+    return Results.Ok((result.Items, result.Total));
+});
+
+// Servicios de cochera
+var cochera = app.MapGroup("/cochera")
+    .AddEndpointFilter<FiltroDeSoporte>();
+
+cochera.MapPost("/registrar", async (int vehiculoId,
+    DateOnly mes,
+    decimal monto,
+    string formaPago) =>
+{
+    return Results.Ok(await servicioCochera.RegistrarPagoAsync(
+        vehiculoId, mes, monto, formaPago, Actor.Id));
+});
+
+cochera.MapGet("/mes/{mes:int}", async (int mes) =>
+{
+    return Results.Ok(await servicioCochera.ListarPagosDelMesAsync(
+        new DateOnly(2000, mes, 1)));
+});
+
+// Servicios de sanciones
+var sanciones = app.MapGroup("/sanciones")
+    .AddEndpointFilter<FiltroDeAdministrador>();
+
+sanciones.MapPost("", async (int conductorId,
+    string motivo,
+    Kataleya.Dominio.Enums.TipoDeSancion tipo,
+    short dias,
+    decimal? importe) =>
+{
+    return Results.Ok(await servicioSanciones.RegistrarAsync(
+        conductorId, motivo, tipo, dias, importe, Actor.Id));
+});
+
+sanciones.MapGet("/conductor/{conductorId:int}", async (int conductorId) =>
+{
+    var paginado = await servicioSanciones.ListarPorConductorAsync(conductorId, 1, 20);
+    return Results.Ok(paginado);
+});var cuadre = app.MapGroup("/cuadre")
     .AddEndpointFilter<FiltroDeCuadre>();
 
 cuadre.MapGet("", async (

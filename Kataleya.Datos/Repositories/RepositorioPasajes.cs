@@ -157,12 +157,14 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
                AND (@estado::varchar IS NULL OR p.estado = @estado)
                AND (@documento::varchar IS NULL OR p.numero_documento = @documento)
              ORDER BY p.fecha_hora_salida, p.numero_asiento NULLS LAST, p.id
+             LIMIT 50 OFFSET (@pagina - 1) * 50
              """,
             conexion)
         {
             Transaction = _contexto.TransaccionActual
         };
         comando.Parameters.Add("fecha", NpgsqlDbType.Date).Value = filtro.Fecha;
+        comando.Parameters.Add("pagina", NpgsqlDbType.Integer).Value = Math.Max(1, filtro.Pagina);
         comando.Parameters.Add("hora", NpgsqlDbType.Time).Value =
             filtro.Hora is null ? DBNull.Value : filtro.Hora.Value;
         comando.Parameters.Add("sentido", NpgsqlDbType.Varchar).Value =
@@ -210,6 +212,61 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
         }
 
         return pasajes;
+    }
+
+    public async Task<IReadOnlyList<Pasaje>> ListarPorUnidadAsync(long unidadId)
+    {
+        var conexion = await _contexto.ObtenerConexionAsync();
+        await using var comando = new NpgsqlCommand(
+            $"""
+             SELECT {Columnas}
+             FROM pasaje p
+             WHERE p.unidad_salida_id = @unidad_id
+               AND p.estado <> 'Anulado'
+             ORDER BY p.numero_asiento NULLS LAST, p.id
+             """,
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+        comando.Parameters.Add("unidad_id", NpgsqlDbType.Bigint).Value = unidadId;
+
+        var pasajes = new List<Pasaje>();
+        await using var lector = await comando.ExecuteReaderAsync();
+
+        while (await lector.ReadAsync())
+        {
+            pasajes.Add(Mapear(lector));
+        }
+
+        return pasajes;
+    }
+
+    public async Task<string?> BuscarNombrePorDocumentoAsync(
+        TipoDocumento tipo,
+        string numeroDocumento)
+    {
+        var conexion = await _contexto.ObtenerConexionAsync();
+        await using var comando = new NpgsqlCommand(
+            """
+            SELECT nombre_pasajero
+            FROM pasaje
+            WHERE tipo_documento = @tipo
+              AND numero_documento = @numero_documento
+              AND estado <> 'Anulado'
+            ORDER BY id DESC
+            LIMIT 1
+            """,
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+        comando.Parameters.Add("tipo", NpgsqlDbType.Varchar).Value = tipo.ToString();
+        comando.Parameters.Add("numero_documento", NpgsqlDbType.Varchar).Value =
+            numeroDocumento?.Trim() ?? string.Empty;
+
+        var resultado = await comando.ExecuteScalarAsync();
+        return resultado is string nombre ? nombre : null;
     }
 
     public async Task ActualizarEstadoAsync(long id, EstadoPasaje estado)

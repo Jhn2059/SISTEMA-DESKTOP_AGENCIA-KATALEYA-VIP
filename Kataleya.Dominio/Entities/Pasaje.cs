@@ -17,7 +17,7 @@ public sealed class Pasaje
     public const decimal PrecioMaximo = 999999.99m;
 
     public const string MensajePrecioNoValido =
-        "Escriba el precio del pasaje: un monto mayor que cero, con dos decimales como máximo.";
+        "Escriba un precio mayor que cero.";
 
     private readonly List<Pago> _pagos = [];
 

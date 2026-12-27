@@ -166,6 +166,88 @@ public sealed class RepositorioParametros : IRepositorioParametros
         return destinos;
     }
 
+    public async Task<Destino?> BuscarDestinoAsync(short id)
+    {
+        var conexion = await _contexto.ObtenerConexionAsync();
+        await using var comando = new NpgsqlCommand(
+            """
+            SELECT id, nombre, orden
+            FROM destino
+            WHERE id = @id
+            """,
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+        comando.Parameters.Add("id", NpgsqlDbType.Smallint).Value = id;
+
+        await using var lector = await comando.ExecuteReaderAsync();
+        return await lector.ReadAsync()
+            ? Destino.Reconstruir(new DestinoGuardado(
+                lector.GetInt16(0),
+                lector.GetString(1),
+                lector.GetInt16(2)))
+            : null;
+    }
+
+    public async Task<Destino> AgregarDestinoAsync(string nombre, short orden)
+    {
+        var conexion = await _contexto.ObtenerConexionAsync();
+
+        await using (var desplazar = new NpgsqlCommand(
+            """
+            UPDATE destino
+            SET orden = orden + 1
+            WHERE orden >= @orden
+            """,
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        })
+        {
+            desplazar.Parameters.Add("orden", NpgsqlDbType.Smallint).Value = orden;
+            await desplazar.ExecuteNonQueryAsync();
+        }
+
+        await using var comando = new NpgsqlCommand(
+            """
+            INSERT INTO destino (id, nombre, orden)
+            VALUES ((SELECT COALESCE(MAX(id), 0) + 1 FROM destino), @nombre, @orden)
+            RETURNING id, nombre, orden
+            """,
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+        comando.Parameters.Add("nombre", NpgsqlDbType.Varchar).Value = nombre.Trim();
+        comando.Parameters.Add("orden", NpgsqlDbType.Smallint).Value = orden;
+
+        await using var lector = await comando.ExecuteReaderAsync();
+        if (await lector.ReadAsync())
+        {
+            return Destino.Reconstruir(new DestinoGuardado(
+                lector.GetInt16(0),
+                lector.GetString(1),
+                lector.GetInt16(2)));
+        }
+
+        throw new InvalidOperationException("No se pudo registrar el destino.");
+    }
+
+    public async Task QuitarDestinoAsync(short id)
+    {
+        var conexion = await _contexto.ObtenerConexionAsync();
+        await using var comando = new NpgsqlCommand(
+            "DELETE FROM destino WHERE id = @id",
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+        comando.Parameters.Add("id", NpgsqlDbType.Smallint).Value = id;
+
+        await comando.ExecuteNonQueryAsync();
+    }
+
     private static ParametroDelNegocio LeerParametro(NpgsqlDataReader lector) =>
         ParametroDelNegocio.Reconstruir(new ParametroDelNegocioGuardado(
             lector.GetString(0),

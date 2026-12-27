@@ -845,10 +845,10 @@ public sealed class ServicioGestionDePasajes
                 "unidadDeSalidaId");
         }
 
-        if (unidad.Estado != EstadoUnidadDeSalida.Programada)
+        if (!unidad.AdmitePasajes)
         {
             throw new ReglaDeNegocioException(
-                "La unidad de salida no está programada.",
+                "La unidad de salida ya fue autorizada o salió.",
                 "unidadDeSalidaId");
         }
 

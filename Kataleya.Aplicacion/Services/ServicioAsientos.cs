@@ -65,9 +65,81 @@ public sealed class ServicioAsientos
                 tipo.CantidadDeAsientos,
                 [],
                 fechaHoraSalida,
-                EstadoUnidadDeSalida.Programada,
+                EstadoUnidadDeSalida.Abierta,
                 Actor.NombrePersona)
         ];
+    }
+
+    /// <summary>
+    /// Punto 76 (RP-3 a RP-6): horarios del día con sus asientos libres y si ya salieron.
+    /// Un horario de hoy ya salió cuando todas sus unidades marcaron salida o, si no tiene
+    /// unidades, cuando ya pasó su hora (CDU-01 A2 y A6).
+    /// </summary>
+    public async Task<IReadOnlyList<HorarioDelDia>> ObtenerHorariosDelDiaAsync(
+        Sentido sentido,
+        DateOnly fecha)
+    {
+        var ahora = _reloj.Ahora;
+        var hoy = ZonaHorariaLima.FechaLocal(ahora);
+        var plazo = await _servicioParametros.ObtenerPlazoDeReservaAsync();
+
+        if (fecha < hoy || fecha > hoy.AddDays(plazo))
+        {
+            throw new ReglaDeNegocioException(
+                $"Elija una fecha desde hoy hasta dentro de {plazo} días.",
+                "fecha");
+        }
+
+        var desdeUtc = ZonaHorariaLima.ALocalAUtc(fecha.ToDateTime(TimeOnly.MinValue));
+        var hastaUtc = ZonaHorariaLima.ALocalAUtc(fecha.AddDays(1).ToDateTime(TimeOnly.MinValue));
+        var unidades = (await _unidades.ListarDelDiaAsync(desdeUtc, hastaUtc))
+            .Where(unidad => unidad.Sentido == sentido)
+            .ToList();
+        var horarios = await _servicioParametros.ObtenerHorariosAsync();
+        var tipoPorDefecto = await _servicioParametros.ObtenerTipoDeVehiculoPorDefectoAsync();
+        var ahoraLocal = ZonaHorariaLima.AHoraLocal(ahora);
+        var horaActual = TimeOnly.FromDateTime(ahoraLocal);
+
+        var resultado = new List<HorarioDelDia>();
+        foreach (var horario in horarios)
+        {
+            var unidadesDelHorario = unidades
+                .Where(unidad => TimeOnly.FromDateTime(
+                        ZonaHorariaLima.AHoraLocal(unidad.FechaHoraSalida)) == horario)
+                .ToList();
+
+            var asientosLibres = 0;
+            var yaSalio = true;
+            if (unidadesDelHorario.Count > 0)
+            {
+                yaSalio = true;
+                foreach (var unidad in unidadesDelHorario)
+                {
+                    if (unidad.FechaHoraSalidaReal is not null ||
+                        unidad.Estado is EstadoUnidadDeSalida.EnViaje
+                            or EstadoUnidadDeSalida.Llego
+                            or EstadoUnidadDeSalida.Perdida)
+                    {
+                        continue;
+                    }
+
+                    yaSalio = false;
+                    var tipo = await _parametros.BuscarTipoDeVehiculoAsync(unidad.TipoVehiculoId)
+                        ?? tipoPorDefecto;
+                    var ocupados = await _unidades.ContarAsientosOcupadosAsync(unidad.Id);
+                    asientosLibres += Math.Max(0, tipo.CantidadDeAsientos - ocupados);
+                }
+            }
+            else
+            {
+                yaSalio = fecha < hoy || (fecha == hoy && horaActual >= horario);
+                asientosLibres = yaSalio ? 0 : tipoPorDefecto.CantidadDeAsientos;
+            }
+
+            resultado.Add(new HorarioDelDia(horario, asientosLibres, yaSalio));
+        }
+
+        return resultado;
     }
 
     public async Task<UnidadDeSalidaDisponible> AbrirUnidadAsync(

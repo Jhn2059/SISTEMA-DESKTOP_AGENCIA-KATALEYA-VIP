@@ -305,7 +305,7 @@ public sealed class ServicioReservasYVentas
                 "unidadDeSalidaId");
         }
 
-        if (unidad.Estado != EstadoUnidadDeSalida.Programada)
+        if (unidad.Estado != EstadoUnidadDeSalida.Abierta)
         {
             throw new ReglaDeNegocioException(
                 "La unidad de salida no está programada.",

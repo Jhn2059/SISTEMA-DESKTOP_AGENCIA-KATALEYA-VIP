@@ -119,6 +119,13 @@ public sealed class ServicioBitacora
         var hastaUtc = ZonaHorariaLima.ALocalAUtc(
             consulta.Hasta.AddDays(1).ToDateTime(TimeOnly.MinValue));
 
-        return _repositorio.ListarAsync(desdeUtc, hastaUtc, usuarioId);
+        if (consulta.Pagina < 1)
+        {
+            throw new ReglaDeNegocioException(
+                "La página debe ser mayor que cero.",
+                "pagina");
+        }
+
+        return _repositorio.ListarAsync(desdeUtc, hastaUtc, usuarioId, consulta.Pagina);
     }
 }

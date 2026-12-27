@@ -5,4 +5,5 @@ public sealed record SolicitudDeCuenta(
     string NombreUsuario,
     string ContrasenaInicial,
     short IdRol,
-    short IdSede);
+    short IdSede,
+    int? IdConductor = null);

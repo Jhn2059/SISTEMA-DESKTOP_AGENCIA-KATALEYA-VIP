@@ -20,6 +20,7 @@ public sealed class ServicioCuentas
     private readonly IRepositorioUsuarios _usuarios;
     private readonly IRepositorioCatalogos _catalogos;
     private readonly IRepositorioPreferencias _preferencias;
+    private readonly IRepositorioConductores _conductores;
     private readonly ServicioBitacora _bitacora;
     private readonly IUnidadDeTrabajo _unidadDeTrabajo;
     private readonly ContextoDeOperacion _contexto;
@@ -28,6 +29,7 @@ public sealed class ServicioCuentas
         IRepositorioUsuarios usuarios,
         IRepositorioCatalogos catalogos,
         IRepositorioPreferencias preferencias,
+        IRepositorioConductores conductores,
         ServicioBitacora bitacora,
         IUnidadDeTrabajo unidadDeTrabajo,
         ContextoDeOperacion contexto)
@@ -35,6 +37,7 @@ public sealed class ServicioCuentas
         _usuarios = usuarios ?? throw new ArgumentNullException(nameof(usuarios));
         _catalogos = catalogos ?? throw new ArgumentNullException(nameof(catalogos));
         _preferencias = preferencias ?? throw new ArgumentNullException(nameof(preferencias));
+        _conductores = conductores ?? throw new ArgumentNullException(nameof(conductores));
         _bitacora = bitacora ?? throw new ArgumentNullException(nameof(bitacora));
         _unidadDeTrabajo = unidadDeTrabajo ?? throw new ArgumentNullException(nameof(unidadDeTrabajo));
         _contexto = contexto ?? throw new ArgumentNullException(nameof(contexto));
@@ -104,6 +107,41 @@ public sealed class ServicioCuentas
         var sede = await _catalogos.BuscarSedeAsync(solicitud.IdSede)
             ?? throw new ReglaDeNegocioException("Elija una sede válida.", "idSede");
 
+        Conductor? conductor = null;
+        if (string.Equals(rol.Nombre, "Conductor", StringComparison.OrdinalIgnoreCase))
+        {
+            if (solicitud.IdConductor is not int conductorId || conductorId <= 0)
+            {
+                throw new ReglaDeNegocioException(
+                    "Elija el conductor de la cuenta.",
+                    "idConductor");
+            }
+
+            conductor = await _conductores.BuscarAsync(conductorId)
+                ?? throw new ReglaDeNegocioException(
+                    "Elija un conductor válido.",
+                    "idConductor");
+            if (conductor.Estado == EstadoConductor.Retirado)
+            {
+                throw new ReglaDeNegocioException(
+                    "El conductor está retirado.",
+                    "idConductor");
+            }
+
+            if (conductor.UsuarioId is not null)
+            {
+                throw new ReglaDeNegocioException(
+                    "Ese conductor ya tiene una cuenta.",
+                    "idConductor");
+            }
+        }
+        else if (solicitud.IdConductor is not null)
+        {
+            throw new ReglaDeNegocioException(
+                "Solo la cuenta de un conductor se vincula a un conductor.",
+                "idConductor");
+        }
+
         var usuario = new Usuario(solicitud, rol, sede);
 
         Usuario? creada = null;
@@ -113,6 +151,12 @@ public sealed class ServicioCuentas
             await _usuarios.AgregarAsync(usuario);
             creada = await _usuarios.BuscarPorNombreUsuarioAsync(nombreUsuario);
             var cuenta = creada ?? usuario;
+
+            if (conductor is not null)
+            {
+                conductor.VincularCuenta(cuenta.Id);
+                await _conductores.ActualizarAsync(conductor);
+            }
 
             await RegistrarBitacoraAsync(
                 OperacionCrear,

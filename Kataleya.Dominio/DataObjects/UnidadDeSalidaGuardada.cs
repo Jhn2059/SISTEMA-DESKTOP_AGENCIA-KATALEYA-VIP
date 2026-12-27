@@ -11,4 +11,13 @@ public sealed record UnidadDeSalidaGuardada(
     DateTime FechaHoraSalida,
     EstadoUnidadDeSalida Estado,
     int AbiertaPorId,
-    string AbiertaPor);
+    string AbiertaPor,
+    int? ConductorId = null,
+    int? VehiculoId = null,
+    int? AutorizadaPorId = null,
+    DateTime? FechaHoraAutorizacion = null,
+    DateTime? FechaHoraSalidaReal = null,
+    string? RutaFotoSalida = null,
+    DateTime? FechaHoraLlegada = null,
+    string? RutaFotoLlegada = null,
+    int? PasajerosAlSalir = null);

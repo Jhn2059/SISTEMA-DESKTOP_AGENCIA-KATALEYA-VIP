@@ -59,7 +59,8 @@ internal sealed class RepositorioCatalogosFalso : IRepositorioCatalogos
     public List<Rol> Roles { get; } =
     [
         new(1, "Administrador"),
-        new(2, "Vendedor")
+        new(2, "Vendedor"),
+        new(3, "Conductor")
     ];
 
     public List<Sede> Sedes { get; } =
@@ -96,7 +97,8 @@ internal sealed class RepositorioBitacoraFalso : IRepositorioBitacora
     public Task<IReadOnlyList<RegistroDeBitacora>> ListarAsync(
         DateTime desdeUtc,
         DateTime hastaUtcExclusivo,
-        int? usuarioId)
+        int? usuarioId,
+        int pagina = 1)
     {
         IReadOnlyList<RegistroDeBitacora> resultado = Registros
             .Where(registro =>
@@ -105,6 +107,8 @@ internal sealed class RepositorioBitacoraFalso : IRepositorioBitacora
                 (usuarioId is null || registro.Usuario.Id == usuarioId))
             .OrderByDescending(registro => registro.FechaHora)
             .ThenByDescending(registro => registro.Id)
+            .Skip((Math.Max(1, pagina) - 1) * 50)
+            .Take(50)
             .ToList();
 
         return Task.FromResult(resultado);
@@ -182,6 +186,7 @@ internal sealed class Escenario
         Catalogos = new RepositorioCatalogosFalso();
         Bitacora = new RepositorioBitacoraFalso();
         Preferencias = new RepositorioPreferenciasFalso();
+        Conductores = new RepositorioConductoresFalso();
 
         Administradora = Usuario.Reconstruir(new UsuarioGuardado(
             1,
@@ -207,6 +212,7 @@ internal sealed class Escenario
             Usuarios,
             Catalogos,
             Preferencias,
+            Conductores,
             servicioBitacora,
             unidad,
             Contexto);
@@ -233,6 +239,8 @@ internal sealed class Escenario
     public RepositorioBitacoraFalso Bitacora { get; }
 
     public RepositorioPreferenciasFalso Preferencias { get; }
+
+    public RepositorioConductoresFalso Conductores { get; }
 
     public Usuario Administradora { get; }
 
