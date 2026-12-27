@@ -712,7 +712,7 @@
                                         TextColor="{DynamicResource Texto}" />
 
                                     <VerticalStackLayout Spacing="6" Margin="0,16,0,0">
-                                        <Label Text="Monto total del pasaje (S/)" Style="{StaticResource EtiquetaDeCampo}" />
+                                        <Label Text="Precio del pasaje (S/)" Style="{StaticResource EtiquetaDeCampo}" />
                                         <Border
                                             HeightRequest="36"
                                             Stroke="{DynamicResource BordeControl}"

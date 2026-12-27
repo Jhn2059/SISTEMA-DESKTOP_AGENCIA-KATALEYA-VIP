@@ -150,7 +150,8 @@ public partial class RegistroDePasajeViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(TextoSaldo))]
     private decimal importe;
 
-    // «Monto total»: empieza con la tarifa vigente y se puede cambiar para cada pasajero.
+    // «Precio del pasaje» (llamada del 25/12/2026): empieza con la tarifa vigente y se puede
+    // cambiar para cada pasajero, en cualquier rol. El saldo se calcula con este precio.
     [ObservableProperty]
     private string montoTotal = string.Empty;
 
@@ -220,8 +221,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
         [
             new OpcionDeMedioPago(MedioPago.Efectivo, "Efectivo"),
             new OpcionDeMedioPago(MedioPago.Yape, "Yape"),
-            new OpcionDeMedioPago(MedioPago.Plin, "Plin"),
-            new OpcionDeMedioPago(MedioPago.Tarjeta, "Tarjeta")
+            new OpcionDeMedioPago(MedioPago.Plin, "Plin")
         ];
 
         SentidoSeleccionado = Sentidos[0];
@@ -348,7 +348,20 @@ public partial class RegistroDePasajeViewModel : ObservableObject
     public string TextoSaldoDelCobro =>
         Importe > 0 ? FormatearSoles(Math.Max(0, Importe - MontoPagado)) : "—";
 
-    public bool CobroCompleto => Importe > 0 && MontoPagado >= Importe;
+    // «Precio», «Paga ahora» y «Saldo» del cobro (llamada del 25/12/2026, l. 5 y 9).
+    public string TextoPrecioDelCobro => Importe > 0 ? FormatearSoles(Importe) : "—";
+
+    public bool PrecioCambiado => _tarifaVigente > 0 && Importe > 0 && Importe != _tarifaVigente;
+
+    // Debajo del cobro: la tarifa vigente o, si el precio se cambió, «Precio cambiado (tarifa S/ 120.00)».
+    public string TextoNotaDeTarifa =>
+        _tarifaVigente <= 0
+            ? "Tarifa vigente: falta el viaje"
+            : PrecioCambiado
+                ? $"Precio cambiado (tarifa {FormatearSoles(_tarifaVigente)})"
+                : $"Tarifa vigente: {TextoTarifaVigente}";
+
+    public bool CobroCompleto => Importe > 0 && MontoPagado == Importe;
 
     // El dibujo de la carrocería del diseño corresponde al auto de 4 asientos.
     public bool MostrarCarroceriaDeAuto =>
@@ -455,7 +468,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
     }
 
     private const string MensajeSinMontoTotal =
-        "Escriba un monto total mayor que cero y con hasta dos decimales.";
+        "Escriba el precio del pasaje: un monto mayor que cero, con dos decimales como máximo.";
 
     private decimal MontoPagado =>
         LeerMonto(MontoEfectivo) + LeerMonto(MontoYape);
@@ -792,6 +805,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
         }
 
         OnPropertyChanged(nameof(TextoTarifaVigente));
+        NotificarCobro();
     }
 
     partial void OnImporteChanged(decimal value)
@@ -854,6 +868,9 @@ public partial class RegistroDePasajeViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(TextoTarifaVigente));
         OnPropertyChanged(nameof(TextoSaldoDelCobro));
+        OnPropertyChanged(nameof(TextoPrecioDelCobro));
+        OnPropertyChanged(nameof(PrecioCambiado));
+        OnPropertyChanged(nameof(TextoNotaDeTarifa));
         OnPropertyChanged(nameof(CobroCompleto));
     }
 
@@ -1635,11 +1652,13 @@ public partial class RegistroDePasajeViewModel : ObservableObject
             return false;
         }
 
-        if (EsVenta && MontoPagado != Importe)
+        // «Paga ahora» contra el precio del pasaje: mayor, no se guarda (venta o reserva);
+        // en una venta debe ser igual; en una reserva, menor (adelanto) o vacío (sin adelanto).
+        if (MontoPagado > Importe || (EsVenta && MontoPagado < Importe))
         {
             var mensajeDePago = MontoPagado > Importe
-                ? $"[PAG-01] El monto ({FormatearSoles(MontoPagado)}) es mayor que el importe ({FormatearSoles(Importe)}). Corrija el monto."
-                : $"[PAG-02] Falta {FormatearSoles(Importe - MontoPagado)} para completar el importe. Regístrelo como reserva o complete el pago.";
+                ? $"[PAG-01] Paga ahora ({FormatearSoles(MontoPagado)}) es mayor que el precio del pasaje ({FormatearSoles(Importe)}). Corrija el monto."
+                : $"[PAG-02] Falta {FormatearSoles(Importe - MontoPagado)} para completar el precio del pasaje. Regístrelo como reserva o complete el pago.";
 
             var mostrado = MontoPagado > Importe
                 ? PedirDialogo("PAG-01", "No se guardó el pasaje", mensajeDePago)
@@ -1653,9 +1672,11 @@ public partial class RegistroDePasajeViewModel : ObservableObject
             return false;
         }
 
-        if (!EsVenta && MontoPagado >= Importe)
+        if (!EsVenta && MontoPagado == Importe)
         {
-            ErrorPago = "El adelanto debe ser menor que el importe total del pasaje.";
+            ErrorPago =
+                $"Paga ahora cubre todo el precio del pasaje ({FormatearSoles(Importe)}). " +
+                "Regístrelo como venta para emitir el boleto.";
             return false;
         }
 
@@ -1781,7 +1802,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
             {
                 ErrorAsiento = error.Mensaje;
             }
-            else if (error.Campo == "pagos" || resultado.CodigoDeError is "PAG-01" or "PAG-02")
+            else if (error.Campo is "pagos" or "importe" || resultado.CodigoDeError is "PAG-01" or "PAG-02")
             {
                 ErrorPago = error.Mensaje;
             }

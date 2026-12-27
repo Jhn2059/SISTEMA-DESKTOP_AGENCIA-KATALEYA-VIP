@@ -289,7 +289,7 @@
                 <Border Style="{StaticResource TarjetaMovil}">
                     <VerticalStackLayout>
                         <Label Text="Cobro" Style="{StaticResource TituloDeTarjetaMovil}"/>
-                        <Label Margin="0,12,0,2" Text="Monto total del pasaje (S/)" FontSize="12" TextColor="{DynamicResource TextoSuave}"/>
+                        <Label Margin="0,12,0,2" Text="Precio del pasaje (S/)" FontSize="12" TextColor="{DynamicResource TextoSuave}"/>
                         <Border Style="{StaticResource CampoMovil}">
                             <Entry Text="{Binding MontoTotal}" Placeholder="S/ 0.00" Keyboard="Numeric"/>
                         </Border>
