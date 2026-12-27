@@ -5,8 +5,8 @@
     <LangVersion>latest</LangVersion>
     <!-- Versión de Kataleya: se cambia SOLO aquí en cada entrega. La usan el programa de escritorio
          («Acerca del sistema»), el instalador de Windows (lee la versión del .exe) y el celular. -->
-    <KataleyaVersion>1.1.5</KataleyaVersion>
+    <KataleyaVersion>1.1.6</KataleyaVersion>
     <!-- Número de compilación del celular: sube en 1 con cada entrega (IS-B05). -->
-    <KataleyaCompilacion>15</KataleyaCompilacion>
+    <KataleyaCompilacion>16</KataleyaCompilacion>
   </PropertyGroup>
 </Project>
