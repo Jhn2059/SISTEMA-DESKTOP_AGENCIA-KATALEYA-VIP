@@ -1203,7 +1203,7 @@
                                     </HorizontalStackLayout>
                                 </Grid>
 
-                                <Label Margin="0,16,0,0" Text="Monto total del pasaje (S/)" Style="{StaticResource EtiquetaDelRegistro}" />
+                                <Label Margin="0,16,0,0" Text="Precio del pasaje (S/)" Style="{StaticResource EtiquetaDelRegistro}" />
                                 <Border Margin="0,6,0,0" Style="{StaticResource CampoDelCobro}">
                                     <Entry
                                         Text="{Binding MontoTotal}"
@@ -1220,7 +1220,7 @@
                                         SelectedItem="{Binding MedioDePagoSeleccionado}" />
                                 </Border>
 
-                                <Label Margin="0,14,0,0" Text="Adelanto o pago (S/)" Style="{StaticResource EtiquetaDelRegistro}" />
+                                <Label Margin="0,14,0,0" Text="Paga ahora (S/)" Style="{StaticResource EtiquetaDelRegistro}" />
                                 <Border Margin="0,6,0,0" Style="{StaticResource CampoDelCobro}">
                                     <Entry
                                         Text="{Binding MontoEfectivo}"
@@ -1240,16 +1240,16 @@
                                 <Grid
                                     Margin="0,13,0,0"
                                     ColumnDefinitions="200,*"
-                                    RowDefinitions="Auto,Auto,Auto,Auto"
+                                    RowDefinitions="Auto,Auto,Auto,Auto,Auto"
                                     RowSpacing="3">
-                                    <Label Text="Tarifa vigente" FontSize="13" TextColor="{DynamicResource TextoSuave}" />
+                                    <Label Text="Precio" FontSize="13" TextColor="{DynamicResource TextoSuave}" />
                                     <Label
                                         Grid.Row="1"
-                                        Text="{Binding TextoTarifaVigente}"
+                                        Text="{Binding TextoPrecioDelCobro}"
                                         FontFamily="InterSemiBold"
                                         FontSize="14"
                                         TextColor="{DynamicResource Texto}" />
-                                    <Label Grid.Column="1" Text="Pagado" FontSize="13" TextColor="{DynamicResource TextoSuave}" />
+                                    <Label Grid.Column="1" Text="Paga ahora" FontSize="13" TextColor="{DynamicResource TextoSuave}" />
                                     <Label
                                         Grid.Column="1"
                                         Grid.Row="1"
@@ -1273,6 +1273,21 @@
                                         <Label.Triggers>
                                             <DataTrigger TargetType="Label" Binding="{Binding CobroCompleto}" Value="True">
                                                 <Setter Property="TextColor" Value="{DynamicResource Exito}" />
+                                            </DataTrigger>
+                                        </Label.Triggers>
+                                    </Label>
+                                    <Label
+                                        Grid.Row="4"
+                                        Grid.ColumnSpan="2"
+                                        Margin="0,6,0,0"
+                                        Text="{Binding TextoNotaDeTarifa}"
+                                        FontSize="12"
+                                        TextColor="{DynamicResource TextoSuave}"
+                                        LineBreakMode="WordWrap">
+                                        <Label.Triggers>
+                                            <DataTrigger TargetType="Label" Binding="{Binding PrecioCambiado}" Value="True">
+                                                <Setter Property="TextColor" Value="{DynamicResource AdvertenciaTexto}" />
+                                                <Setter Property="FontFamily" Value="InterSemiBold" />
                                             </DataTrigger>
                                         </Label.Triggers>
                                     </Label>
