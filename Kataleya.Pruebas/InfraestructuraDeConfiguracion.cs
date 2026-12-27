@@ -311,7 +311,8 @@ internal sealed class RepositorioPasajesFalso : IRepositorioPasajes
             pasaje.CodigoDeGrupo,
             pasaje.MotivoDeAnulacion,
             pasaje.FechaDeAnulacion,
-            pasaje.EsDiferido));
+            pasaje.EsDiferido,
+            TarifaOriginal: pasaje.TarifaOriginal));
 }
 
 internal sealed class RepositorioUnidadesSalidaFalso : IRepositorioUnidadesSalida

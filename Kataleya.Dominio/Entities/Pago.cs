@@ -83,9 +83,9 @@ public sealed class Pago
             errores.Add(new ErrorDeCampo("monto", "El importe solo puede tener dos decimales."));
         }
 
-        if (MedioDePago is not (MedioPago.Efectivo or MedioPago.Yape))
+        if (MedioDePago is not (MedioPago.Efectivo or MedioPago.Yape or MedioPago.Plin))
         {
-            errores.Add(new ErrorDeCampo("medioDePago", "Elija Efectivo o Yape."));
+            errores.Add(new ErrorDeCampo("medioDePago", "Elija Efectivo, Yape o Plin."));
         }
 
         if ((PasajeId is null) == (GrupoId is null))

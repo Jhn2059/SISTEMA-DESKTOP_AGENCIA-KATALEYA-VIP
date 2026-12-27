@@ -30,7 +30,13 @@ public sealed class DatosDePasaje
 
     public DateTime FechaVenta { get; set; }
 
+    /// <summary>El precio del pasaje (con él se calcula el saldo).</summary>
     public decimal Importe { get; set; }
+
+    /// <summary>La tarifa vigente al registrar, solo si el precio se cambió; si no, nulo.</summary>
+    public decimal? TarifaOriginal { get; set; }
+
+    public bool PrecioCambiado { get; set; }
 
     public decimal Adelanto { get; set; }
 

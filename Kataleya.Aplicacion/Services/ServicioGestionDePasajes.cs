@@ -182,7 +182,8 @@ public sealed class ServicioGestionDePasajes
             pasaje.CodigoDeGrupo,
             pasaje.MotivoDeAnulacion,
             pasaje.FechaDeAnulacion,
-            pasaje.EsDiferido));
+            pasaje.EsDiferido,
+            TarifaOriginal: pasaje.TarifaOriginal));
 
         foreach (var pago in pasaje.Pagos.Where(pago => !pago.EsDevolucion))
         {
@@ -280,6 +281,9 @@ public sealed class ServicioGestionDePasajes
                         .Sum(pago => pago.Importe),
                     yape = pagosAdicionales
                         .Where(pago => pago.Medio == MedioPago.Yape)
+                        .Sum(pago => pago.Importe),
+                    plin = pagosAdicionales
+                        .Where(pago => pago.Medio == MedioPago.Plin)
                         .Sum(pago => pago.Importe),
                     RequiereReimpresion = requiereReimpresion
                 }));
@@ -384,7 +388,8 @@ public sealed class ServicioGestionDePasajes
             pasaje.CodigoDeGrupo,
             motivo,
             ahora,
-            pasaje.EsDiferido));
+            pasaje.EsDiferido,
+            TarifaOriginal: pasaje.TarifaOriginal));
 
         var devoluciones = new List<Pago>();
         if (devolver)
@@ -486,7 +491,8 @@ public sealed class ServicioGestionDePasajes
             pasaje.CodigoDeGrupo,
             pasaje.MotivoDeAnulacion,
             pasaje.FechaDeAnulacion,
-            pasaje.EsDiferido));
+            pasaje.EsDiferido,
+            TarifaOriginal: pasaje.TarifaOriginal));
 
         var anterior = CrearGuardado(pasaje);
         var nuevo = CrearGuardado(candidato);
@@ -859,6 +865,14 @@ public sealed class ServicioGestionDePasajes
         var pagos = PagosDe(pagosSolicitados).ToList();
         var medios = new HashSet<MedioPago>();
 
+        // Efectivo, Yape o Plin, o dos de ellos (corrección de la llamada del 25/12/2026).
+        if (pagos.Count > 2)
+        {
+            throw new ReglaDeNegocioException(
+                "Use uno o dos medios de pago: Efectivo, Yape o Plin.",
+                "pagosAdicionales");
+        }
+
         foreach (var pago in pagos)
         {
             if (pago is null)
@@ -875,10 +889,10 @@ public sealed class ServicioGestionDePasajes
                     "pagosAdicionales");
             }
 
-            if (pago.Medio is not (MedioPago.Efectivo or MedioPago.Yape))
+            if (pago.Medio is not (MedioPago.Efectivo or MedioPago.Yape or MedioPago.Plin))
             {
                 throw new ReglaDeNegocioException(
-                    "Elija Efectivo o Yape.",
+                    "Elija Efectivo, Yape o Plin.",
                     "pagosAdicionales");
             }
 
@@ -985,5 +999,6 @@ public sealed class ServicioGestionDePasajes
             pasaje.CodigoDeGrupo,
             pasaje.MotivoDeAnulacion,
             pasaje.FechaDeAnulacion,
-            pasaje.EsDiferido);
+            pasaje.EsDiferido,
+            TarifaOriginal: pasaje.TarifaOriginal);
 }

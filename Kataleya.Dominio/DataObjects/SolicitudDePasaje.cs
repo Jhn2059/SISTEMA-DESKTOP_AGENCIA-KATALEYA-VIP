@@ -20,5 +20,6 @@ public sealed record SolicitudDePasaje(
     DateTime? FechaHoraEmisionTalonario = null,
     DateTime? FechaHoraSalida = null,
     bool EscritoSinConexion = false,
-    // Monto total cobrado por el pasaje. Sin valor, se usa la tarifa vigente.
+    // «Precio del pasaje»: monto total cobrado por el pasaje (corrección de la llamada del
+    // 25/12/2026). Sin valor, se usa la tarifa vigente.
     decimal? ImporteAcordado = null);
