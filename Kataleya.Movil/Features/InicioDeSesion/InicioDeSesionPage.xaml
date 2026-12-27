@@ -1,0 +1,177 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<!-- IU-P01 en el celular (Penpot «08 Móvil — claro», IU-P01). -->
+<comp:PaginaMovil
+    x:Class="Kataleya.Movil.Features.InicioDeSesion.InicioDeSesionPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:comp="clr-namespace:Kataleya.Movil.Components"
+    xmlns:vm="clr-namespace:Kataleya.Escritorio.Features.Autenticacion.InicioDeSesion"
+    x:DataType="vm:InicioDeSesionViewModel"
+    EsPrincipal="False">
+    <Grid>
+        <ScrollView>
+            <VerticalStackLayout Padding="16,40,16,0" Spacing="0">
+                <Image
+                    Source="logo_kataleya.png"
+                    HeightRequest="88"
+                    HorizontalOptions="Center"
+                    SemanticProperties.Description="Empresa Turismo VIP Kataleya SV E.I.R.L." />
+                <BoxView
+                    Margin="0,8,0,0"
+                    WidthRequest="40"
+                    HeightRequest="3"
+                    Color="{DynamicResource Acento}"
+                    HorizontalOptions="Center" />
+                <Label
+                    Margin="0,16,0,0"
+                    Text="Uniendo a las familias peruanas"
+                    FontFamily="InterSemiBold"
+                    FontSize="20"
+                    HorizontalTextAlignment="Center" />
+                <Label
+                    Margin="0,8,0,0"
+                    Text="Reservas y venta de pasajes · Huancayo – Ica"
+                    FontSize="13"
+                    TextColor="{DynamicResource TextoSuave}"
+                    HorizontalTextAlignment="Center" />
+
+                <Border Margin="0,20,0,0" Padding="20,20" Style="{StaticResource TarjetaMovil}">
+                    <VerticalStackLayout Spacing="0">
+                        <Label Text="Iniciar sesión" FontFamily="InterSemiBold" FontSize="22" />
+                        <Label
+                            Margin="0,10,0,0"
+                            Text="Ingrese con su usuario y su contraseña."
+                            Style="{StaticResource SubtituloMovil}" />
+
+                        <Border
+                            Margin="0,12,0,0"
+                            Style="{StaticResource AvisoDeErrorMovil}"
+                            IsVisible="{Binding MensajeDeError, Converter={StaticResource TextoNoVacio}}">
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="8">
+                                <Path Data="{StaticResource IconoAlerta}" WidthRequest="16" HeightRequest="16" Stroke="{DynamicResource Peligro}" VerticalOptions="Start" />
+                                <Label Grid.Column="1" Text="{Binding MensajeDeError}" FontSize="13" FontFamily="InterMedium" TextColor="{DynamicResource PeligroTexto}" />
+                            </Grid>
+                        </Border>
+
+                        <Label Style="{StaticResource EtiquetaMovil}">
+                            <Label.FormattedText>
+                                <FormattedString>
+                                    <Span Text="Usuario " />
+                                    <Span Text="*" TextColor="{DynamicResource Peligro}" />
+                                </FormattedString>
+                            </Label.FormattedText>
+                        </Label>
+                        <Border Style="{StaticResource CampoMovil}">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding ErrorNombreUsuario, Converter={StaticResource TextoNoVacio}}" Value="True">
+                                    <Setter Property="Stroke" Value="{DynamicResource Peligro}" />
+                                    <Setter Property="StrokeThickness" Value="1.5" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Grid ColumnDefinitions="Auto,*" ColumnSpacing="10">
+                                <Path Data="{StaticResource IconoPersona}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource TextoSuave}" VerticalOptions="Center" />
+                                <Entry
+                                    x:Name="CampoUsuario"
+                                    Grid.Column="1"
+                                    Text="{Binding NombreUsuario}"
+                                    Placeholder="Usuario"
+                                    Keyboard="Plain"
+                                    IsSpellCheckEnabled="False"
+                                    IsTextPredictionEnabled="False"
+                                    ReturnType="Next"
+                                    Completed="AlCompletarUsuario" />
+                            </Grid>
+                        </Border>
+                        <Label
+                            Margin="0,6,0,0"
+                            Text="{Binding ErrorNombreUsuario}"
+                            Style="{StaticResource TextoDeError}"
+                            IsVisible="{Binding ErrorNombreUsuario, Converter={StaticResource TextoNoVacio}}" />
+
+                        <Label Style="{StaticResource EtiquetaMovil}">
+                            <Label.FormattedText>
+                                <FormattedString>
+                                    <Span Text="Contraseña " />
+                                    <Span Text="*" TextColor="{DynamicResource Peligro}" />
+                                </FormattedString>
+                            </Label.FormattedText>
+                        </Label>
+                        <Border Style="{StaticResource CampoMovil}">
+                            <Border.Triggers>
+                                <DataTrigger TargetType="Border" Binding="{Binding ErrorContrasena, Converter={StaticResource TextoNoVacio}}" Value="True">
+                                    <Setter Property="Stroke" Value="{DynamicResource Peligro}" />
+                                    <Setter Property="StrokeThickness" Value="1.5" />
+                                </DataTrigger>
+                            </Border.Triggers>
+                            <Grid ColumnDefinitions="Auto,*,Auto" ColumnSpacing="10">
+                                <Path Data="{StaticResource IconoCandado}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource TextoSuave}" VerticalOptions="Center" />
+                                <Entry
+                                    x:Name="CampoContrasena"
+                                    Grid.Column="1"
+                                    Text="{Binding Contrasena}"
+                                    Placeholder="Contraseña"
+                                    IsPassword="True"
+                                    ReturnType="Go"
+                                    ReturnCommand="{Binding IngresarCommand}" />
+                                <!-- Mostrar u ocultar la contraseña (el aviso de Bloq Mayús es solo de la laptop). -->
+                                <Grid Grid.Column="2" WidthRequest="36" HeightRequest="40" BackgroundColor="Transparent">
+                                    <Path
+                                        x:Name="IconoVer"
+                                        Data="{StaticResource IconoOjo}"
+                                        WidthRequest="20"
+                                        HeightRequest="20"
+                                        Stroke="{DynamicResource TextoSuave}"
+                                        HorizontalOptions="Center"
+                                        VerticalOptions="Center" />
+                                    <Grid.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="AlAlternarContrasena" />
+                                    </Grid.GestureRecognizers>
+                                </Grid>
+                            </Grid>
+                        </Border>
+                        <Label
+                            Margin="0,6,0,0"
+                            Text="{Binding ErrorContrasena}"
+                            Style="{StaticResource TextoDeError}"
+                            IsVisible="{Binding ErrorContrasena, Converter={StaticResource TextoNoVacio}}" />
+
+                        <Grid Margin="0,16,0,0">
+                            <Button
+                                Text="Ingresar"
+                                ImageSource="icono_ingresar_blanco.png"
+                                ContentLayout="Left,10"
+                                Command="{Binding IngresarCommand}"
+                                IsEnabled="{Binding PuedeIngresar}"
+                                Style="{StaticResource BotonPrimarioMovil}" />
+                            <ActivityIndicator
+                                IsRunning="{Binding EstaCargando}"
+                                IsVisible="{Binding EstaCargando}"
+                                Color="{DynamicResource BotonPrimarioTexto}"
+                                WidthRequest="22"
+                                HeightRequest="22"
+                                Margin="16,0"
+                                HorizontalOptions="End" />
+                        </Grid>
+
+                        <Label
+                            Margin="0,14,0,0"
+                            Text="Si olvidó su contraseña, pida al Administrador que la restablezca."
+                            Style="{StaticResource NotaMovil}" />
+                        <Label
+                            Margin="0,10,0,0"
+                            Text="Empresa Turismo VIP Kataleya SV E.I.R.L."
+                            Style="{StaticResource NotaMovil}" />
+                    </VerticalStackLayout>
+                </Border>
+
+                <Image
+                    Margin="0,16,0,0"
+                    Source="camioneta.png"
+                    HeightRequest="190"
+                    Aspect="AspectFit"
+                    InputTransparent="True"
+                    SemanticProperties.Description="" />
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</comp:PaginaMovil>

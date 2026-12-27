@@ -7,21 +7,27 @@
     <UseMaui>true</UseMaui>
     <SingleProject>true</SingleProject>
     <EnableWindowsTargeting>true</EnableWindowsTargeting>
-    <ApplicationTitle>Kataleya</ApplicationTitle>
+    <ApplicationTitle>Kataleya VIP</ApplicationTitle>
     <ApplicationId>com.kataleya.escritorio</ApplicationId>
-    <ApplicationDisplayVersion>1.0</ApplicationDisplayVersion>
-    <ApplicationVersion>1</ApplicationVersion>
+    <ApplicationDisplayVersion>$(KataleyaVersion)</ApplicationDisplayVersion>
+    <ApplicationVersion>$(KataleyaCompilacion)</ApplicationVersion>
+    <Version>$(KataleyaVersion)</Version>
+    <IncludeSourceRevisionInInformationalVersion>false</IncludeSourceRevisionInInformationalVersion>
     <SupportedOSPlatformVersion>10.0.17763.0</SupportedOSPlatformVersion>
     <TargetPlatformMinVersion>10.0.17763.0</TargetPlatformMinVersion>
     <WindowsPackageType>None</WindowsPackageType>
     <WindowsAppSDKSelfContained>true</WindowsAppSDKSelfContained>
     <RuntimeIdentifiers>win-x64</RuntimeIdentifiers>
     <ApplicationManifest>Platforms\Windows\app.manifest</ApplicationManifest>
+    <!-- Ícono del programa según Penpot («Ícono (programa)»): 16 a 256 px; 32 px o menos con el dibujo simplificado. -->
+    <ApplicationIcon>Resources\AppIcon\kataleya.ico</ApplicationIcon>
   </PropertyGroup>
 
   <ItemGroup>
     <MauiImage Include="Resources\Images\*" />
     <MauiFont Include="Resources\Fonts\*" />
+    <!-- Logo del boleto en blanco y negro, ya convertido a GS v 0 (320 puntos de ancho). -->
+    <EmbeddedResource Include="Resources\Boleto\logo_boleto.bin" LogicalName="Kataleya.Escritorio.Resources.Boleto.logo_boleto.bin" />
   </ItemGroup>
 
   <ItemGroup>

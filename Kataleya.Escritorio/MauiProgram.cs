@@ -26,6 +26,11 @@ public static class MauiProgram
         });
 
 #if WINDOWS
+        // LD-1 y CAL-1: las listas y los calendarios del escritorio usan los del sistema
+        // Kataleya, no los de Windows (mismos Picker y DatePicker, con sus enlaces).
+        PickerHandler.PlatformViewFactory = _ => new Plataforma.ListaKataleya();
+        DatePickerHandler.PlatformViewFactory = _ => new Plataforma.CalendarioKataleya();
+
         EntryHandler.Mapper.AppendToMapping("Kataleya.SinBorde", (handler, _) =>
         {
             handler.PlatformView.BorderThickness = new Microsoft.UI.Xaml.Thickness(0);
@@ -43,11 +48,9 @@ public static class MauiProgram
         });
 #endif
 
-        builder.Services.AddSingleton(_ => new HttpClient
-        {
-            BaseAddress = Configuracion.DireccionApi,
-            Timeout = TimeSpan.FromSeconds(10)
-        });
+        builder.Services.AddSingleton(_ => ConexionHttp.Crear(
+            Configuracion.DireccionApi,
+            TimeSpan.FromSeconds(10)));
         builder.Services.AddSingleton<IRegistroTecnico, RegistroTecnico>();
         builder.Services.AddSingleton(sp => new ClienteApi(
             sp.GetRequiredService<HttpClient>(),
@@ -56,6 +59,11 @@ public static class MauiProgram
             Configuracion.PermitirHttpSinTls));
         builder.Services.AddSingleton<INavegacion, Navegacion>();
         builder.Services.AddSingleton<IDialogos, DialogosDeMaui>();
+        builder.Services.AddSingleton<TemaServicio>();
+        builder.Services.AddSingleton<IColaDeDiferidos, ColaDeDiferidos>();
+        builder.Services.AddSingleton<EnvioDeDiferidos>();
+        builder.Services.AddSingleton<Servicios.Impresion.IImpresora, Servicios.Impresion.ImpresoraWindows>();
+        builder.Services.AddSingleton<Servicios.Impresion.IImpresionDeBoletos, Servicios.Impresion.ServicioImpresion>();
 
         builder.Services.AgregarVistasDeKataleya();
 

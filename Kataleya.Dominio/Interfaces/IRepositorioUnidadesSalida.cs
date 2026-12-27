@@ -22,5 +22,22 @@ public interface IRepositorioUnidadesSalida
 
     Task EliminarAsync(long id);
 
+    /// <summary>Borra la unidad solo si ningún pasaje la usa (ni anulado); dice si la borró.</summary>
+    Task<bool> EliminarSinPasajesAsync(long id);
+
     Task<int> ContarAsientosOcupadosAsync(long unidadDeSalidaId);
+
+    /// <summary>Unidades (individuales y de grupo) cuya salida está en el rango UTC.</summary>
+    Task<IReadOnlyList<UnidadDeSalida>> ListarDelDiaAsync(
+        DateTime desdeUtc,
+        DateTime hastaUtcExclusivo);
+
+    /// <summary>Deja en NULL las rutas de fotos de salidas y llegadas anteriores al corte (RN-26).</summary>
+    Task<int> LimpiarFotosAnterioresAsync(DateTime corteUtc);
+
+    /// <summary>Unidades asignadas a un conductor cuya salida está en el rango UTC.</summary>
+    Task<IReadOnlyList<UnidadDeSalida>> ListarPorConductorEnRangoAsync(
+        int conductorId,
+        DateTime desdeUtc,
+        DateTime hastaUtcExclusivo);
 }

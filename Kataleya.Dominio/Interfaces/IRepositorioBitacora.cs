@@ -8,10 +8,12 @@ public interface IRepositorioBitacora
 
     Task<bool> ExisteClaveAsync(Guid clave);
 
+    /// <summary>Lista una página de 50 registros (OP-2).</summary>
     Task<IReadOnlyList<RegistroDeBitacora>> ListarAsync(
         DateTime desdeUtc,
         DateTime hastaUtcExclusivo,
-        int? usuarioId);
+        int? usuarioId,
+        int pagina = 1);
 
     Task<IReadOnlyList<RegistroDeBitacora>> ListarHistoriaDeAsync(IReadOnlyCollection<long> pasajeIds);
 

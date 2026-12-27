@@ -1,3 +1,4 @@
+using System.Globalization;
 using System.Text.Json;
 using Kataleya.Aplicacion.Excepciones;
 using Kataleya.Aplicacion.Time;
@@ -141,7 +142,7 @@ public sealed class ServicioReservasYVentas
                 talonario.Correlativo) is not null)
         {
             throw new ReglaDeNegocioException(
-                "El número de boleto ya existe.",
+                "Ese número de boleto ya está registrado.",
                 "numeroBoleto");
         }
 
@@ -183,7 +184,7 @@ public sealed class ServicioReservasYVentas
 
         await ValidarDestinosDelPasajeAsync(viaje);
 
-        var importe = await ObtenerImporteAsync(unidad);
+        var (importe, tarifaOriginal) = await ResolverPrecioAsync(unidad, solicitud.ImporteAcordado);
         var pagos = PagosDe(solicitud.Pagos);
 
         var pasaje = new Pasaje(
@@ -194,7 +195,8 @@ public sealed class ServicioReservasYVentas
             EstadoPasaje.Pagado,
             actor,
             ahora,
-            esDiferido: true);
+            esDiferido: true,
+            tarifaOriginal: tarifaOriginal);
 
         var errores = pasaje.ValidarDatosDelPasajero();
         errores.AddRange(pasaje.ValidarContacto());
@@ -303,7 +305,7 @@ public sealed class ServicioReservasYVentas
                 "unidadDeSalidaId");
         }
 
-        if (unidad.Estado != EstadoUnidadDeSalida.Programada)
+        if (unidad.Estado != EstadoUnidadDeSalida.Abierta)
         {
             throw new ReglaDeNegocioException(
                 "La unidad de salida no está programada.",
@@ -331,7 +333,7 @@ public sealed class ServicioReservasYVentas
 
         await ValidarDestinosDelPasajeAsync(viaje);
 
-        var importe = await ObtenerImporteAsync(unidad);
+        var (importe, tarifaOriginal) = await ResolverPrecioAsync(unidad, solicitud.ImporteAcordado);
         var pasaje = new Pasaje(
             unidad,
             solicitud,
@@ -339,7 +341,8 @@ public sealed class ServicioReservasYVentas
             importe,
             EstadoPasaje.Reservado,
             actor,
-            ahora);
+            ahora,
+            tarifaOriginal: tarifaOriginal);
 
         var errores = pasaje.ValidarDatosDelPasajero();
         errores.AddRange(pasaje.ValidarContacto());
@@ -393,7 +396,8 @@ public sealed class ServicioReservasYVentas
                     importe,
                     EstadoPasaje.Reservado,
                     actor,
-                    ahora);
+                    ahora,
+                    tarifaOriginal: tarifaOriginal);
             }
 
             var id = await _pasajes.RegistrarAsync(pasaje);
@@ -741,6 +745,14 @@ public sealed class ServicioReservasYVentas
     {
         var medios = new HashSet<MedioPago>();
 
+        // Efectivo, Yape o Plin, o dos de ellos (corrección de la llamada del 25/12/2026).
+        if (pagos.Count > MaximoDeMediosDePago)
+        {
+            throw new ReglaDeNegocioException(
+                MensajeMaximoDeMedios,
+                "pagos");
+        }
+
         foreach (var pago in pagos)
         {
             if (pago is null)
@@ -757,10 +769,10 @@ public sealed class ServicioReservasYVentas
                     "pagos");
             }
 
-            if (pago.Medio is not (MedioPago.Efectivo or MedioPago.Yape))
+            if (!EsMedioAdmitido(pago.Medio))
             {
                 throw new ReglaDeNegocioException(
-                    "Elija Efectivo o Yape.",
+                    MensajeMedioNoAdmitido,
                     "pagos");
             }
 
@@ -789,12 +801,14 @@ public sealed class ServicioReservasYVentas
     {
         var pagos = PagosDe(pagosSolicitados).ToList();
 
+        // «Paga ahora» se compara con el precio de ESTE pasaje (Importe), no con la tarifa:
+        // igual al precio, venta pagada; menor, reserva con adelanto; mayor, no se guarda.
         if (pagos.Count == 0)
         {
             if (esVenta)
             {
                 throw new ReglaDeNegocioException(
-                    $"Falta S/ {pasaje.Importe:0.00} para completar el importe. " +
+                    $"Falta {Soles(pasaje.Importe)} para completar el precio del pasaje. " +
                     "Regístrelo como reserva o complete el pago.",
                     "pagos",
                     "PAG-02");
@@ -806,30 +820,29 @@ public sealed class ServicioReservasYVentas
         ValidarPagosSolicitados(pagos);
         var total = pagos.Sum(pago => pago.Importe);
 
-        if (esVenta)
-        {
-            if (total > pasaje.Importe)
-            {
-                throw new ReglaDeNegocioException(
-                    $"El monto (S/ {total:0.00}) es mayor que el importe " +
-                    $"(S/ {pasaje.Importe:0.00}). Corrija el monto.",
-                    "pagos",
-                    "PAG-01");
-            }
-
-            if (total < pasaje.Importe)
-            {
-                throw new ReglaDeNegocioException(
-                    $"Falta S/ {pasaje.Importe - total:0.00} para completar el importe. " +
-                    "Regístrelo como reserva o complete el pago.",
-                    "pagos",
-                    "PAG-02");
-            }
-        }
-        else if (total >= pasaje.Importe)
+        if (total > pasaje.Importe)
         {
             throw new ReglaDeNegocioException(
-                "El adelanto debe ser menor que el importe total del pasaje.",
+                $"Paga ahora ({Soles(total)}) es mayor que el precio del pasaje " +
+                $"({Soles(pasaje.Importe)}). Corrija el monto.",
+                "pagos",
+                "PAG-01");
+        }
+
+        if (esVenta && total < pasaje.Importe)
+        {
+            throw new ReglaDeNegocioException(
+                $"Falta {Soles(pasaje.Importe - total)} para completar el precio del pasaje. " +
+                "Regístrelo como reserva o complete el pago.",
+                "pagos",
+                "PAG-02");
+        }
+
+        if (!esVenta && total == pasaje.Importe)
+        {
+            throw new ReglaDeNegocioException(
+                $"Paga ahora cubre todo el precio del pasaje ({Soles(pasaje.Importe)}). " +
+                "Regístrelo como venta para emitir el boleto.",
                 "pagos");
         }
 
@@ -850,11 +863,13 @@ public sealed class ServicioReservasYVentas
         ValidarPagosSolicitados(pagos);
         var total = pagos.Sum(pago => pago.Importe);
 
+        // Un grupo se paga completo al registrarlo o queda reservado sin pago: todavía no hay
+        // cómo cobrar después el saldo de un grupo (POST /pasajes/{id}/cobros no admite grupos).
         if (total > precioAcordado)
         {
             throw new ReglaDeNegocioException(
-                $"El monto (S/ {total:0.00}) es mayor que el importe " +
-                $"(S/ {precioAcordado:0.00}). Corrija el monto.",
+                $"Paga ahora ({Soles(total)}) es mayor que el precio del grupo " +
+                $"({Soles(precioAcordado)}). Corrija el monto.",
                 "pagos",
                 "PAG-01");
         }
@@ -862,7 +877,7 @@ public sealed class ServicioReservasYVentas
         if (total < precioAcordado)
         {
             throw new ReglaDeNegocioException(
-                $"Falta S/ {precioAcordado - total:0.00} para completar el importe. " +
+                $"Falta {Soles(precioAcordado - total)} para completar el precio del grupo. " +
                 "Complete el pago.",
                 "pagos",
                 "PAG-02");
@@ -949,11 +964,53 @@ public sealed class ServicioReservasYVentas
                     .Sum(pago => pago.Importe),
                 yape = pagos
                     .Where(pago => pago.Medio == MedioPago.Yape)
+                    .Sum(pago => pago.Importe),
+                plin = pagos
+                    .Where(pago => pago.Medio == MedioPago.Plin)
                     .Sum(pago => pago.Importe)
             })));
     }
 
-    private async Task<decimal> ObtenerImporteAsync(UnidadDeSalida unidad)
+    // Corrección de la llamada del 25/12/2026: el precio del pasaje empieza con la tarifa vigente
+    // y se puede cambiar al registrar, en cualquier rol. La tarifa sigue siendo obligatoria
+    // (VAL-01). Si el precio escrito es distinto, se guarda también la tarifa original.
+    private async Task<(decimal Precio, decimal? TarifaOriginal)> ResolverPrecioAsync(
+        UnidadDeSalida unidad,
+        decimal? precioEscrito)
+    {
+        var tarifa = await ObtenerTarifaAsync(unidad);
+
+        if (precioEscrito is not decimal precio)
+        {
+            return (tarifa, null);
+        }
+
+        if (!Pasaje.EsPrecioValido(precio))
+        {
+            throw new ReglaDeNegocioException(
+                Pasaje.MensajePrecioNoValido,
+                "importe");
+        }
+
+        return precio == tarifa
+            ? (tarifa, null)
+            : (precio, tarifa);
+    }
+
+    private const int MaximoDeMediosDePago = 2;
+
+    private const string MensajeMaximoDeMedios =
+        "Use uno o dos medios de pago: Efectivo, Yape o Plin.";
+
+    private const string MensajeMedioNoAdmitido = "Elija Efectivo, Yape o Plin.";
+
+    private static bool EsMedioAdmitido(MedioPago medio) =>
+        medio is MedioPago.Efectivo or MedioPago.Yape or MedioPago.Plin;
+
+    private static string Soles(decimal valor) =>
+        $"S/ {valor.ToString("0.00", CultureInfo.InvariantCulture)}";
+
+    private async Task<decimal> ObtenerTarifaAsync(UnidadDeSalida unidad)
     {
         var fecha = ZonaHorariaLima.FechaLocal(unidad.FechaHoraSalida);
         var sentido = unidad.Sentido
@@ -1008,7 +1065,8 @@ public sealed class ServicioReservasYVentas
             pasaje.CodigoDeGrupo,
             pasaje.MotivoDeAnulacion,
             pasaje.FechaDeAnulacion,
-            pasaje.EsDiferido);
+            pasaje.EsDiferido,
+            TarifaOriginal: pasaje.TarifaOriginal);
 
         await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
             operacion,
@@ -1024,7 +1082,11 @@ public sealed class ServicioReservasYVentas
                     .Sum(pago => pago.Importe),
                 yape = pagos
                     .Where(pago => pago.Medio == MedioPago.Yape)
-                    .Sum(pago => pago.Importe)
+                    .Sum(pago => pago.Importe),
+                plin = pagos
+                    .Where(pago => pago.Medio == MedioPago.Plin)
+                    .Sum(pago => pago.Importe),
+                precio = PrecioParaBitacora(pasaje)
             })));
     }
 
@@ -1060,7 +1122,8 @@ public sealed class ServicioReservasYVentas
             pasaje.CodigoDeGrupo,
             pasaje.MotivoDeAnulacion,
             pasaje.FechaDeAnulacion,
-            pasaje.EsDiferido);
+            pasaje.EsDiferido,
+            TarifaOriginal: pasaje.TarifaOriginal);
 
         await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
             OperacionDiferido,
@@ -1077,6 +1140,10 @@ public sealed class ServicioReservasYVentas
                 yape = pagos
                     .Where(pago => pago.Medio == MedioPago.Yape)
                     .Sum(pago => pago.Importe),
+                plin = pagos
+                    .Where(pago => pago.Medio == MedioPago.Plin)
+                    .Sum(pago => pago.Importe),
+                precio = PrecioParaBitacora(pasaje),
                 boleto = new BoletoGuardado(
                     boleto.Id,
                     boleto.PasajeId,
@@ -1089,4 +1156,16 @@ public sealed class ServicioReservasYVentas
                 fechaHoraEmision = boleto.FechaEmision
             })));
     }
+
+    // Cambio de precio en la bitácora (R5): el precio del pasaje, la tarifa vigente si el
+    // precio se cambió y una marca para buscarlo, como «Precio cambiado (tarifa S/ 120.00)».
+    private static object PrecioParaBitacora(Pasaje pasaje) => new
+    {
+        precioDelPasaje = pasaje.Importe,
+        tarifaOriginal = pasaje.TarifaOriginal,
+        precioCambiado = pasaje.PrecioCambiado,
+        nota = pasaje.PrecioCambiado && pasaje.TarifaOriginal is decimal tarifa
+            ? $"Precio cambiado (tarifa {Soles(tarifa)})"
+            : null
+    };
 }

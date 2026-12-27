@@ -134,6 +134,19 @@ public sealed class ClienteApiPruebas
     }
 
     [Fact]
+    public async Task Reintenta_si_la_conexion_se_corta_al_cambiar_de_red()
+    {
+        var manejador = new ManejadorFalso()
+            .CortarConexion()
+            .Encolar(HttpStatusCode.OK, "[]");
+
+        var resultado = await CrearCliente(manejador).ObtenerCuentasAsync();
+
+        Assert.True(resultado.Exito);
+        Assert.Equal(2, manejador.Envios.Count);
+    }
+
+    [Fact]
     public async Task Agota_los_tres_reintentos_ante_errores_transitorios()
     {
         var manejador = new ManejadorFalso()
@@ -476,6 +489,84 @@ public sealed class ClienteApiPruebas
         Assert.NotNull(cliente);
     }
 
+    // Punto 47: sin conexión, «Registro diferido» usa la copia de lo último consultado.
+    [Fact]
+    public async Task Sin_conexion_responde_con_la_copia_de_lo_ultimo_consultado()
+    {
+        var manejador = new ManejadorFalso();
+        var cliente = CrearCliente(manejador, reintentos: 1);
+        await IniciarSesionDeAdministradorAsync(manejador, cliente);
+
+        manejador.Encolar(HttpStatusCode.OK, """[{"id":2,"nombre":"Auto","cantidadDeAsientos":4}]""");
+        var enLinea = await cliente.ObtenerTiposDeVehiculoAsync();
+
+        manejador.CortarConexion().CortarConexion();
+        var sinConexion = await cliente.ObtenerTiposDeVehiculoAsync();
+
+        Assert.True(enLinea.Exito);
+        Assert.Null(enLinea.CodigoDeErrorDeConexion);
+        Assert.True(sinConexion.Exito);
+        Assert.Equal("CON-02", sinConexion.CodigoDeErrorDeConexion);
+        Assert.NotNull(sinConexion.DesdeCopiaLocal);
+        Assert.Equal("Auto", Assert.Single(sinConexion.Datos!).Nombre);
+    }
+
+    [Fact]
+    public async Task Sin_conexion_las_unidades_de_una_salida_no_consultada_no_se_inventan()
+    {
+        var manejador = new ManejadorFalso();
+        var cliente = CrearCliente(manejador, reintentos: 1);
+        await IniciarSesionDeAdministradorAsync(manejador, cliente);
+
+        manejador.Encolar(HttpStatusCode.OK, """[{"id":2,"nombre":"Auto","cantidadDeAsientos":4}]""");
+        await cliente.ObtenerTiposDeVehiculoAsync();
+        manejador.Encolar(HttpStatusCode.OK, """[{"id":31,"numero":1,"cantidadAsientos":4,"asientos":[]}]""");
+        await cliente.ObtenerAsientosAsync(Sentido.IcaHuancayo, new DateTime(2026, 12, 16, 10, 0, 0));
+
+        manejador.CortarConexion().CortarConexion();
+        var consultada = await cliente.ObtenerAsientosAsync(Sentido.IcaHuancayo, new DateTime(2026, 12, 16, 10, 0, 0));
+        manejador.CortarConexion().CortarConexion();
+        var nueva = await cliente.ObtenerAsientosAsync(Sentido.IcaHuancayo, new DateTime(2026, 12, 16, 13, 0, 0));
+
+        Assert.True(consultada.Exito);
+        Assert.Equal(31, Assert.Single(consultada.Datos!).Id);
+        Assert.False(nueva.Exito);
+        Assert.Equal("CON-02", nueva.CodigoDeError);
+    }
+
+    [Fact]
+    public async Task Sin_sesion_no_se_usa_la_copia_de_consultas()
+    {
+        var manejador = new ManejadorFalso();
+        var cliente = CrearCliente(manejador, reintentos: 1);
+        await IniciarSesionDeAdministradorAsync(manejador, cliente);
+        manejador.Encolar(HttpStatusCode.OK, """[{"id":2,"nombre":"Auto","cantidadDeAsientos":4}]""");
+        await cliente.ObtenerTiposDeVehiculoAsync();
+
+        cliente.CerrarSesion();
+        manejador.CortarConexion().CortarConexion();
+        var resultado = await cliente.ObtenerTiposDeVehiculoAsync();
+
+        Assert.False(resultado.Exito);
+        Assert.Equal("CON-02", resultado.CodigoDeError);
+    }
+
+    private static async Task IniciarSesionDeAdministradorAsync(ManejadorFalso manejador, ClienteApi cliente)
+    {
+        var vence = DateTime.Now.AddHours(24).ToString("yyyy-MM-dd'T'HH:mm:ss", System.Globalization.CultureInfo.InvariantCulture);
+        manejador.Encolar(
+            HttpStatusCode.OK,
+            $$"""{"cuenta":{"id":1,"nombrePersona":"Admin","nombreUsuario":"admin01","rol":"Administrador","sede":"Huancayo"},"llave":"llave-de-prueba","vencimientoDeLlave":"{{vence}}"}""");
+        manejador.Encolar(HttpStatusCode.OK, "[]");
+
+        var sesionIniciada = false;
+        cliente.SesionIniciada += (_, _) => sesionIniciada = true;
+        await cliente.IniciarSesionAsync("admin01", "Clave1234");
+
+        Assert.True(cliente.SesionActiva);
+        Assert.True(sesionIniciada);
+    }
+
     private static ClienteApi CrearCliente(ManejadorFalso manejador, int reintentos = 3)
     {
         var http = new HttpClient(manejador)
@@ -497,7 +588,14 @@ public sealed class ClienteApiPruebas
 
     private sealed class ManejadorFalso : HttpMessageHandler
     {
-        private readonly Queue<HttpResponseMessage> _respuestas = new();
+        private readonly Queue<HttpResponseMessage?> _respuestas = new();
+
+        /// <summary>La siguiente solicitud falla como una conexión vieja tras cambiar de red.</summary>
+        public ManejadorFalso CortarConexion()
+        {
+            _respuestas.Enqueue(null);
+            return this;
+        }
 
         public List<Envio> Envios { get; } = [];
 
@@ -537,7 +635,9 @@ public sealed class ClienteApiPruebas
                 throw new InvalidOperationException("No hay más respuestas preparadas.");
             }
 
-            return respuesta;
+            return respuesta ?? throw new HttpRequestException(
+                "Se cerró la conexión.",
+                new IOException("Unable to read data from the transport connection."));
         }
     }
 

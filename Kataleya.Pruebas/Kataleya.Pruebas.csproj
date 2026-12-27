@@ -26,4 +26,11 @@
     <Using Include="Xunit" />
   </ItemGroup>
 
+  <!-- El importe en letras del boleto no depende de MAUI: se prueba el mismo archivo del escritorio. -->
+  <ItemGroup>
+    <Compile Include="..\Kataleya.Escritorio\Servicios\Impresion\NumeroEnLetras.cs" Link="Escritorio\NumeroEnLetras.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Servicios\IColaDeDiferidos.cs" Link="Escritorio\IColaDeDiferidos.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Servicios\ColaDeDiferidos.cs" Link="Escritorio\ColaDeDiferidos.cs" />
+  </ItemGroup>
+
 </Project>

@@ -17,6 +17,8 @@ public sealed class DatosDeTotalesDeCuadre
 
     public decimal CobradoYape { get; set; }
 
+    public decimal CobradoPlin { get; set; }
+
     public decimal Devoluciones { get; set; }
 
     public decimal TotalNeto { get; set; }

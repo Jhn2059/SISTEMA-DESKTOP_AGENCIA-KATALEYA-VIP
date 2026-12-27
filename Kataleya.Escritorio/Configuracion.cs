@@ -3,7 +3,13 @@ namespace Kataleya.Escritorio;
 public static class Configuracion
 {
     private const string VariableDeEntorno = "KATALEYA_API";
+#if DEBUG
+    // Desarrollo: la Web API local.
     private const string DireccionPredeterminada = "http://localhost:5080/";
+#else
+    // Versión instalada en la agencia: la Web API en Render, por HTTPS (RE-08, IC-06).
+    private const string DireccionPredeterminada = "https://backend-kataleya-vip.onrender.com/";
+#endif
 
     public static Uri DireccionApi
     {

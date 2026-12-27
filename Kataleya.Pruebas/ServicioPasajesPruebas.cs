@@ -29,6 +29,43 @@ public sealed class ServicioPasajesPruebas
     }
 
     [Fact]
+    public async Task Eliminar_unidad_sin_pasajes_la_quita_y_queda_en_la_bitacora()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var unidad = await PrepararUnidadAsync(escenario);
+
+        await escenario.Asientos.EliminarUnidadAsync(unidad.Id);
+
+        Assert.Empty(escenario.UnidadesSalidaRepositorio.Unidades);
+        Assert.Equal("Eliminar unidad de salida", escenario.Bitacora.Registros[^1].Operacion);
+    }
+
+    [Fact]
+    public async Task No_se_elimina_una_unidad_con_pasajes_aunque_esten_anulados()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var unidad = await PrepararUnidadAsync(escenario);
+        await escenario.Ventas.RegistrarReservaAsync(Solicitud(unidad.Id));
+
+        var excepcion = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => escenario.Asientos.EliminarUnidadAsync(unidad.Id));
+
+        Assert.Contains("tiene pasajes registrados", excepcion.Message);
+        Assert.Single(escenario.UnidadesSalidaRepositorio.Unidades);
+    }
+
+    [Fact]
+    public async Task Eliminar_una_unidad_que_ya_no_existe_avisa()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+
+        var excepcion = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => escenario.Asientos.EliminarUnidadAsync(999));
+
+        Assert.Contains("ya no existe", excepcion.Message);
+    }
+
+    [Fact]
     public async Task Abrir_unidad_fuera_de_horario_falla()
     {
         var escenario = new EscenarioDeConfiguracion();
@@ -343,7 +380,7 @@ public sealed class ServicioPasajesPruebas
                 ])));
 
         Assert.Equal("PAG-01", excepcion.Codigo);
-        Assert.Contains("mayor que el importe", excepcion.Message);
+        Assert.Contains("mayor que el precio del pasaje", excepcion.Message);
         Assert.Empty(escenario.PasajesRepositorio.Pasajes);
     }
 
@@ -424,7 +461,7 @@ public sealed class ServicioPasajesPruebas
                 SolicitudDiferida(unidad.Id, correlativo: 152, asiento: 2)));
 
         Assert.Equal("numeroBoleto", excepcion.Campo);
-        Assert.Contains("existe", excepcion.Message);
+        Assert.Equal("Ese número de boleto ya está registrado.", excepcion.Message);
         Assert.Single(escenario.PasajesRepositorio.Pasajes);
         Assert.Single(escenario.BoletosRepositorio.Boletos);
     }
@@ -611,6 +648,34 @@ public sealed class ServicioPasajesPruebas
         return escenario.SembrarUnidad(
             Sentido.HuancayoIca,
             new DateTime(2026, 10, 30, 11, 0, 0, DateTimeKind.Utc));
+    }
+
+    [Fact]
+    public async Task Reserva_con_monto_total_escrito_calcula_el_saldo_sobre_ese_monto()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var unidad = await PrepararUnidadAsync(escenario);
+
+        var pasaje = await escenario.Ventas.RegistrarReservaAsync(
+            Solicitud(unidad.Id, monto: 70, medio: MedioPago.Yape) with { ImporteAcordado = 140 });
+
+        Assert.Equal(140, pasaje.Importe);
+        Assert.Equal(70, pasaje.Saldo);
+        Assert.Equal(EstadoPasaje.ReservadoConAdelanto, pasaje.Estado);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(-5)]
+    [InlineData(10.555)]
+    public async Task Monto_total_no_valido_se_rechaza(double monto)
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var unidad = await PrepararUnidadAsync(escenario);
+
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => escenario.Ventas.RegistrarReservaAsync(
+                Solicitud(unidad.Id) with { ImporteAcordado = (decimal)monto }));
     }
 
     private static SolicitudDePasaje Solicitud(

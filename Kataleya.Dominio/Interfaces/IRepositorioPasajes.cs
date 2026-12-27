@@ -16,6 +16,12 @@ public interface IRepositorioPasajes
 
     Task<IReadOnlyList<Pasaje>> ListarPorGrupoAsync(long grupoId);
 
+    /// <summary>Pasajes no anulados de una unidad, por asiento e id.</summary>
+    Task<IReadOnlyList<Pasaje>> ListarPorUnidadAsync(long unidadId);
+
+    /// <summary>Nombre de un pasajero que ya viajó con ese documento (para no consultar el DNI afuera).</summary>
+    Task<string?> BuscarNombrePorDocumentoAsync(TipoDocumento tipo, string numeroDocumento);
+
     Task ActualizarEstadoAsync(long id, EstadoPasaje estado);
 
     Task ActualizarAsync(Pasaje pasaje);
@@ -41,4 +47,6 @@ public interface IRepositorioPasajes
     Task<int> EliminarDelAnioAsync(
         DateTime desdeUtc,
         DateTime hastaUtcExclusivo);
+
+    Task<DateTime?> ObtenerPrimeraSalidaAntesDeAsync(DateTime hastaUtcExclusivo);
 }

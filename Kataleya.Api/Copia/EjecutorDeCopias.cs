@@ -37,6 +37,7 @@ public sealed class EjecutorDeCopias : BackgroundService
     {
         try
         {
+            // El contexto de datos solo se libera de forma asíncrona: con «using» el ámbito fallaba al cerrarse.
             await using var ambito = _ambitos.CreateAsyncScope();
             var servicio = ambito.ServiceProvider.GetRequiredService<ServicioCopiaDeDatos>();
 

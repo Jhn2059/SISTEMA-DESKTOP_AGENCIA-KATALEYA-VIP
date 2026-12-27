@@ -103,6 +103,53 @@ public sealed class CambiosV3Pruebas
     }
 
     [Fact]
+    public async Task Reporte_anual_queda_pendiente_desde_enero_del_anio_subsiguiente_hasta_generarse()
+    {
+        // RF-32: se conservan el año en curso y el anterior; el antepasado queda pendiente.
+        var escenario = new EscenarioDeConfiguracion();
+        escenario.Reloj.Ahora = new DateTime(2024, 6, 15, 8, 0, 0, DateTimeKind.Utc);
+        var unidad = await PrepararUnidadAsync(escenario, new DateTime(2024, 6, 15, 14, 0, 0, DateTimeKind.Utc));
+        await escenario.Ventas.RegistrarVentaAsync(
+            new SolicitudDePasaje(
+                unidad.Id,
+                1,
+                "Carlos Perez",
+                TipoDocumento.DNI,
+                "71112233",
+                null,
+                "Huancayo",
+                "Ica",
+                false,
+                null,
+                null,
+                [new PagoSolicitado(MedioPago.Efectivo, 120)],
+                null));
+
+        var servicio = new ServicioReporteAnual(
+            escenario.PasajesRepositorio,
+            escenario.Bitacora,
+            new AlmacenReporteFalso(),
+            escenario.BitacoraServicio,
+            new UnidadDeTrabajoFalsa(),
+            escenario.Reloj);
+
+        // 31/12/2025 en Lima: 2024 es el año anterior y todavía se conserva.
+        escenario.Reloj.Ahora = new DateTime(2026, 1, 1, 4, 59, 0, DateTimeKind.Utc);
+        Assert.Null((await servicio.ObtenerPendienteAsync()).Anio);
+
+        // 01/01/2026 en Lima: 2024 pasa a ser el antepasado.
+        escenario.Reloj.Ahora = new DateTime(2026, 1, 1, 5, 0, 0, DateTimeKind.Utc);
+        Assert.Equal(2024, (await servicio.ObtenerPendienteAsync()).Anio);
+
+        // Sigue pendiente después de enero, hasta que se genera.
+        escenario.Reloj.Ahora = new DateTime(2026, 3, 10, 12, 0, 0, DateTimeKind.Utc);
+        Assert.Equal(2024, (await servicio.ObtenerPendienteAsync()).Anio);
+
+        await servicio.GenerarAsync(2024, "ClaveSecreta123");
+        Assert.Null((await servicio.ObtenerPendienteAsync()).Anio);
+    }
+
+    [Fact]
     public async Task Reporte_anual_no_elimina_nada_si_falla_la_subida_a_drive()
     {
         var escenario = new EscenarioDeConfiguracion();

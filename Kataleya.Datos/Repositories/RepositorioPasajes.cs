@@ -19,7 +19,8 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
         p.es_responsable, p.motivo_anulacion, p.fecha_anulacion,
         (SELECT g.codigo FROM grupo g WHERE g.id = p.grupo_id),
         p.es_diferido,
-        p.escrito_sin_conexion
+        p.escrito_sin_conexion,
+        p.tarifa_original
         """;
 
     private const string ColumnasDeCuadre =
@@ -48,13 +49,15 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
                  tipo_documento, numero_documento, celular, origen, destino,
                  fecha_hora_salida, fecha_venta, importe, estado,
                  tipo_registro, emisor_id, emisor, es_menor, nombre_padre_madre,
-                 motivo_menor, es_responsable, es_diferido, escrito_sin_conexion)
+                 motivo_menor, es_responsable, es_diferido, escrito_sin_conexion,
+                 tarifa_original)
             VALUES
                 (@unidad_salida_id, @grupo_id, @numero_asiento, @nombre_pasajero,
                  @tipo_documento, @numero_documento, @celular, @origen, @destino,
                  @fecha_hora_salida, @fecha_venta, @importe, @estado,
                  @tipo_registro, @emisor_id, @emisor, @es_menor, @nombre_padre_madre,
-                 @motivo_menor, @es_responsable, @es_diferido, @escrito_sin_conexion)
+                 @motivo_menor, @es_responsable, @es_diferido, @escrito_sin_conexion,
+                 @tarifa_original)
             RETURNING id
             """,
             conexion)
@@ -92,6 +95,8 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
             pasaje.EsDiferido;
         comando.Parameters.Add("escrito_sin_conexion", NpgsqlDbType.Boolean).Value =
             pasaje.EscritoSinConexion;
+        comando.Parameters.Add("tarifa_original", NpgsqlDbType.Numeric).Value =
+            (object?)pasaje.TarifaOriginal ?? DBNull.Value;
 
         var idResultado = await comando.ExecuteScalarAsync();
         return idResultado is long id ? id : 0;
@@ -152,12 +157,14 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
                AND (@estado::varchar IS NULL OR p.estado = @estado)
                AND (@documento::varchar IS NULL OR p.numero_documento = @documento)
              ORDER BY p.fecha_hora_salida, p.numero_asiento NULLS LAST, p.id
+             LIMIT 50 OFFSET (@pagina - 1) * 50
              """,
             conexion)
         {
             Transaction = _contexto.TransaccionActual
         };
         comando.Parameters.Add("fecha", NpgsqlDbType.Date).Value = filtro.Fecha;
+        comando.Parameters.Add("pagina", NpgsqlDbType.Integer).Value = Math.Max(1, filtro.Pagina);
         comando.Parameters.Add("hora", NpgsqlDbType.Time).Value =
             filtro.Hora is null ? DBNull.Value : filtro.Hora.Value;
         comando.Parameters.Add("sentido", NpgsqlDbType.Varchar).Value =
@@ -205,6 +212,61 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
         }
 
         return pasajes;
+    }
+
+    public async Task<IReadOnlyList<Pasaje>> ListarPorUnidadAsync(long unidadId)
+    {
+        var conexion = await _contexto.ObtenerConexionAsync();
+        await using var comando = new NpgsqlCommand(
+            $"""
+             SELECT {Columnas}
+             FROM pasaje p
+             WHERE p.unidad_salida_id = @unidad_id
+               AND p.estado <> 'Anulado'
+             ORDER BY p.numero_asiento NULLS LAST, p.id
+             """,
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+        comando.Parameters.Add("unidad_id", NpgsqlDbType.Bigint).Value = unidadId;
+
+        var pasajes = new List<Pasaje>();
+        await using var lector = await comando.ExecuteReaderAsync();
+
+        while (await lector.ReadAsync())
+        {
+            pasajes.Add(Mapear(lector));
+        }
+
+        return pasajes;
+    }
+
+    public async Task<string?> BuscarNombrePorDocumentoAsync(
+        TipoDocumento tipo,
+        string numeroDocumento)
+    {
+        var conexion = await _contexto.ObtenerConexionAsync();
+        await using var comando = new NpgsqlCommand(
+            """
+            SELECT nombre_pasajero
+            FROM pasaje
+            WHERE tipo_documento = @tipo
+              AND numero_documento = @numero_documento
+              AND estado <> 'Anulado'
+            ORDER BY id DESC
+            LIMIT 1
+            """,
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+        comando.Parameters.Add("tipo", NpgsqlDbType.Varchar).Value = tipo.ToString();
+        comando.Parameters.Add("numero_documento", NpgsqlDbType.Varchar).Value =
+            numeroDocumento?.Trim() ?? string.Empty;
+
+        var resultado = await comando.ExecuteScalarAsync();
+        return resultado is string nombre ? nombre : null;
     }
 
     public async Task ActualizarEstadoAsync(long id, EstadoPasaje estado)
@@ -471,6 +533,25 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
         return lista;
     }
 
+    public async Task<DateTime?> ObtenerPrimeraSalidaAntesDeAsync(DateTime hastaUtcExclusivo)
+    {
+        var conexion = await _contexto.ObtenerConexionAsync();
+        await using var comando = new NpgsqlCommand(
+            """
+            SELECT min(fecha_hora_salida)
+            FROM pasaje
+            WHERE fecha_hora_salida < @hasta
+            """,
+            conexion)
+        {
+            Transaction = _contexto.TransaccionActual
+        };
+        comando.Parameters.Add("hasta", NpgsqlDbType.TimestampTz).Value = hastaUtcExclusivo;
+
+        var resultado = await comando.ExecuteScalarAsync();
+        return resultado is DateTime salida ? DateTime.SpecifyKind(salida, DateTimeKind.Utc) : null;
+    }
+
     public async Task<int> EliminarDelAnioAsync(
         DateTime desdeUtc,
         DateTime hastaUtcExclusivo)
@@ -532,5 +613,6 @@ public sealed class RepositorioPasajes : IRepositorioPasajes
             lector.IsDBNull(21) ? null : lector.GetString(21),
             lector.IsDBNull(22) ? null : lector.GetFieldValue<DateTime>(22),
             lector.GetBoolean(24),
-            lector.GetBoolean(25)));
+            lector.GetBoolean(25),
+            lector.IsDBNull(26) ? null : lector.GetDecimal(26)));
 }

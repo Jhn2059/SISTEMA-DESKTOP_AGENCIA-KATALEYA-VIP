@@ -81,6 +81,9 @@ public sealed class ServicioCuadre
                 case MedioPago.Yape:
                     acumulador.CobradoYape += movimiento.Monto;
                     break;
+                case MedioPago.Plin:
+                    acumulador.CobradoPlin += movimiento.Monto;
+                    break;
             }
         }
 
@@ -113,7 +116,8 @@ public sealed class ServicioCuadre
             emisores.Sum(emisor => emisor.Totales.CantidadPasajesAnulados),
             emisores.Sum(emisor => emisor.Totales.ImportePasajesAnulados),
             emisores.Sum(emisor => emisor.Totales.CantidadAdelantosPendientes),
-            emisores.Sum(emisor => emisor.Totales.ImporteAdelantosPendientes));
+            emisores.Sum(emisor => emisor.Totales.ImporteAdelantosPendientes),
+            emisores.Sum(emisor => emisor.Totales.CobradoPlin));
 
         return new Cuadre(consulta.Desde, consulta.Hasta, totales, emisores);
     }
@@ -151,6 +155,8 @@ public sealed class ServicioCuadre
 
         public decimal CobradoYape { get; set; }
 
+        public decimal CobradoPlin { get; set; }
+
         public decimal Devoluciones { get; set; }
 
         public decimal AdelantosRetenidos { get; set; }
@@ -169,7 +175,8 @@ public sealed class ServicioCuadre
                 PasajesAnulados.Count,
                 ImportePasajesAnulados,
                 AdelantosPendientes.Count,
-                ImporteAdelantosPendientes);
+                ImporteAdelantosPendientes,
+                CobradoPlin);
 
             return new CuadrePorEmisor(
                 EmisorId,

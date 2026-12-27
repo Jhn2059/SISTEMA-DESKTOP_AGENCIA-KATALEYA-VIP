@@ -4,6 +4,7 @@
     x:Name="PaginaActiva"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:layout="clr-namespace:Kataleya.Escritorio.Components.Layout"
     xmlns:components="clr-namespace:Kataleya.Escritorio.Components.Layout"
     xmlns:ui="clr-namespace:Kataleya.Escritorio.UIHelpers.Behaviors"
     xmlns:vm="clr-namespace:Kataleya.Escritorio.Features.GestionDeUsuarios"
@@ -17,12 +18,12 @@
         x:Name="Raiz"
         ColumnDefinitions="232,*"
         RowDefinitions="58,*,32"
-        BackgroundColor="{StaticResource Fondo}">
+        BackgroundColor="{DynamicResource Fondo}">
 
         <components:BarraLateral
             x:Name="Lateral"
             Grid.RowSpan="3"
-            OpcionActiva="usuarios"
+            OpcionActiva="configuracion"
             EsAdministrador="{Binding EsAdministrador}"
             OpcionSeleccionada="AlTocarOpcion"
             CierreDeSesionSolicitado="AlSolicitarCierreDeSesion" />
@@ -31,13 +32,13 @@
             x:Name="Superior"
             Grid.Column="1"
             MenuSolicitado="AlSolicitarMenu"
-            CierreDeSesionSolicitado="AlSolicitarCierreDeSesion" />
+            CuentaSolicitada="AlSolicitarMenuDeCuenta" />
 
         <Image
             Grid.Column="1"
             Grid.Row="1"
             Grid.RowSpan="2"
-            Source="fondo_oscuro.png"
+            Source="{AppThemeBinding Light=fondo_claro.png, Dark=fondo_oscuro.png}"
             Aspect="AspectFill"
             InputTransparent="True"
             SemanticProperties.Description="" />
@@ -74,23 +75,23 @@
                         Text="Gestión de usuarios"
                         FontFamily="InterSemiBold"
                         FontSize="22"
-                        TextColor="{StaticResource Texto}"
+                        TextColor="{DynamicResource Texto}"
                         VerticalOptions="Center" />
                     <Label
                         Text="Cuentas de usuario"
                         FontSize="14"
-                        TextColor="{StaticResource TextoSuave}"
+                        TextColor="{DynamicResource TextoSuave}"
                         VerticalOptions="Center" />
                 </HorizontalStackLayout>
 
                 <VerticalStackLayout Margin="0,10,0,0" Spacing="4">
                     <Label
                         Text="{Binding MensajeDeError}"
-                        TextColor="{StaticResource Error}"
+                        TextColor="{DynamicResource Error}"
                         IsVisible="{Binding MensajeDeError, Converter={StaticResource TextoNoVacio}}" />
                     <Label
                         Text="{Binding MensajeDeExito}"
-                        TextColor="{StaticResource Exito}"
+                        TextColor="{DynamicResource Exito}"
                         IsVisible="{Binding MensajeDeExito, Converter={StaticResource TextoNoVacio}}" />
                     <ActivityIndicator
                         IsRunning="{Binding EstaCargando}"
@@ -100,8 +101,8 @@
 
                 <Border
                     Margin="0,11,0,0"
-                    BackgroundColor="{StaticResource Superficie}"
-                    Stroke="{StaticResource Borde}"
+                    BackgroundColor="{DynamicResource Superficie}"
+                    Stroke="{DynamicResource Borde}"
                     StrokeThickness="1"
                     StrokeShape="RoundRectangle 10">
                     <VerticalStackLayout Spacing="0">
@@ -109,7 +110,7 @@
                             HeightRequest="40"
                             Padding="12,0"
                             ColumnDefinitions="150*,250*,200*,150*,312*"
-                            BackgroundColor="{StaticResource SuperficieActiva}">
+                            BackgroundColor="{DynamicResource SuperficieActiva}">
                             <Label
                                 Text="Usuario"
                                 FontFamily="InterSemiBold"
@@ -149,7 +150,7 @@
                                     <Border
                                         Padding="12,0"
                                         HeightRequest="40"
-                                        BackgroundColor="{StaticResource Superficie}"
+                                        BackgroundColor="{DynamicResource Superficie}"
                                         Stroke="Transparent"
                                         StrokeThickness="0">
                                         <Border.GestureRecognizers>
@@ -164,7 +165,7 @@
                                                 Value="True">
                                                 <Setter
                                                     Property="BackgroundColor"
-                                                    Value="{StaticResource SuperficieAlterna}" />
+                                                    Value="{DynamicResource SuperficieAlterna}" />
                                             </DataTrigger>
                                             <DataTrigger
                                                 TargetType="Border"
@@ -172,10 +173,10 @@
                                                 Value="True">
                                                 <Setter
                                                     Property="BackgroundColor"
-                                                    Value="{StaticResource Seleccion}" />
+                                                    Value="{DynamicResource Seleccion}" />
                                                 <Setter
                                                     Property="Stroke"
-                                                    Value="{StaticResource SeleccionBorde}" />
+                                                    Value="{DynamicResource SeleccionBorde}" />
                                                 <Setter Property="StrokeThickness" Value="2" />
                                             </DataTrigger>
                                         </Border.Triggers>
@@ -210,8 +211,8 @@
                                                 <Border
                                                     HeightRequest="22"
                                                     Padding="7,0,9,0"
-                                                    BackgroundColor="{StaticResource ExitoFondo}"
-                                                    Stroke="{StaticResource ExitoBorde}"
+                                                    BackgroundColor="{DynamicResource ExitoFondo}"
+                                                    Stroke="{DynamicResource ExitoBorde}"
                                                     StrokeThickness="1"
                                                     StrokeShape="RoundRectangle 11">
                                                     <Border.Triggers>
@@ -221,10 +222,10 @@
                                                             Value="True">
                                                             <Setter
                                                                 Property="BackgroundColor"
-                                                                Value="{StaticResource AdvertenciaFondo}" />
+                                                                Value="{DynamicResource AdvertenciaFondo}" />
                                                             <Setter
                                                                 Property="Stroke"
-                                                                Value="{StaticResource AdvertenciaBorde}" />
+                                                                Value="{DynamicResource AdvertenciaBorde}" />
                                                         </DataTrigger>
                                                         <DataTrigger
                                                             TargetType="Border"
@@ -232,8 +233,8 @@
                                                             Value="True">
                                                             <Setter
                                                                 Property="BackgroundColor"
-                                                                Value="{StaticResource SuperficieActiva}" />
-                                                            <Setter Property="Stroke" Value="#3A404A" />
+                                                                Value="{DynamicResource SuperficieActiva}" />
+                                                            <Setter Property="Stroke" Value="{DynamicResource Borde}" />
                                                         </DataTrigger>
                                                     </Border.Triggers>
                                                     <HorizontalStackLayout
@@ -248,28 +249,28 @@
                                                                 WidthRequest="14"
                                                                 HeightRequest="14"
                                                                 Aspect="Uniform"
-                                                                Stroke="{StaticResource Exito}"
+                                                                Stroke="{DynamicResource Exito}"
                                                                 IsVisible="{Binding EsActiva}" />
                                                             <Path
                                                                 Data="{StaticResource IconoCandado}"
                                                                 WidthRequest="14"
                                                                 HeightRequest="14"
                                                                 Aspect="Uniform"
-                                                                Stroke="{StaticResource Advertencia}"
+                                                                Stroke="{DynamicResource Advertencia}"
                                                                 IsVisible="{Binding EsBloqueada}" />
                                                             <Path
                                                                 Data="{StaticResource IconoProhibido}"
                                                                 WidthRequest="14"
                                                                 HeightRequest="14"
                                                                 Aspect="Uniform"
-                                                                Stroke="{StaticResource TextoSuave}"
+                                                                Stroke="{DynamicResource TextoSuave}"
                                                                 IsVisible="{Binding EsDesactivada}" />
                                                         </Grid>
                                                         <Label
                                                             Text="{Binding Estado}"
                                                             FontFamily="InterMedium"
                                                             FontSize="13"
-                                                            TextColor="{StaticResource Exito}"
+                                                            TextColor="{DynamicResource Exito}"
                                                             VerticalOptions="Center">
                                                             <Label.Triggers>
                                                                 <DataTrigger
@@ -278,13 +279,13 @@
                                                                     Value="True">
                                                                     <Setter
                                                                         Property="TextColor"
-                                                                        Value="{StaticResource AdvertenciaTexto}" />
+                                                                        Value="{DynamicResource AdvertenciaTexto}" />
                                                                 </DataTrigger>
                                                                 <DataTrigger
                                                                     TargetType="Label"
                                                                     Binding="{Binding EsDesactivada}"
                                                                     Value="True">
-                                                                    <Setter Property="TextColor" Value="#C3C8D0" />
+                                                                    <Setter Property="TextColor" Value="{DynamicResource TextoTenue}" />
                                                                 </DataTrigger>
                                                             </Label.Triggers>
                                                         </Label>
@@ -294,7 +295,7 @@
                                                     Text="{Binding DetalleEstado}"
                                                     IsVisible="{Binding TieneDetalleEstado}"
                                                     FontSize="12"
-                                                    TextColor="{StaticResource TextoSuave}"
+                                                    TextColor="{DynamicResource TextoSuave}"
                                                     LineBreakMode="TailTruncation"
                                                     VerticalOptions="Center" />
                                             </HorizontalStackLayout>
@@ -312,7 +313,7 @@
                             x:Name="BotonCrear"
                             HeightRequest="36"
                             Padding="16,0"
-                            BackgroundColor="{StaticResource BotonClaro}"
+                            BackgroundColor="{DynamicResource BotonClaro}"
                             StrokeThickness="0"
                             StrokeShape="RoundRectangle 6">
                             <Border.GestureRecognizers>
@@ -325,13 +326,13 @@
                                     WidthRequest="20"
                                     HeightRequest="20"
                                     Aspect="Uniform"
-                                    Stroke="{StaticResource BotonClaroTexto}"
+                                    Stroke="{DynamicResource BotonClaroTexto}"
                                     VerticalOptions="Center" />
                                 <Label
                                     Text="Crear cuenta"
                                     FontFamily="InterSemiBold"
                                     FontSize="14"
-                                    TextColor="{StaticResource BotonClaroTexto}"
+                                    TextColor="{DynamicResource BotonClaroTexto}"
                                     VerticalOptions="Center" />
                             </HorizontalStackLayout>
                         </Border>
@@ -340,8 +341,8 @@
                             x:Name="BotonReactivar"
                             HeightRequest="36"
                             Padding="16,0"
-                            BackgroundColor="{StaticResource BotonOscuro}"
-                            Stroke="{StaticResource BordeControl}"
+                            BackgroundColor="{DynamicResource BotonOscuro}"
+                            Stroke="{DynamicResource BordeControl}"
                             StrokeThickness="1"
                             StrokeShape="RoundRectangle 6"
                             IsEnabled="{Binding PuedeReactivarSeleccionada}">
@@ -365,7 +366,7 @@
                                     WidthRequest="20"
                                     HeightRequest="20"
                                     Aspect="Uniform"
-                                    Stroke="{StaticResource Texto}"
+                                    Stroke="{DynamicResource Texto}"
                                     VerticalOptions="Center" />
                                 <Label
                                     Text="Reactivar"
@@ -379,8 +380,8 @@
                             x:Name="BotonDesbloquear"
                             HeightRequest="36"
                             Padding="16,0"
-                            BackgroundColor="{StaticResource BotonOscuro}"
-                            Stroke="{StaticResource BordeControl}"
+                            BackgroundColor="{DynamicResource BotonOscuro}"
+                            Stroke="{DynamicResource BordeControl}"
                             StrokeThickness="1"
                             StrokeShape="RoundRectangle 6"
                             IsEnabled="{Binding PuedeDesbloquearSeleccionada}">
@@ -404,7 +405,7 @@
                                     WidthRequest="20"
                                     HeightRequest="20"
                                     Aspect="Uniform"
-                                    Stroke="{StaticResource Texto}"
+                                    Stroke="{DynamicResource Texto}"
                                     VerticalOptions="Center" />
                                 <Label
                                     Text="Desbloquear"
@@ -418,8 +419,8 @@
                             x:Name="BotonRestablecer"
                             HeightRequest="36"
                             Padding="16,0"
-                            BackgroundColor="{StaticResource BotonOscuro}"
-                            Stroke="{StaticResource BordeControl}"
+                            BackgroundColor="{DynamicResource BotonOscuro}"
+                            Stroke="{DynamicResource BordeControl}"
                             StrokeThickness="1"
                             StrokeShape="RoundRectangle 6"
                             IsEnabled="{Binding PuedeRestablecerSeleccionada}">
@@ -443,7 +444,7 @@
                                     WidthRequest="20"
                                     HeightRequest="20"
                                     Aspect="Uniform"
-                                    Stroke="{StaticResource Texto}"
+                                    Stroke="{DynamicResource Texto}"
                                     VerticalOptions="Center" />
                                 <Label
                                     Text="Restablecer contraseña"
@@ -460,8 +461,8 @@
                         HorizontalOptions="End"
                         HeightRequest="36"
                         Padding="16,0"
-                        BackgroundColor="{StaticResource BotonOscuro}"
-                        Stroke="{StaticResource Peligro}"
+                        BackgroundColor="{DynamicResource BotonOscuro}"
+                        Stroke="{DynamicResource Peligro}"
                         StrokeThickness="1"
                         StrokeShape="RoundRectangle 6"
                         IsEnabled="{Binding PuedeDesactivarSeleccionada}">
@@ -485,13 +486,13 @@
                                 WidthRequest="20"
                                 HeightRequest="20"
                                 Aspect="Uniform"
-                                Stroke="{StaticResource PeligroTexto}"
+                                Stroke="{DynamicResource PeligroTexto}"
                                 VerticalOptions="Center" />
                             <Label
                                 Text="Desactivar"
                                 FontFamily="InterSemiBold"
                                 FontSize="14"
-                                TextColor="{StaticResource PeligroTexto}"
+                                TextColor="{DynamicResource PeligroTexto}"
                                 VerticalOptions="Center" />
                         </HorizontalStackLayout>
                     </Border>
@@ -502,14 +503,14 @@
                     IsVisible="{Binding MostrarNotaAdministradora}"
                     HorizontalTextAlignment="End"
                     FontSize="12"
-                    TextColor="{StaticResource TextoSuave}" />
+                    TextColor="{DynamicResource TextoSuave}" />
 
                 <Border
                     Margin="0,24,0,0"
                     MinimumHeightRequest="56"
                     Padding="12,8"
-                    BackgroundColor="{StaticResource InfoFondo}"
-                    Stroke="{StaticResource InfoBorde}"
+                    BackgroundColor="{DynamicResource InfoFondo}"
+                    Stroke="{DynamicResource InfoBorde}"
                     StrokeThickness="1"
                     StrokeShape="RoundRectangle 8">
                     <Grid ColumnDefinitions="18,*" ColumnSpacing="10">
@@ -518,7 +519,7 @@
                             WidthRequest="18"
                             HeightRequest="18"
                             Aspect="Uniform"
-                            Stroke="#93C5FD"
+                            Stroke="{DynamicResource Info}"
                             VerticalOptions="Center" />
                         <Label
                             Grid.Column="1"
@@ -526,23 +527,25 @@
                             FontFamily="InterMedium"
                             FontSize="13"
                             LineHeight="1.23"
-                            TextColor="#93C5FD"
+                            TextColor="{DynamicResource Info}"
                             VerticalOptions="Center" />
                     </Grid>
                 </Border>
             </VerticalStackLayout>
         </ScrollView>
 
+        <layout:BarraSinConexion Grid.Row="2" Grid.Column="1" />
+
         <Grid Grid.Column="1" Grid.Row="2">
             <HorizontalStackLayout
                 HorizontalOptions="Center"
                 VerticalOptions="Center"
                 Spacing="14">
-                <Label Text="Empresa Turismo VIP Kataleya SV E.I.R.L." FontSize="12" TextColor="{StaticResource TextoSuave}" VerticalOptions="Center" />
-                <Label Text="|" FontSize="12" TextColor="{StaticResource TextoTenue}" VerticalOptions="Center" />
-                <Label Text="Uniendo a las familias peruanas" FontSize="12" TextColor="{StaticResource TextoSuave}" VerticalOptions="Center" />
-                <Label Text="|" FontSize="12" TextColor="{StaticResource TextoTenue}" VerticalOptions="Center" />
-                <Label Text="Ica - Hyo. - viceversa" FontSize="12" TextColor="{StaticResource TextoSuave}" VerticalOptions="Center" />
+                <Label Text="Empresa Turismo VIP Kataleya SV E.I.R.L." FontSize="12" TextColor="{DynamicResource TextoSuave}" VerticalOptions="Center" />
+                <Label Text="|" FontSize="12" TextColor="{DynamicResource TextoTenue}" VerticalOptions="Center" />
+                <Label Text="Uniendo a las familias peruanas" FontSize="12" TextColor="{DynamicResource TextoSuave}" VerticalOptions="Center" />
+                <Label Text="|" FontSize="12" TextColor="{DynamicResource TextoTenue}" VerticalOptions="Center" />
+                <Label Text="Ica - Hyo. - viceversa" FontSize="12" TextColor="{DynamicResource TextoSuave}" VerticalOptions="Center" />
             </HorizontalStackLayout>
         </Grid>
     </Grid>

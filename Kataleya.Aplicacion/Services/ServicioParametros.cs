@@ -12,16 +12,34 @@ public sealed class ServicioParametros
     public const string Horarios = "horarios_salida";
     public const string PlazoDeReserva = "plazo_maximo_reserva_dias";
     public const string AvisoPrevio = "aviso_previo_horas";
+    public const string ComisionPorPasajero = "comision_por_pasajero";
+    public const string MensualidadDeCochera = "mensualidad_cochera";
+    public const string Reingreso = "reingreso";
+    public const string Multa = "multa";
+    public const string HoraLimiteHuancayo = "hora_limite_huancayo";
+    public const string HoraLimiteIca = "hora_limite_ica";
+    public const string MinimoCamioneta = "minimo_camioneta";
+    public const string MinimoAuto = "minimo_auto";
 
     private const string OperacionCambioParametro = "Cambio de parámetro";
     private const string OperacionAgregarHorario = "Agregar horario";
     private const string OperacionQuitarHorario = "Quitar horario";
+    private const string OperacionAgregarDestino = "Agregar destino";
+    private const string OperacionQuitarDestino = "Quitar destino";
 
     private static readonly string[] Nombres =
     [
         Horarios,
         PlazoDeReserva,
-        AvisoPrevio
+        AvisoPrevio,
+        ComisionPorPasajero,
+        MensualidadDeCochera,
+        Reingreso,
+        Multa,
+        HoraLimiteHuancayo,
+        HoraLimiteIca,
+        MinimoCamioneta,
+        MinimoAuto
     ];
 
     private static readonly string[] FormatosDeHora = ["H:mm", "HH:mm"];
@@ -106,6 +124,180 @@ public sealed class ServicioParametros
             : TimeSpan.FromHours(3);
     }
 
+    public async Task<decimal> ObtenerComisionPorPasajeroAsync() =>
+        await ObtenerDecimalAsync(ComisionPorPasajero, 10m);
+
+    public async Task<decimal> ObtenerMensualidadDeCocheraAsync() =>
+        await ObtenerDecimalAsync(MensualidadDeCochera, 200m);
+
+    public async Task<decimal> ObtenerReingresoAsync() =>
+        await ObtenerDecimalAsync(Reingreso, 200m);
+
+    public async Task<decimal> ObtenerMultaAsync() =>
+        await ObtenerDecimalAsync(Multa, 50m);
+
+    /// <summary>Hora límite para marcar el turno según la sede (Huancayo 06:15, Ica 06:30).</summary>
+    public async Task<TimeOnly> ObtenerHoraLimiteAsync(string? nombreDeSede)
+    {
+        var esHuancayo = (nombreDeSede ?? string.Empty)
+            .Contains("huancayo", StringComparison.OrdinalIgnoreCase);
+        var parametro = await _parametros.BuscarAsync(
+            esHuancayo ? HoraLimiteHuancayo : HoraLimiteIca);
+
+        return IntentarLeerHora(parametro?.Valor ?? string.Empty, out var hora)
+            ? hora
+            : esHuancayo ? new TimeOnly(6, 15) : new TimeOnly(6, 30);
+    }
+
+    /// <summary>Mínimo de pasajeros para salir: 3 en auto y 4 en camioneta (RN-01).</summary>
+    public async Task<int> ObtenerMinimoDePasajerosAsync(short tipoVehiculoId)
+    {
+        var tipo = await _parametros.BuscarTipoDeVehiculoAsync(tipoVehiculoId);
+        var esAuto = (tipo?.Nombre ?? string.Empty)
+            .Contains("auto", StringComparison.OrdinalIgnoreCase);
+        var parametro = await _parametros.BuscarAsync(esAuto ? MinimoAuto : MinimoCamioneta);
+
+        return int.TryParse(
+                   parametro?.Valor,
+                   NumberStyles.Integer,
+                   CultureInfo.InvariantCulture,
+                   out var minimo) &&
+               minimo is >= 1 and <= 20
+            ? minimo
+            : esAuto ? 3 : 4;
+    }
+
+    public async Task<Destino> AgregarDestinoAsync(SolicitudDeDestino solicitud)
+    {
+        ArgumentNullException.ThrowIfNull(solicitud);
+
+        var nombre = solicitud.Nombre?.Trim() ?? string.Empty;
+        if (nombre.Length == 0)
+        {
+            throw new ReglaDeNegocioException("Escriba el nombre del destino.", "nombre");
+        }
+
+        if (nombre.Length > 50)
+        {
+            throw new ReglaDeNegocioException(
+                "El nombre del destino no puede superar los 50 caracteres.",
+                "nombre");
+        }
+
+        if (await YaSeRegistroAsync())
+        {
+            var existentes = await _parametros.ListarDestinosAsync();
+            return existentes.FirstOrDefault(destino =>
+                       string.Equals(destino.Nombre, nombre, StringComparison.OrdinalIgnoreCase))
+                   ?? existentes.OrderBy(destino => destino.Orden).LastOrDefault()
+                   ?? throw new InvalidOperationException(
+                       "La operación ya se registró, pero no se encontró el destino.");
+        }
+
+        var destinos = await _parametros.ListarDestinosAsync();
+        if (destinos.Any(destino => SonElMismoLugar(destino.Nombre, nombre)))
+        {
+            throw new ReglaDeNegocioException("Ese destino ya existe.", "nombre");
+        }
+
+        var maximoOrden = destinos.Count == 0 ? 0 : destinos.Max(destino => destino.Orden);
+        var orden = solicitud.Orden ?? (short)(maximoOrden + 1);
+        if (orden < 1 || orden > maximoOrden + 1)
+        {
+            throw new ReglaDeNegocioException(
+                $"El orden debe estar entre 1 y {maximoOrden + 1}.",
+                "orden");
+        }
+
+        Destino? creado = null;
+        await _unidadDeTrabajo.EjecutarEnTransaccionAsync(async () =>
+        {
+            var anterior = SerializarDestinos(destinos);
+            creado = await _parametros.AgregarDestinoAsync(nombre, orden);
+            var despues = await _parametros.ListarDestinosAsync();
+            await RegistrarBitacoraAsync(
+                OperacionAgregarDestino,
+                anterior,
+                SerializarDestinos(despues));
+        });
+
+        return creado ?? throw new InvalidOperationException("No se pudo registrar el destino.");
+    }
+
+    public async Task QuitarDestinoAsync(short id)
+    {
+        if (await YaSeRegistroAsync())
+        {
+            return;
+        }
+
+        var destino = await _parametros.BuscarDestinoAsync(id)
+            ?? throw new ReglaDeNegocioException(
+                "Ese destino ya no existe.",
+                "id");
+        var nombreNormalizado = Normalizar(destino.Nombre);
+        if (nombreNormalizado is "huancayo" or "ica")
+        {
+            throw new ReglaDeNegocioException(
+                "Huancayo e Ica son los extremos de la ruta; no se pueden quitar.",
+                "id");
+        }
+
+        await _unidadDeTrabajo.EjecutarEnTransaccionAsync(async () =>
+        {
+            var antes = await _parametros.ListarDestinosAsync();
+            await _parametros.QuitarDestinoAsync(id);
+            var despues = await _parametros.ListarDestinosAsync();
+            await RegistrarBitacoraAsync(
+                OperacionQuitarDestino,
+                SerializarDestinos(antes),
+                SerializarDestinos(despues));
+        });
+    }
+
+    private async Task<decimal> ObtenerDecimalAsync(string nombre, decimal porDefecto)
+    {
+        var parametro = await _parametros.BuscarAsync(nombre);
+
+        return decimal.TryParse(
+                   parametro?.Valor,
+                   NumberStyles.Number,
+                   CultureInfo.InvariantCulture,
+                   out var valor) &&
+               valor >= 0
+            ? valor
+            : porDefecto;
+    }
+
+    private static string SerializarDestinos(IEnumerable<Destino> destinos) =>
+        JsonSerializer.Serialize(destinos.Select(destino => new
+        {
+            destino.Id,
+            destino.Nombre,
+            destino.Orden
+        }).ToList());
+
+    private static bool SonElMismoLugar(string? a, string? b) =>
+        string.Equals(Normalizar(a), Normalizar(b), StringComparison.Ordinal);
+
+    private static string Normalizar(string? texto)
+    {
+        var descompuesto = (texto ?? string.Empty)
+            .Trim()
+            .ToLowerInvariant()
+            .Normalize(System.Text.NormalizationForm.FormD);
+        var constructor = new System.Text.StringBuilder(descompuesto.Length);
+        foreach (var caracter in descompuesto)
+        {
+            if (CharUnicodeInfo.GetUnicodeCategory(caracter) != UnicodeCategory.NonSpacingMark)
+            {
+                constructor.Append(caracter);
+            }
+        }
+
+        return constructor.ToString().Normalize(System.Text.NormalizationForm.FormC);
+    }
+
     public async Task<ParametroDelNegocio> GuardarParametroAsync(string nombre, string valor)
     {
         ArgumentException.ThrowIfNullOrWhiteSpace(nombre);
@@ -128,6 +320,33 @@ public sealed class ServicioParametros
                 break;
             case Horarios:
                 valorNormalizado = UnirHorarios(LeerHorarios(valorNormalizado));
+                break;
+            case ComisionPorPasajero:
+                valorNormalizado = ValidarMonto(valorNormalizado, "Escriba una comisión mayor que cero.");
+                break;
+            case MensualidadDeCochera:
+                valorNormalizado = ValidarMonto(valorNormalizado, "Escriba una mensualidad mayor que cero.");
+                break;
+            case Reingreso:
+                valorNormalizado = ValidarMonto(valorNormalizado, "Escriba un reingreso mayor que cero.");
+                break;
+            case Multa:
+                valorNormalizado = ValidarMonto(valorNormalizado, "Escriba una multa mayor que cero.");
+                break;
+            case HoraLimiteHuancayo:
+            case HoraLimiteIca:
+                if (!IntentarLeerHora(valorNormalizado, out var horaLimite))
+                {
+                    throw new ReglaDeNegocioException(
+                        "Escriba la hora en formato de 24 horas, por ejemplo 06:15.",
+                        "valor");
+                }
+
+                valorNormalizado = horaLimite.ToString("HH:mm", CultureInfo.InvariantCulture);
+                break;
+            case MinimoCamioneta:
+            case MinimoAuto:
+                ValidarEntero(valorNormalizado, 1, 20, "Escriba un mínimo de 1 a 20 pasajeros.");
                 break;
         }
 
@@ -293,6 +512,23 @@ public sealed class ServicioParametros
         {
             throw new ReglaDeNegocioException(mensaje, "valor");
         }
+    }
+
+    private static string ValidarMonto(string valor, string mensaje)
+    {
+        if (!decimal.TryParse(
+                valor,
+                NumberStyles.Number,
+                CultureInfo.InvariantCulture,
+                out var monto) ||
+            monto <= 0 ||
+            monto > 99999999.99m ||
+            decimal.Round(monto, 2) != monto)
+        {
+            throw new ReglaDeNegocioException(mensaje, "valor");
+        }
+
+        return monto.ToString("0.00", CultureInfo.InvariantCulture);
     }
 
     private async Task RegistrarBitacoraAsync(

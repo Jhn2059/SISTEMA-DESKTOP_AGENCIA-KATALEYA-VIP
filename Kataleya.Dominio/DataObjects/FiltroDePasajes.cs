@@ -7,4 +7,5 @@ public sealed record FiltroDePasajes(
     TimeOnly? Hora,
     Sentido? Sentido,
     EstadoPasaje? Estado,
-    string? NumeroDocumento);
+    string? NumeroDocumento,
+    int Pagina = 1);

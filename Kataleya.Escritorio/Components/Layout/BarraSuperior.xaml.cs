@@ -1,3 +1,5 @@
+using Kataleya.Dominio.Enums;
+using Kataleya.Escritorio.Servicios;
 using Microsoft.Maui.Graphics;
 #if WINDOWS
 using System.Runtime.InteropServices;
@@ -38,6 +40,11 @@ public partial class BarraSuperior : ContentView
     {
         InitializeComponent();
         ActualizarDatos();
+        ActualizarInterruptorTema();
+        if (TemaServicio.Actual is { } servicio)
+        {
+            servicio.TemaCambiado += (_, _) => ActualizarInterruptorTema();
+        }
 #if WINDOWS
         ZonaArrastre.HandlerChanged += AlCambiarHandler;
         Loaded += (_, _) => ActualizarZonasDeEntrada();
@@ -69,9 +76,76 @@ public partial class BarraSuperior : ContentView
         set => SetValue(SedeProperty, value);
     }
 
+    /// <summary>Bloque del usuario (nombre, rol y sede): el menú de la cuenta se abre debajo de él.</summary>
+    public View AnclaDeCuenta => BloqueUsuario;
+
     public event EventHandler? MenuSolicitado;
 
-    public event EventHandler? CierreDeSesionSolicitado;
+    public event EventHandler? CuentaSolicitada;
+
+    public event EventHandler<Tema>? TemaSolicitado;
+
+    private static bool _cambiandoTema;
+
+    private void AlTocarTemaClaro(object? remitente, TappedEventArgs argumentos) =>
+        _ = CambiarTemaAsync(Tema.Claro);
+
+    private void AlTocarTemaOscuro(object? remitente, TappedEventArgs argumentos) =>
+        _ = CambiarTemaAsync(Tema.Oscuro);
+
+    // Comando asíncrono (CDU-20): mientras corre, el interruptor no responde
+    // y junto a él se lee «Cambiando el tema…».
+    private async Task CambiarTemaAsync(Tema tema)
+    {
+        if (_cambiandoTema || TemaServicio.Actual?.TemaElegido == tema)
+        {
+            return;
+        }
+
+        _cambiandoTema = true;
+        EtiquetaCambiandoTema.IsVisible = true;
+        InterruptorTema.Opacity = 0.6;
+
+        try
+        {
+            await Task.Yield();
+            TemaServicio.Actual?.Aplicar(tema);
+            TemaSolicitado?.Invoke(this, tema);
+            await Task.Delay(250);
+        }
+        finally
+        {
+            EtiquetaCambiandoTema.IsVisible = false;
+            InterruptorTema.Opacity = 1;
+            _cambiandoTema = false;
+        }
+    }
+
+    private void ActualizarInterruptorTema()
+    {
+        var claro = TemaServicio.Actual?.TemaElegido == Tema.Claro ||
+            (TemaServicio.Actual?.TemaElegido is null &&
+             Microsoft.Maui.Controls.Application.Current?.RequestedTheme == AppTheme.Light);
+
+        var activo = ColorDe("BotonPrimario", "#2563EB");
+        var inactivo = ColorDe("Texto", "#F1F2F4");
+
+        OpcionTemaClaro.BackgroundColor = claro ? activo : Colors.Transparent;
+        OpcionTemaOscuro.BackgroundColor = claro ? Colors.Transparent : activo;
+        foreach (var opcion in new[] { OpcionTemaClaro, OpcionTemaOscuro })
+        {
+            if (opcion.Content is Microsoft.Maui.Controls.Shapes.Path icono)
+            {
+                icono.Stroke = new SolidColorBrush(
+                    ReferenceEquals(opcion, OpcionTemaClaro) == claro
+                        ? Color.FromArgb("#FFFFFF")
+                        : inactivo);
+            }
+        }
+    }
+
+    private static Color ColorDe(string clave, string respaldo) =>
+        TemaServicio.Actual?.ColorDe(clave) ?? Color.FromArgb(respaldo);
 
     private void ActualizarDatos()
     {
@@ -84,16 +158,19 @@ public partial class BarraSuperior : ContentView
         MenuSolicitado?.Invoke(this, EventArgs.Empty);
 
     private void AlTocarUsuario(object? remitente, TappedEventArgs argumentos) =>
-        CierreDeSesionSolicitado?.Invoke(this, EventArgs.Empty);
+        CuentaSolicitada?.Invoke(this, EventArgs.Empty);
 
     private void AlEntrarMenu(object? remitente, PointerEventArgs argumentos) =>
-        BotonMenu.BackgroundColor = SuperficieHover;
+        BotonMenu.BackgroundColor = ColorDeHover();
 
     private void AlSalirMenu(object? remitente, PointerEventArgs argumentos) =>
         BotonMenu.BackgroundColor = Colors.Transparent;
 
     private void AlEntrarUsuario(object? remitente, PointerEventArgs argumentos) =>
-        BloqueUsuario.BackgroundColor = SuperficieHover;
+        BloqueUsuario.BackgroundColor = ColorDeHover();
+
+    private static Color ColorDeHover() =>
+        TemaServicio.Actual?.ColorDe("SuperficieHover") ?? SuperficieHover;
 
     private void AlSalirUsuario(object? remitente, PointerEventArgs argumentos) =>
         BloqueUsuario.BackgroundColor = Colors.Transparent;
@@ -147,7 +224,7 @@ public partial class BarraSuperior : ContentView
             return;
         }
 
-        var escala = raiz.RasterizationScale;
+        var escala = raiz.RasterizationScale * EscalaDelLienzo();
         var menu = ConvertirZona(BotonMenu.Bounds, escala);
         var usuario = ConvertirZona(BloqueUsuario.Bounds, escala);
         var arrastre = ConvertirZona(ZonaArrastre.Bounds, escala);
@@ -155,6 +232,20 @@ public partial class BarraSuperior : ContentView
         var fuente = Microsoft.UI.Input.InputNonClientPointerSource.GetForWindowId(ventana.AppWindow.Id);
         fuente.SetRegionRects(Microsoft.UI.Input.NonClientRegionKind.Caption, new[] { arrastre });
         fuente.SetRegionRects(Microsoft.UI.Input.NonClientRegionKind.Passthrough, new[] { menu, usuario });
+    }
+
+    private double EscalaDelLienzo()
+    {
+        var escala = 1d;
+        for (Element? actual = Parent; actual is not null; actual = actual.Parent)
+        {
+            if (actual is VisualElement visual && visual.Parent is LienzoEscalado)
+            {
+                escala *= visual.Scale;
+            }
+        }
+
+        return escala;
     }
 
     private Windows.Graphics.RectInt32 ConvertirZona(Rect area, double escala) =>

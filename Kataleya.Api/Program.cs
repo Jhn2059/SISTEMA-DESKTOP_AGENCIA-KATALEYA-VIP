@@ -504,14 +504,18 @@ tarifas.MapDelete("/{id:int}", async (int id, ServicioTarifas servicio) =>
     return Results.NoContent();
 });
 
-var parametros = app.MapGroup("/parametros")
-    .AddEndpointFilter<FiltroDeAdministrador>();
-
-parametros.MapGet("", async (ServicioParametros servicio) =>
+// Leer los parámetros (horarios de salida, plazo, aviso previo) lo necesitan también las cuentas
+// que venden: con ellos se arman los horarios del registro y de «Modificar». Cambiarlos sigue
+// siendo solo del Administrador (RNF-21).
+app.MapGet("/parametros", async (ServicioParametros servicio) =>
 {
     var lista = await servicio.ListarParametrosAsync();
     return Results.Ok(lista.Select(MapearParametro).ToList());
-});
+})
+    .AddEndpointFilter<FiltroDeVentas>();
+
+var parametros = app.MapGroup("/parametros")
+    .AddEndpointFilter<FiltroDeAdministrador>();
 
 parametros.MapPut("/{nombre}", async (
     string nombre,
@@ -671,6 +675,13 @@ ventas.MapPost("/salidas/{sentido}/{fechaHora}/unidades", async (
     return Results.Ok(MapearUnidad(unidad));
 });
 
+// Quitar una unidad individual que se abrió de más (sin pasajes y antes de su salida).
+ventas.MapDelete("/unidades/{id:long}", async (long id, ServicioAsientos servicio) =>
+{
+    await servicio.EliminarUnidadAsync(id);
+    return Results.NoContent();
+});
+
 ventas.MapPost("/reservas", async (SolicitudDePasaje solicitud, ServicioReservasYVentas servicio) =>
 {
     var pasaje = await servicio.RegistrarReservaAsync(solicitud);
@@ -696,7 +707,9 @@ ventas.MapPost("/grupos", async (
 var grupos = app.MapGroup("/grupos")
     .AddEndpointFilter<FiltroDeAdministrador>();
 
-grupos.MapGet("/{id:long}", async (
+// Consultar un grupo es de los dos roles (el Encargado de ventas consulta pasajes y emite
+// boletos, RF-23); modificarlo sigue siendo solo del Administrador.
+ventas.MapGet("/grupos/{id:long}", async (
     long id,
     ServicioGestionDePasajes servicio,
     ServicioParametros parametros) =>
@@ -792,7 +805,138 @@ ventas.MapPost("/boletos/{serie}-{numero:int}/impresiones", async (
     return Results.NoContent();
 });
 
-var cuadre = app.MapGroup("/cuadre")
+ventas.MapPost("/boletos/{serie}-{numero:int}/reimpresiones", async (
+    string serie,
+    int numero,
+    bool? conIntegrantes,
+    ServicioBoletos servicio) =>
+{
+    await servicio.RegistrarReimpresionAsync(serie, numero, conIntegrantes ?? false);
+    return Results.NoContent();
+});
+
+ventas.MapPost("/boletos/{serie}-{numero:int}/fallas", async (
+    string serie,
+    int numero,
+    SolicitudDeFallaDeImpresion? solicitud,
+    ServicioBoletos servicio) =>
+{
+    await servicio.RegistrarFallaAsync(serie, numero, solicitud?.Motivo);
+    return Results.NoContent();
+});
+
+
+
+// Servicios nuevos v5 (puntos 58-77)
+var conductores = app.MapGroup("/conductores")
+    .AddEndpointFilter<FiltroDeSoporte>();
+
+conductores.MapGet("", async (ServicioConductores servicio) =>
+    Results.Ok(await servicio.ListarAsync()));
+
+conductores.MapGet("/por-documento/{tipo}/{numero}", async (
+    string tipo,
+    string numero) =>
+{
+    var tipoDoc = (Kataleya.Dominio.Enums.TipoDocumento)Enum.Parse(
+        typeof(Kataleya.Dominio.Enums.TipoDocumento), tipo, true);
+    return Results.Ok(await servicio.BuscarPorDocumentoAsync(tipoDoc, numero));
+});
+
+conductores.MapGet("/paginado", async (int pagina = 1, int tamano = 20) =>
+    Results.Ok(await servicio.ListarPaginadoAsync(pagina, tamano)));
+
+// Servicios de averías
+var averias = app.MapGroup("/averias")
+    .AddEndpointFilter<FiltroDeVentas>();
+
+averias.MapPost("", async (Averia averia) =>
+    Results.Ok(await servicioAverias.RegistrarAsync(
+        averia.Descripcion, averia.UnidadSalidaId, 
+        averia.ConductorAveriadoId, averia.VehiculoAveriadoId, 
+        Actor.Id)));
+
+averias.MapGet("/conductor/{conductorId}", async (int conductorId) =>
+    Results.Ok(await servicioAverias.ListarPorConductorAsync(
+        conductorId, DateTime.UtcNow.AddYears(-1), DateTime.UtcNow.AddYears(1))));
+
+// Servicios de liquidaciones
+var liquidaciones = app.MapGroup("/liquidaciones")
+    .AddEndpointFilter<FiltroDeAdministrador>();
+
+liquidaciones.MapPost("/generar", async (long unidadSalidaId, int conductorId) =>
+    Results.Ok(await servicioLiquidaciones.GenerarAsync(unidadSalidaId, conductorId)));
+
+liquidaciones.MapGet("/conductor/{conductorId:int}/{anio:int}", async (
+    int conductorId,
+    int anio) =>
+{
+    var desde = new DateTime(anio, 1, 1, 0, 0, 0, DateTimeKind.Utc);
+    var hasta = desde.AddYears(1);
+    return Results.Ok(await servicioLiquidaciones.ListarPorConductorAsync(
+        conductorId, desde, hasta));
+});
+
+// Servicios de movimientos
+var movimientos = app.MapGroup("/movimientos")
+    .AddEndpointFilter<FiltroDeVentas>();
+
+movimientos.MapPost("", async (AmbitoDelMovimiento ambito,
+    TipoDeMovimientoDeDinero tipo,
+    string concepto,
+    decimal monto,
+    MedioPago medio,
+    OrigenDelMovimiento origen,
+    int conductorId) =>
+{
+    return Results.Ok(await servicioMovimientos.RegistrarAsync(
+        ambito, tipo, concepto, monto, medio, origen, conductorId, Actor.Id));
+});
+
+movimientos.MapGet("/paginado", async (FiltroDeMovimientos filtro) =>
+{
+    var result = await servicioMovimientos.ListarPaginadoAsync(filtro);
+    return Results.Ok((result.Items, result.Total));
+});
+
+// Servicios de cochera
+var cochera = app.MapGroup("/cochera")
+    .AddEndpointFilter<FiltroDeSoporte>();
+
+cochera.MapPost("/registrar", async (int vehiculoId,
+    DateOnly mes,
+    decimal monto,
+    string formaPago) =>
+{
+    return Results.Ok(await servicioCochera.RegistrarPagoAsync(
+        vehiculoId, mes, monto, formaPago, Actor.Id));
+});
+
+cochera.MapGet("/mes/{mes:int}", async (int mes) =>
+{
+    return Results.Ok(await servicioCochera.ListarPagosDelMesAsync(
+        new DateOnly(2000, mes, 1)));
+});
+
+// Servicios de sanciones
+var sanciones = app.MapGroup("/sanciones")
+    .AddEndpointFilter<FiltroDeAdministrador>();
+
+sanciones.MapPost("", async (int conductorId,
+    string motivo,
+    Kataleya.Dominio.Enums.TipoDeSancion tipo,
+    short dias,
+    decimal? importe) =>
+{
+    return Results.Ok(await servicioSanciones.RegistrarAsync(
+        conductorId, motivo, tipo, dias, importe, Actor.Id));
+});
+
+sanciones.MapGet("/conductor/{conductorId:int}", async (int conductorId) =>
+{
+    var paginado = await servicioSanciones.ListarPorConductorAsync(conductorId, 1, 20);
+    return Results.Ok(paginado);
+});var cuadre = app.MapGroup("/cuadre")
     .AddEndpointFilter<FiltroDeCuadre>();
 
 cuadre.MapGet("", async (
@@ -845,6 +989,20 @@ cuadre.MapGet("", async (
 
     var resultado = await servicio.ObtenerAsync(new ConsultaDeCuadre(fechaDesde, fechaHasta));
     return Results.Ok(MapearCuadre(resultado));
+});
+
+// IC-02, IS-02: la laptop informa el corte al volver la conexión; lo anota cualquier rol.
+ventas.MapPost("/cortes-de-conexion", async (
+    SolicitudDeCorteDeConexion solicitud,
+    ServicioBitacora servicio,
+    IReloj reloj) =>
+{
+    await servicio.RegistrarCorteDeConexionAsync(
+        solicitud.Desde,
+        solicitud.Hasta,
+        solicitud.Tipo,
+        reloj.Ahora);
+    return Results.NoContent();
 });
 
 var bitacora = app.MapGroup("/bitacora")
@@ -924,6 +1082,10 @@ app.MapPost("/copia-de-datos/semanal", (HttpContext contexto, EjecutorDeCopias e
 
 app.MapGet("/copia-de-datos/estado", async (ServicioCopiaDeDatos servicio) =>
     Results.Ok(await servicio.ObtenerEstadoAsync()))
+    .AddEndpointFilter<FiltroDeAdministrador>();
+
+app.MapGet("/reportes-anuales/pendiente", async (ServicioReporteAnual servicio) =>
+    Results.Ok(await servicio.ObtenerPendienteAsync()))
     .AddEndpointFilter<FiltroDeAdministrador>();
 
 pasajesDiferidos.MapPost("/sellados", async (
@@ -1028,6 +1190,8 @@ static DatosDePasaje MapearPasaje(Pasaje pasaje) => new()
     FechaHoraSalida = pasaje.FechaHoraSalida,
     FechaVenta = pasaje.FechaVenta,
     Importe = pasaje.Importe,
+    TarifaOriginal = pasaje.TarifaOriginal,
+    PrecioCambiado = pasaje.PrecioCambiado,
     Adelanto = pasaje.Estado == EstadoPasaje.ReservadoConAdelanto
         ? pasaje.Pagado
         : 0,
@@ -1100,6 +1264,7 @@ static DatosDeTotalesDeCuadre MapearTotalesDeCuadre(TotalesDeCuadre totales) => 
 {
     CobradoEfectivo = totales.CobradoEfectivo,
     CobradoYape = totales.CobradoYape,
+    CobradoPlin = totales.CobradoPlin,
     Devoluciones = totales.Devoluciones,
     TotalNeto = totales.TotalNeto,
     AdelantosRetenidos = totales.AdelantosRetenidos,

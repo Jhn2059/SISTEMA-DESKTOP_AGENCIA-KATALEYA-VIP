@@ -1,3 +1,5 @@
+using Kataleya.Cliente;
+using Kataleya.Escritorio.Servicios;
 using Kataleya.Escritorio.UIHelpers;
 using Microsoft.Extensions.DependencyInjection;
 
@@ -10,18 +12,48 @@ public partial class App : Application
     public App(IServiceProvider servicios)
     {
         InitializeComponent();
-        UserAppTheme = AppTheme.Dark;
+        var tema = servicios.GetRequiredService<TemaServicio>();
+        tema.Iniciar(this);
+        tema.TemaCambiado += (_, _) =>
+        {
+            RefrescoDeTema.RefrescarPaginasAbiertas();
+
+            var cuenta = servicios.GetRequiredService<ClienteApi>().CuentaActual;
+            if (cuenta is not null && tema.TemaElegido is { } elegido)
+            {
+                _ = servicios.GetRequiredService<ClienteApi>()
+                    .GuardarTemaAsync(cuenta.Id, elegido);
+            }
+        };
+        // Punto 47: los registros diferidos escritos sin conexión se envían al volver el internet
+        // o cuando inicia sesión un Administrador.
+        servicios.GetRequiredService<EnvioDeDiferidos>().Iniciar();
         _shell = servicios.GetRequiredService<AppShell>();
     }
 
-    protected override Window CreateWindow(IActivationState? activationState) =>
-        new(_shell)
+    protected override Window CreateWindow(IActivationState? activationState)
+    {
+        // Mínimo pensado para laptops de 1366x768 (con barra de tareas quedan ~720 px de alto);
+        // el lienzo escalado ajusta el diseño a lo que haya disponible.
+        var ventana = new Window(_shell)
         {
             Title = "Kataleya",
             Width = 1366,
             Height = 768,
             MinimumWidth = 1024,
-            MinimumHeight = 768,
+            MinimumHeight = 600,
             TitleBar = BarraDeTitulo.Crear()
         };
+#if WINDOWS
+        ventana.HandlerChanged += (_, _) =>
+        {
+            if (ventana.Handler?.PlatformView is Microsoft.UI.Xaml.Window nativa &&
+                nativa.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presentador)
+            {
+                presentador.Maximize();
+            }
+        };
+#endif
+        return ventana;
+    }
 }

@@ -138,6 +138,14 @@ public sealed class ServicioCobros
 
         var medios = new HashSet<MedioPago>();
 
+        // Efectivo, Yape o Plin, o dos de ellos (corrección de la llamada del 25/12/2026).
+        if (pagos.Count > 2)
+        {
+            throw new ReglaDeNegocioException(
+                "Use uno o dos medios de pago: Efectivo, Yape o Plin.",
+                "pagos");
+        }
+
         foreach (var pago in pagos)
         {
             if (pago is null)
@@ -154,10 +162,10 @@ public sealed class ServicioCobros
                     "pagos");
             }
 
-            if (pago.Medio is not (MedioPago.Efectivo or MedioPago.Yape))
+            if (pago.Medio is not (MedioPago.Efectivo or MedioPago.Yape or MedioPago.Plin))
             {
                 throw new ReglaDeNegocioException(
-                    "Elija Efectivo o Yape.",
+                    "Elija Efectivo, Yape o Plin.",
                     "pagos");
             }
 
@@ -228,7 +236,8 @@ public sealed class ServicioCobros
             pasaje.CodigoDeGrupo,
             pasaje.MotivoDeAnulacion,
             pasaje.FechaDeAnulacion,
-            pasaje.EsDiferido);
+            pasaje.EsDiferido,
+            TarifaOriginal: pasaje.TarifaOriginal);
 
         await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
             OperacionCobrarSaldo,
@@ -244,6 +253,9 @@ public sealed class ServicioCobros
                     .Sum(pago => pago.Importe),
                 yape = pagos
                     .Where(pago => pago.Medio == MedioPago.Yape)
+                    .Sum(pago => pago.Importe),
+                plin = pagos
+                    .Where(pago => pago.Medio == MedioPago.Plin)
                     .Sum(pago => pago.Importe)
             })));
     }

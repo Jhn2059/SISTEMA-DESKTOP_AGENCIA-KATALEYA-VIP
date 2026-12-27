@@ -116,6 +116,35 @@ internal sealed class RepositorioParametrosFalso : IRepositorioParametros
         Task.FromResult<IReadOnlyList<Destino>>(
             Destinos.OrderBy(destino => destino.Orden).ToList());
 
+    public Task<Destino?> BuscarDestinoAsync(short id) =>
+        Task.FromResult(Destinos.FirstOrDefault(destino => destino.Id == id));
+
+    public Task<Destino> AgregarDestinoAsync(string nombre, short orden)
+    {
+        for (var indice = 0; indice < Destinos.Count; indice++)
+        {
+            var existente = Destinos[indice];
+            if (existente.Orden >= orden)
+            {
+                Destinos[indice] = Destino.Reconstruir(new DestinoGuardado(
+                    existente.Id,
+                    existente.Nombre,
+                    (short)(existente.Orden + 1)));
+            }
+        }
+
+        var id = (short)(Destinos.Count == 0 ? 1 : Destinos.Max(destino => destino.Id) + 1);
+        var nuevo = Destino.Reconstruir(new DestinoGuardado(id, nombre.Trim(), orden));
+        Destinos.Add(nuevo);
+        return Task.FromResult(nuevo);
+    }
+
+    public Task QuitarDestinoAsync(short id)
+    {
+        Destinos.RemoveAll(destino => destino.Id == id);
+        return Task.CompletedTask;
+    }
+
     public Task GuardarAsync(ParametroDelNegocio parametro)
     {
         _parametros[parametro.Nombre] = ParametroDelNegocio.Reconstruir(
@@ -185,7 +214,14 @@ internal sealed class RepositorioPasajesFalso : IRepositorioPasajes
                 p.UnidadDeSalidaId is long unidadId && ids.Contains(unidadId));
         }
 
-        return Task.FromResult<IReadOnlyList<Pasaje>>(consulta.ToList());
+        var pagina = consulta
+            .OrderBy(p => p.FechaHoraSalida)
+            .ThenBy(p => p.NumeroAsiento ?? int.MaxValue)
+            .ThenBy(p => p.Id)
+            .Skip((Math.Max(1, filtro.Pagina) - 1) * 50)
+            .Take(50)
+            .ToList();
+        return Task.FromResult<IReadOnlyList<Pasaje>>(pagina);
     }
 
     public Task<IReadOnlyList<Pasaje>> ListarPorGrupoAsync(long grupoId) =>
@@ -193,6 +229,29 @@ internal sealed class RepositorioPasajesFalso : IRepositorioPasajes
             .Where(p => p.GrupoId == grupoId)
             .OrderBy(p => p.Id)
             .ToList());
+
+    public Task<IReadOnlyList<Pasaje>> ListarPorUnidadAsync(long unidadId) =>
+        Task.FromResult<IReadOnlyList<Pasaje>>(Pasajes
+            .Where(p => p.UnidadDeSalidaId == unidadId && p.Estado != EstadoPasaje.Anulado)
+            .OrderBy(p => p.NumeroAsiento ?? int.MaxValue)
+            .ThenBy(p => p.Id)
+            .ToList());
+
+    public Task<string?> BuscarNombrePorDocumentoAsync(
+        TipoDocumento tipo,
+        string numeroDocumento)
+    {
+        var documento = numeroDocumento?.Trim() ?? string.Empty;
+        var pasaje = Pasajes
+            .Where(p =>
+                p.TipoDocumento == tipo &&
+                p.NumeroDocumento == documento &&
+                p.Estado != EstadoPasaje.Anulado)
+            .OrderByDescending(p => p.Id)
+            .FirstOrDefault();
+
+        return Task.FromResult(pasaje?.NombrePasajero);
+    }
 
     public Task ActualizarEstadoAsync(long id, EstadoPasaje estado)
     {
@@ -269,6 +328,12 @@ internal sealed class RepositorioPasajesFalso : IRepositorioPasajes
             .ThenBy(pasaje => pasaje.Id)
             .ToList());
 
+    public Task<DateTime?> ObtenerPrimeraSalidaAntesDeAsync(DateTime hastaUtcExclusivo) =>
+        Task.FromResult(Pasajes
+            .Where(pasaje => pasaje.FechaHoraSalida < hastaUtcExclusivo)
+            .Select(pasaje => (DateTime?)pasaje.FechaHoraSalida)
+            .Min());
+
     public Task<int> EliminarDelAnioAsync(
         DateTime desdeUtc,
         DateTime hastaUtcExclusivo)
@@ -305,7 +370,8 @@ internal sealed class RepositorioPasajesFalso : IRepositorioPasajes
             pasaje.CodigoDeGrupo,
             pasaje.MotivoDeAnulacion,
             pasaje.FechaDeAnulacion,
-            pasaje.EsDiferido));
+            pasaje.EsDiferido,
+            TarifaOriginal: pasaje.TarifaOriginal));
 }
 
 internal sealed class RepositorioUnidadesSalidaFalso : IRepositorioUnidadesSalida
@@ -376,10 +442,84 @@ internal sealed class RepositorioUnidadesSalidaFalso : IRepositorioUnidadesSalid
         return Task.CompletedTask;
     }
 
+    public Task<bool> EliminarSinPasajesAsync(long id)
+    {
+        if (Pasajes?.Pasajes.Any(p => p.UnidadDeSalidaId == id) == true)
+        {
+            return Task.FromResult(false);
+        }
+
+        return Task.FromResult(Unidades.RemoveAll(u => u.Id == id) > 0);
+    }
+
     public Task<int> ContarAsientosOcupadosAsync(long unidadDeSalidaId) =>
         Task.FromResult(Pasajes?.Pasajes.Count(p =>
             p.UnidadDeSalidaId == unidadDeSalidaId &&
             p.Estado != EstadoPasaje.Anulado) ?? 0);
+
+    public Task<IReadOnlyList<UnidadDeSalida>> ListarDelDiaAsync(
+        DateTime desdeUtc,
+        DateTime hastaUtcExclusivo) =>
+        Task.FromResult<IReadOnlyList<UnidadDeSalida>>(Unidades
+            .Where(u => u.FechaHoraSalida >= desdeUtc && u.FechaHoraSalida < hastaUtcExclusivo)
+            .OrderBy(u => u.FechaHoraSalida)
+            .ThenBy(u => u.Numero)
+            .ToList());
+
+    public Task<int> LimpiarFotosAnterioresAsync(DateTime corteUtc)
+    {
+        var limpiadas = 0;
+        for (var indice = 0; indice < Unidades.Count; indice++)
+        {
+            var unidad = Unidades[indice];
+            var salida = unidad.RutaFotoSalida is not null &&
+                         unidad.FechaHoraSalidaReal is DateTime salidaReal &&
+                         salidaReal < corteUtc;
+            var llegada = unidad.RutaFotoLlegada is not null &&
+                          unidad.FechaHoraLlegada is DateTime llegadaReal &&
+                          llegadaReal < corteUtc;
+            if (!salida && !llegada)
+            {
+                continue;
+            }
+
+            Unidades[indice] = UnidadDeSalida.Reconstruir(new UnidadDeSalidaGuardada(
+                unidad.Id,
+                unidad.Numero,
+                unidad.GrupoId,
+                unidad.Sentido,
+                unidad.TipoVehiculoId,
+                unidad.FechaHoraSalida,
+                unidad.Estado,
+                unidad.AbiertaPorId,
+                unidad.AbiertaPor,
+                unidad.ConductorId,
+                unidad.VehiculoId,
+                unidad.AutorizadaPorId,
+                unidad.FechaHoraAutorizacion,
+                unidad.FechaHoraSalidaReal,
+                salida ? null : unidad.RutaFotoSalida,
+                unidad.FechaHoraLlegada,
+                llegada ? null : unidad.RutaFotoLlegada,
+                unidad.PasajerosAlSalir));
+            limpiadas += (salida ? 1 : 0) + (llegada ? 1 : 0);
+        }
+
+        return Task.FromResult(limpiadas);
+    }
+
+    public Task<IReadOnlyList<UnidadDeSalida>> ListarPorConductorEnRangoAsync(
+        int conductorId,
+        DateTime desdeUtc,
+        DateTime hastaUtcExclusivo) =>
+        Task.FromResult<IReadOnlyList<UnidadDeSalida>>(Unidades
+            .Where(u =>
+                u.ConductorId == conductorId &&
+                u.FechaHoraSalida >= desdeUtc &&
+                u.FechaHoraSalida < hastaUtcExclusivo)
+            .OrderBy(u => u.FechaHoraSalida)
+            .ThenBy(u => u.Numero)
+            .ToList());
 
     private UnidadDeSalidaDisponible Mapear(UnidadDeSalida unidad)
     {
@@ -416,7 +556,16 @@ internal sealed class RepositorioUnidadesSalidaFalso : IRepositorioUnidadesSalid
             unidad.FechaHoraSalida,
             unidad.Estado,
             unidad.AbiertaPorId,
-            unidad.AbiertaPor));
+            unidad.AbiertaPor,
+            unidad.ConductorId,
+            unidad.VehiculoId,
+            unidad.AutorizadaPorId,
+            unidad.FechaHoraAutorizacion,
+            unidad.FechaHoraSalidaReal,
+            unidad.RutaFotoSalida,
+            unidad.FechaHoraLlegada,
+            unidad.RutaFotoLlegada,
+            unidad.PasajerosAlSalir));
 }
 
 internal sealed class RepositorioPagosFalso : IRepositorioPagos
@@ -613,6 +762,18 @@ internal sealed class EscenarioDeConfiguracion
         PagosRepositorio = new RepositorioPagosFalso();
         GruposRepositorio = new RepositorioGruposFalso();
         BoletosRepositorio = new RepositorioBoletosFalso();
+        ConductoresRepositorio = new RepositorioConductoresFalso();
+        VehiculosRepositorio = new RepositorioVehiculosFalso();
+        TurnosRepositorio = new RepositorioTurnosFalso();
+        AveriasRepositorio = new RepositorioAveriasFalso();
+        LiquidacionesRepositorio = new RepositorioLiquidacionesFalso();
+        MovimientosRepositorio = new RepositorioMovimientosFalso();
+        CocheraRepositorio = new RepositorioCocheraFalso();
+        SancionesRepositorio = new RepositorioSancionesFalso();
+        AvisosRepositorio = new RepositorioAvisosFalso();
+        DispositivosRepositorio = new RepositorioDispositivosFalso();
+        Fotos = new AlmacenDeFotosFalso { AhoraDeSubida = Reloj.Ahora };
+        EnviadorDeAvisos = new EnviadorDeAvisosFalso();
 
         Administradora = Usuario.Reconstruir(new UsuarioGuardado(
             1,
@@ -728,6 +889,14 @@ internal sealed class EscenarioDeConfiguracion
             PagosRepositorio,
             PasajesRepositorio,
             Contexto);
+        Cuentas = new ServicioCuentas(
+            new RepositorioUsuariosFalso(),
+            new RepositorioCatalogosFalso(),
+            new RepositorioPreferenciasFalso(),
+            ConductoresRepositorio,
+            servicioBitacora,
+            unidad,
+            Contexto);
     }
 
     public RelojFalso Reloj { get; }
@@ -752,6 +921,30 @@ internal sealed class EscenarioDeConfiguracion
 
     public RepositorioBoletosFalso BoletosRepositorio { get; }
 
+    public RepositorioConductoresFalso ConductoresRepositorio { get; }
+
+    public RepositorioVehiculosFalso VehiculosRepositorio { get; }
+
+    public RepositorioTurnosFalso TurnosRepositorio { get; }
+
+    public RepositorioAveriasFalso AveriasRepositorio { get; }
+
+    public RepositorioLiquidacionesFalso LiquidacionesRepositorio { get; }
+
+    public RepositorioMovimientosFalso MovimientosRepositorio { get; }
+
+    public RepositorioCocheraFalso CocheraRepositorio { get; }
+
+    public RepositorioSancionesFalso SancionesRepositorio { get; }
+
+    public RepositorioAvisosFalso AvisosRepositorio { get; }
+
+    public RepositorioDispositivosFalso DispositivosRepositorio { get; }
+
+    public AlmacenDeFotosFalso Fotos { get; }
+
+    public EnviadorDeAvisosFalso EnviadorDeAvisos { get; }
+
     public Usuario Administradora { get; }
 
     public ServicioTarifas Tarifas { get; }
@@ -775,6 +968,8 @@ internal sealed class EscenarioDeConfiguracion
     public ServicioGestionDePasajes Gestion { get; }
 
     public ServicioCuadre Cuadre { get; }
+
+    public ServicioCuentas Cuentas { get; }
 
     public void CambiarActor(Usuario usuario)
     {

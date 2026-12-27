@@ -13,6 +13,7 @@ public partial class GestionDeUsuariosViewModel : ObservableObject
     private readonly ClienteApi _cliente;
     private readonly IDialogos _dialogos;
     private readonly INavegacion _navegacion;
+    private readonly TemaServicio _tema;
     private readonly SemaphoreSlim _turnoDeCarga = new(1, 1);
     private IReadOnlyList<DatosDeRol> _roles = [];
     private IReadOnlyList<DatosDeSede> _sedes = [];
@@ -33,11 +34,13 @@ public partial class GestionDeUsuariosViewModel : ObservableObject
     public GestionDeUsuariosViewModel(
         ClienteApi cliente,
         IDialogos dialogos,
-        INavegacion navegacion)
+        INavegacion navegacion,
+        TemaServicio tema)
     {
         _cliente = cliente ?? throw new ArgumentNullException(nameof(cliente));
         _dialogos = dialogos ?? throw new ArgumentNullException(nameof(dialogos));
         _navegacion = navegacion ?? throw new ArgumentNullException(nameof(navegacion));
+        _tema = tema ?? throw new ArgumentNullException(nameof(tema));
     }
 
     public ObservableCollection<CuentaEnLista> Cuentas { get; } = [];
@@ -156,6 +159,37 @@ public partial class GestionDeUsuariosViewModel : ObservableObject
         }
     }
 
+    /// <summary>Roles para «Editar cuenta»; carga los catálogos si todavía no se cargaron.</summary>
+    public async Task<IReadOnlyList<DatosDeRol>?> ObtenerRolesParaEditarAsync() =>
+        await AsegurarCatalogosAsync() ? _roles : null;
+
+    /// <summary>
+    /// IU-P10 editar cuenta. Devuelve null si se guardó (aviso verde «Cuenta ventas01 actualizada.»);
+    /// si no, el mensaje que el diálogo muestra sin cerrarse.
+    /// </summary>
+    public async Task<string?> GuardarCambiosDeCuentaAsync(CuentaEnLista cuenta, string nombre, DatosDeRol rol)
+    {
+        MensajeDeError = string.Empty;
+        MensajeDeExito = string.Empty;
+
+        var resultado = await _cliente.EditarCuentaAsync(cuenta.Id, nombre.Trim(), rol.Id);
+
+        if (resultado.Exito)
+        {
+            MensajeDeExito = $"Cuenta {cuenta.NombreUsuario} actualizada.";
+            await CargarAsync();
+            return null;
+        }
+
+        if (PuedeReintentarEnDialogo(resultado))
+        {
+            return string.Join(Environment.NewLine, ConvertirErrores(resultado).Values);
+        }
+
+        await ManejarErrorAsync(resultado);
+        return string.Empty;
+    }
+
     [RelayCommand]
     private async Task DesactivarAsync(CuentaEnLista? cuenta)
     {
@@ -165,10 +199,10 @@ public partial class GestionDeUsuariosViewModel : ObservableObject
         }
 
         var confirmado = await _dialogos.ConfirmarAsync(
-            "Desactivar cuenta",
-            $"¿Desactivar la cuenta {cuenta.NombreUsuario}? No podrá ingresar hasta que la reactiven.",
-            "Sí",
-            "No");
+            $"¿Desactivar la cuenta {cuenta.NombreUsuario}?",
+            "No podrá ingresar hasta que la reactiven.",
+            "Sí, desactivar",
+            "No, volver");
 
         if (!confirmado)
         {
@@ -278,6 +312,7 @@ public partial class GestionDeUsuariosViewModel : ObservableObject
     private async Task CerrarSesionAsync()
     {
         _cliente.CerrarSesion();
+        _tema.Aplicar(null);
         await _navegacion.IrAlInicioDeSesionAsync();
     }
 
@@ -340,6 +375,7 @@ public partial class GestionDeUsuariosViewModel : ObservableObject
         if (resultado.SesionExpirada)
         {
             _cliente.CerrarSesion();
+            _tema.Aplicar(null);
             MensajeDeError = "La sesión venció. Inicie sesión de nuevo.";
             await _navegacion.IrAlInicioDeSesionAsync();
             return;
@@ -357,12 +393,12 @@ public partial class GestionDeUsuariosViewModel : ObservableObject
 
         if (resultado.CodigoDeError == "CON-01")
         {
-            return "No hay conexión a internet, así que no se guardó nada. Revise el wifi de la agencia.";
+            return MensajesComunes.SinInternet;
         }
 
         if (resultado.CodigoDeError == "CON-02")
         {
-            return "El servidor no responde, así que no se guardó nada. Espere unos minutos y vuelva a intentarlo.";
+            return MensajesComunes.ServidorNoResponde;
         }
 
         if (resultado.Errores.Count > 0)
