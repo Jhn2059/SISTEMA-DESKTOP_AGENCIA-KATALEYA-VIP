@@ -177,14 +177,31 @@ public partial class ConfiguracionPage : ContentPage
 
         var confirmar = await Dialogo.ConfirmarAsync(
             $"¿Quitar el horario de las {horario.Texto}?",
-            "Ya no podrá elegirse en los pasajes nuevos, en ninguno de los dos sentidos. " +
-            "Los pasajes ya registrados para ese horario conservan su horario; " +
-            "si hace falta, modifíquelos desde su detalle.",
+            await modelo.AvisoDeQuitarHorarioAsync(horario),
             "Sí, quitar");
 
         if (confirmar)
         {
             await modelo.QuitarHorarioAsync(horario);
+        }
+    }
+
+    private async void AlQuitarDestino(object? remitente, TappedEventArgs argumentos)
+    {
+        if (argumentos.Parameter is not DestinoEnLista destino ||
+            BindingContext is not ConfiguracionViewModel modelo)
+        {
+            return;
+        }
+
+        var confirmar = await Dialogo.ConfirmarAsync(
+            $"¿Quitar {destino.Nombre} de la ruta?",
+            "Ya no podrá elegirse en los pasajes nuevos. Los pasajes ya registrados conservan su destino.",
+            "Sí, quitar");
+
+        if (confirmar)
+        {
+            await modelo.QuitarDestinoAsync(destino);
         }
     }
 
@@ -227,37 +244,8 @@ public partial class ConfiguracionPage : ContentPage
             (nombre, elegido) => modelo.Cuentas.GuardarCambiosDeCuentaAsync(cuenta, nombre, roles[elegido]));
     }
 
-    private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos)
-    {
-        switch (argumentos.Opcion)
-        {
-            case "configuracion":
-                return;
-            case "panel":
-                await _navegacion.IrAlPanelAsync();
-                return;
-            case "registrar-pasaje":
-                await _navegacion.IrARegistroDePasajeAsync();
-                return;
-            case "pasajes":
-                await _navegacion.IrAListaDePasajesAsync();
-                return;
-            case "cuadre-ventas":
-                await _navegacion.IrACuadreDeVentasAsync();
-                return;
-            case "registro-diferido":
-                await _navegacion.IrARegistroDiferidoAsync();
-                return;
-            case "bitacora":
-                await _navegacion.IrABitacoraAsync();
-                return;
-        }
-
-        await DisplayAlertAsync(
-            "Próximamente",
-            $"La pantalla «{argumentos.Opcion}» se implementará en la siguiente entrega.",
-            "Entendido");
-    }
+    private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos) =>
+        await _navegacion.IrAOpcionAsync(argumentos.Opcion);
 
     private void AlSolicitarMenuDeCuenta(object? remitente, EventArgs argumentos) =>
         _ = AbrirMenuDeCuentaAsync();

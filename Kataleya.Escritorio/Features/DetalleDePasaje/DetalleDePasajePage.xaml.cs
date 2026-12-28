@@ -54,64 +54,8 @@ public partial class DetalleDePasajePage : ContentPage
     private void AlternarLateral() =>
         Lateral.Alternar(Raiz);
 
-    private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos)
-    {
-        if (argumentos.Opcion == "pasajes")
-        {
-            await _navegacion.IrAListaDePasajesAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "panel")
-        {
-            await _navegacion.IrAlPanelAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "registrar-pasaje")
-        {
-            await _navegacion.IrARegistroDePasajeAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "cuadre-ventas")
-        {
-            await _navegacion.IrACuadreDeVentasAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "registro-diferido")
-        {
-            await _navegacion.IrARegistroDiferidoAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "bitacora" && _cliente.EsAdministrador)
-        {
-            await _navegacion.IrABitacoraAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "configuracion" && _cliente.EsAdministrador)
-        {
-            await _navegacion.IrAConfiguracionAsync();
-            return;
-        }
-
-        await DisplayAlertAsync(
-            "Próximamente",
-            $"La pantalla «{NombreDeOpcion(argumentos.Opcion)}» se implementará en la siguiente entrega.",
-            "Entendido");
-    }
-
-    private static string NombreDeOpcion(string opcion) => opcion switch
-    {
-        "cuadre-ventas" => "Cuadre de ventas",
-        "registro-diferido" => "Registro diferido",
-        "bitacora" => "Bitácora",
-        "configuracion" => "Configuración",
-        _ => opcion
-    };
+    private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos) =>
+        await _navegacion.IrAOpcionAsync(argumentos.Opcion);
 
     // IU-P05 anular (Penpot): diálogo de confirmación con el motivo obligatorio en el mismo diálogo.
     private async void AlTocarAnular(object? remitente, TappedEventArgs argumentos)
@@ -120,25 +64,33 @@ public partial class DetalleDePasajePage : ContentPage
             ? "Faltan menos de 3 horas: el adelanto queda retenido. Puede devolverlo solo como excepción, con su motivo."
             : null;
 
+        var devolver = false;
         var motivo = await Dialogo.ConfirmarConMotivoAsync(
             $"¿Anular el pasaje {_modelo.CodigoDelPasaje}?",
             "No se puede deshacer.",
             "Motivo de la anulación",
             "Sí, anular",
             "Escriba el motivo de la anulación.",
-            aviso);
+            aviso,
+            casilla: _modelo.CasillaDeExcepcion,
+            alMarcar: marcada => devolver = marcada);
 
         if (motivo is not null)
         {
-            await _modelo.AnularAsync(motivo);
+            await _modelo.AnularAsync(motivo, devolver);
         }
     }
 
     private async void AlTocarNoSePresento(object? remitente, TappedEventArgs argumentos)
     {
+        if (!_modelo.PuedeMarcarNoSePresento)
+        {
+            return;
+        }
+
         var confirmar = await Dialogo.ConfirmarAsync(
             "¿Marcar «No se presentó»?",
-            "El pasajero no se presentó a la salida. El pasaje no tendrá devolución.",
+            _modelo.MensajeDeNoSePresento,
             "Sí, marcar");
 
         if (confirmar)
@@ -147,26 +99,42 @@ public partial class DetalleDePasajePage : ContentPage
         }
     }
 
-    private async void AlGuardarCambios(object? remitente, EventArgs argumentos)
+    private void AlTocarIntegrante(object? remitente, TappedEventArgs argumentos)
     {
-        if (!_modelo.ValidarModificacion())
+        if (argumentos.Parameter is FilaDeIntegrante fila)
         {
-            return;
-        }
-
-        var confirmar = await Dialogo.ConfirmarAsync(
-            "¿Guardar los cambios del pasaje?",
-            "Se actualizarán los datos del pasaje.",
-            "Sí, guardar");
-
-        if (confirmar && _modelo.ConfirmarModificacionCommand.CanExecute(null))
-        {
-            await _modelo.ConfirmarModificacionCommand.ExecuteAsync(null);
+            _modelo.ElegirIntegrante(fila);
         }
     }
 
-    private void AlTocarModificar(object? remitente, TappedEventArgs argumentos) =>
-        _modelo.AbrirModificacion();
+    // Un grupo no se anula: se cancela. A destiempo, la agencia escribe cuánto devuelve.
+    private async void AlTocarCancelarGrupo(object? remitente, TappedEventArgs argumentos)
+    {
+        var monto = _modelo.CrearMontoADevolver();
+        var motivo = await Dialogo.ConfirmarConMotivoYMontoAsync(
+            $"¿Cancelar el grupo {_modelo.Grupo?.Codigo}?",
+            _modelo.MensajeDeCancelacion,
+            "Motivo de la cancelación",
+            "Sí, cancelar grupo",
+            "Escriba el motivo de la cancelación.",
+            monto is null ? null : "Faltan menos de 3 horas para la salida: indique cuánto se devuelve.",
+            monto);
+
+        if (motivo is not null)
+        {
+            await _modelo.CancelarGrupoAsync(motivo, monto?.Valor);
+        }
+    }
+
+    // IU-P03 modificar: los mismos dos pasos del registro, con los datos guardados.
+    private async void AlTocarModificar(object? remitente, TappedEventArgs argumentos)
+    {
+        if (_modelo is { PuedeModificar: true, Pasaje: { } pasaje } && _navegacion is Navegacion laptop)
+        {
+            _modelo.MensajeDeExito = string.Empty;
+            await laptop.IrAModificarPasajeAsync(pasaje, _modelo.EstadoTexto, mensaje => _modelo.MensajeDeExito = mensaje);
+        }
+    }
 
     private async void AlTocarModificarGrupo(object? remitente, TappedEventArgs argumentos) =>
         await _modelo.AbrirModificacionDelGrupoAsync();

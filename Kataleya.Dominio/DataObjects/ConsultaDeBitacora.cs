@@ -4,4 +4,6 @@ namespace Kataleya.Dominio.DataObjects;
 public sealed record ConsultaDeBitacora(
     DateOnly Desde,
     DateOnly Hasta,
-    int Pagina = 1);
+    int Pagina = 1,
+    int? UsuarioId = null,
+    long? PasajeId = null);

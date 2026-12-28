@@ -1,6 +1,7 @@
 using CommunityToolkit.Mvvm.ComponentModel;
 using Kataleya.Contratos;
 using Kataleya.Dominio.Enums;
+using Kataleya.Escritorio.Features.Comun;
 
 namespace Kataleya.Escritorio.Features.RegistroDePasaje;
 
@@ -27,11 +28,35 @@ public sealed record SolicitudDeDialogo(string Codigo, string Titulo, string Men
     public string TituloCompleto => $"[{Codigo}] {Titulo}";
 }
 
-public sealed class OpcionDeHora
+public sealed class OpcionDeHora : IOpcionDeLista
 {
-    public OpcionDeHora(TimeOnly hora) => Hora = hora;
+    public OpcionDeHora(TimeOnly hora, int? asientosLibres = null, bool yaSalio = false)
+    {
+        Hora = hora;
+        AsientosLibres = asientosLibres;
+        YaSalio = yaSalio;
+    }
 
     public TimeOnly Hora { get; }
+
+    /// <summary>Nulo cuando no se leyeron los horarios del día (sin conexión o registro diferido).</summary>
+    public int? AsientosLibres { get; }
+
+    public bool YaSalio { get; }
+
+    public bool SePuedeElegir => !YaSalio;
+
+    /// <summary>La segunda línea de la opción en el celular: el periodo y los asientos libres.</summary>
+    public string? Detalle => YaSalio
+        ? "Ya salió"
+        : AsientosLibres is int libres ? $"{Periodo} · {libres} {(libres == 1 ? "libre" : "libres")}" : Periodo;
+
+    /// <summary>Como se ve en la lista: «10:00 · 3 libres» o «06:00 · Ya salió» (RP-4 y RP-5).</summary>
+    public string TextoDeLaLista => YaSalio
+        ? $"{Texto} · Ya salió"
+        : AsientosLibres is int libres
+            ? $"{Texto} · {libres} {(libres == 1 ? "libre" : "libres")}"
+            : Texto;
 
     public string Texto => Hora.ToString("HH:mm");
 

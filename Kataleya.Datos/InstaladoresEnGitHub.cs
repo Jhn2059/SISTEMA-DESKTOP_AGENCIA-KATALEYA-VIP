@@ -10,12 +10,14 @@ public sealed class InstaladoresEnGitHub : IFuenteDeInstaladores
     private readonly HttpClient _http;
     private readonly string _repositorio;
     private readonly string _token;
+    private readonly string _direccion;
 
-    public InstaladoresEnGitHub(HttpClient http, string repositorio, string token)
+    public InstaladoresEnGitHub(HttpClient http, string repositorio, string token, string? direccion = null)
     {
         _http = http ?? throw new ArgumentNullException(nameof(http));
         _repositorio = repositorio?.Trim() ?? string.Empty;
         _token = token?.Trim() ?? string.Empty;
+        _direccion = string.IsNullOrWhiteSpace(direccion) ? "https://api.github.com" : direccion.Trim().TrimEnd('/');
     }
 
     public async Task<InstaladorDisponible?> ObtenerUltimaAsync(
@@ -28,7 +30,8 @@ public sealed class InstaladoresEnGitHub : IFuenteDeInstaladores
             : new InstaladorDisponible(info.Value.Numero, plataforma, info.Value.HuellaSha256);
     }
 
-    public async Task<byte[]> DescargarInstaladorAsync(
+    // El archivo pesa decenas de MB: se va pasando a la laptop o al celular sin cargarlo en la memoria.
+    public async Task<Stream> DescargarInstaladorAsync(
         string plataforma,
         CancellationToken cancelacion = default)
     {
@@ -36,12 +39,20 @@ public sealed class InstaladoresEnGitHub : IFuenteDeInstaladores
             ?? throw new InvalidOperationException($"No se encontró un instalador disponible para {plataforma}.");
 
         using var solicitud = CrearSolicitud(
-            $"https://api.github.com/repos/{_repositorio}/releases/assets/{info.AssetId}");
+            $"{_direccion}/repos/{_repositorio}/releases/assets/{info.AssetId}");
         solicitud.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/octet-stream"));
 
-        using var respuesta = await _http.SendAsync(solicitud, cancelacion);
-        respuesta.EnsureSuccessStatusCode();
-        return await respuesta.Content.ReadAsByteArrayAsync(cancelacion);
+        var respuesta = await _http.SendAsync(solicitud, HttpCompletionOption.ResponseHeadersRead, cancelacion);
+        try
+        {
+            respuesta.EnsureSuccessStatusCode();
+            return await respuesta.Content.ReadAsStreamAsync(cancelacion);
+        }
+        catch
+        {
+            respuesta.Dispose();
+            throw;
+        }
     }
 
     private async Task<(string Numero, long AssetId, string HuellaSha256)?> ObtenerReleaseYAssetAsync(
@@ -59,7 +70,7 @@ public sealed class InstaladoresEnGitHub : IFuenteDeInstaladores
             : ".exe";
 
         using var solicitud = CrearSolicitud(
-            $"https://api.github.com/repos/{_repositorio}/releases/latest");
+            $"{_direccion}/repos/{_repositorio}/releases/latest");
         solicitud.Headers.Accept.Add(new MediaTypeWithQualityHeaderValue("application/vnd.github+json"));
 
         using var respuesta = await _http.SendAsync(solicitud, cancelacion);

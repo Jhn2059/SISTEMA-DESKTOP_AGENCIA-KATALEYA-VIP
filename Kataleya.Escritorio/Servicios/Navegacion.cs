@@ -1,13 +1,21 @@
+using Kataleya.Contratos;
 using Kataleya.Escritorio.Components.Layout;
 using Kataleya.Escritorio.Features.Bitacora;
 using Kataleya.Escritorio.Features.Configuracion;
+using Kataleya.Escritorio.Features.CocheraYSanciones;
+using Kataleya.Escritorio.Features.Conductores;
 using Kataleya.Escritorio.Features.CuadreDeVentas;
 using Kataleya.Escritorio.Features.DetalleDePasaje;
 using Kataleya.Escritorio.Features.GestionDeUsuarios;
+using Kataleya.Escritorio.Features.IngresosYEgresos;
+using Kataleya.Escritorio.Features.Liquidacion;
 using Kataleya.Escritorio.Features.ListaDePasajes;
 using Kataleya.Escritorio.Features.PanelPrincipal;
 using Kataleya.Escritorio.Features.RegistroDePasaje;
 using Kataleya.Escritorio.Features.RegistroDiferido;
+using Kataleya.Escritorio.Features.SalidasDelDia;
+using Kataleya.Escritorio.Features.Seguridad;
+using Kataleya.Escritorio.Features.Turnos;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Kataleya.Escritorio.Servicios;
@@ -15,6 +23,10 @@ namespace Kataleya.Escritorio.Servicios;
 public sealed class Navegacion : INavegacion
 {
     private readonly IServiceProvider _servicios;
+
+    public bool AdmiteConductor => false;
+
+    public bool AdmiteSoporte => true;
 
     // Una sola navegación a la vez: con varios clics seguidos en el menú se encimaban las
     // animaciones de varias pantallas y el programa podía cerrarse.
@@ -70,6 +82,24 @@ public sealed class Navegacion : INavegacion
         await EntrarAsync(pagina);
     }
 
+    public Task IrAOpcionAsync(string opcion) => opcion switch
+    {
+        "panel" => IrAlPanelAsync(),
+        "registrar-pasaje" => IrARegistroDePasajeAsync(),
+        "pasajes" => IrAListaDePasajesAsync(),
+        "registro-diferido" => IrARegistroDiferidoAsync(),
+        "salidas-del-dia" => NavegarAsync<SalidasDelDiaPage>(),
+        "turnos" => NavegarAsync<TurnosPage>(),
+        "conductores" => NavegarAsync<ConductoresPage>(),
+        "cuadre-ventas" => IrACuadreDeVentasAsync(),
+        "liquidacion" => NavegarAsync<LiquidacionPage>(),
+        "ingresos-egresos" => NavegarAsync<IngresosYEgresosPage>(),
+        "cochera-sanciones" => NavegarAsync<CocheraYSancionesPage>(),
+        "bitacora" => IrABitacoraAsync(),
+        "configuracion" => IrAConfiguracionAsync(),
+        "seguridad" => NavegarAsync<SeguridadPage>(),
+        _ => throw new ArgumentOutOfRangeException(nameof(opcion), opcion, "Opción del menú desconocida.")
+    };
     public Task IrAlInicioDeSesionAsync() =>
         Shell.Current.Navigation.PopToRootAsync();
 
@@ -109,6 +139,15 @@ public sealed class Navegacion : INavegacion
         await Shell.Current.Navigation.PushAsync(pagina);
     }
 
+    /// <summary>Solo en la laptop: el celular modifica el pasaje en una hoja del detalle.</summary>
+    public async Task IrAModificarPasajeAsync(DatosDePasaje pasaje, string estadoTexto, Action<string>? alGuardar)
+    {
+        var pagina = _servicios.GetRequiredService<RegistroDePasajePage>();
+        pagina.PrepararModificacion(pasaje, estadoTexto, alGuardar);
+        Preparar(pagina);
+        await Shell.Current.Navigation.PushAsync(pagina);
+    }
+
     public async Task IrAModificarGrupoAsync(long grupoId, Action<string>? alGuardar)
     {
         var pagina = _servicios.GetRequiredService<RegistroDeGrupoPage>();
@@ -124,7 +163,9 @@ public sealed class Navegacion : INavegacion
     {
         var existente = Shell.Current.Navigation.NavigationStack
             .OfType<TPagina>()
-            .LastOrDefault();
+            // «Registrar pasaje» abre un registro nuevo, no el pasaje o grupo que se está modificando.
+            .LastOrDefault(abierta => abierta is not (
+                RegistroDePasajePage { EsModificacion: true } or RegistroDeGrupoPage { EsModificacion: true }));
 
         if (existente is not null)
         {

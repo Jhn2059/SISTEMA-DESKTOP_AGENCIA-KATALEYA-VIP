@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" ?>
+﻿<?xml version="1.0" encoding="UTF-8" ?>
 <ContentPage
     x:Class="Kataleya.Escritorio.Features.ListaDePasajes.ListaDePasajesPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
@@ -72,10 +72,11 @@
             VerticalOptions="Center" />
 
         <ScrollView
+            x:Name="Zona"
             Grid.Column="1"
             Grid.Row="1"
             VerticalScrollBarVisibility="Never">
-            <VerticalStackLayout Padding="24,22,24,16" Spacing="12">
+            <VerticalStackLayout x:Name="Contenido" Padding="24,22,24,16" Spacing="12">
 
                 <Grid ColumnDefinitions="Auto,*" ColumnSpacing="14">
                     <Label
@@ -293,6 +294,7 @@
                 </Border>
 
                 <Border
+                    x:Name="Tabla"
                     Margin="0,4,0,0"
                     HeightRequest="280"
                     BackgroundColor="{DynamicResource Superficie}"
@@ -397,7 +399,14 @@
                                                     FontSize="13"
                                                     MaximumWidthRequest="160"
                                                     LineBreakMode="TailTruncation"
-                                                    VerticalOptions="Center" />
+                                                    VerticalOptions="Center">
+                                                    <Label.Triggers>
+                                                        <!-- Con «+N» al lado, el nombre cede el ancho de la ficha. -->
+                                                        <DataTrigger TargetType="Label" Binding="{Binding MostrarIntegrantes}" Value="True">
+                                                            <Setter Property="MaximumWidthRequest" Value="118" />
+                                                        </DataTrigger>
+                                                    </Label.Triggers>
+                                                </Label>
                                                 <Border
                                                     IsVisible="{Binding MostrarIntegrantes}"
                                                     HeightRequest="22"
@@ -614,6 +623,9 @@
 
                 <HorizontalStackLayout Spacing="10">
                     <!-- Botones del diseño IU-P04: 40 px, con icono. -->
+                    <Button Text="Anterior" HeightRequest="40" FontFamily="InterSemiBold" FontSize="14" Padding="16,0" CornerRadius="8" BorderWidth="1" BorderColor="{DynamicResource BordeControl}" BackgroundColor="{DynamicResource Superficie}" TextColor="{DynamicResource Texto}" Command="{Binding AnteriorCommand}" IsEnabled="{Binding HayAnterior}" IsVisible="{Binding HayPaginas}" />
+                    <Button Text="Siguiente" HeightRequest="40" FontFamily="InterSemiBold" FontSize="14" Padding="16,0" CornerRadius="8" BorderWidth="1" BorderColor="{DynamicResource BordeControl}" BackgroundColor="{DynamicResource Superficie}" TextColor="{DynamicResource Texto}" Command="{Binding SiguienteCommand}" IsEnabled="{Binding HaySiguiente}" IsVisible="{Binding HayPaginas}" />
+                    <Label Text="{Binding TextoDePagina}" FontSize="13" TextColor="{DynamicResource TextoSuave}" VerticalOptions="Center" Margin="0,0,16,0" IsVisible="{Binding HayPaginas}" />
                     <Button
                         Text="Abrir detalle"
                         ImageSource="{AppThemeBinding Light=icono_documento_claro.png, Dark=icono_documento_oscuro.png}"
@@ -657,7 +669,7 @@
                         TextColor="{DynamicResource TextoSuave}" />
                 </HorizontalStackLayout>
 
-                <HorizontalStackLayout Spacing="8" IsVisible="{Binding HayBoletosPorImprimir}">
+                <HorizontalStackLayout x:Name="NotaDeImpresion" Spacing="8" IsVisible="{Binding HayBoletosPorImprimir}">
                     <Path
                         Data="{StaticResource IconoImpresora}"
                         WidthRequest="16"

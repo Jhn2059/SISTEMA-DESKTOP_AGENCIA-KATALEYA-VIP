@@ -42,6 +42,12 @@
                     TextColor="{DynamicResource Texto}"
                     Margin="0,0,0,5" />
 
+                <Label
+                    Text="Ingrese con su usuario y su contraseña."
+                    FontSize="14"
+                    TextColor="{DynamicResource TextoSuave}"
+                    Margin="0,0,0,14" />
+
                 <Border
                     HeightRequest="71"
                     Padding="12,10"
@@ -71,6 +77,8 @@
                             LineBreakMode="WordWrap" />
                     </Grid>
                 </Border>
+
+                <common:Aviso Tono="Azul" Icono="IconoReloj" Texto="{Binding MensajeInformativo}" />
 
                 <common:CampoDeTexto
                     x:Name="CampoUsuario"

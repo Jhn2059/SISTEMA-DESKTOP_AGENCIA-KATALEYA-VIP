@@ -283,7 +283,13 @@
                 </Grid>
             </Border>
 
-            <HorizontalStackLayout Grid.Row="6" Spacing="6">
+            <HorizontalStackLayout Grid.Row="6" Spacing="10" HorizontalOptions="End" IsVisible="{Binding HayPaginas}">
+                <Label Text="{Binding TextoDePagina}" FontSize="13" TextColor="{DynamicResource TextoSuave}" VerticalOptions="Center" />
+                <Button Text="Anterior" HeightRequest="36" FontFamily="InterSemiBold" FontSize="13" Padding="14,0" CornerRadius="8" BorderWidth="1" BorderColor="{DynamicResource BordeControl}" BackgroundColor="{DynamicResource Superficie}" TextColor="{DynamicResource Texto}" Command="{Binding AnteriorCommand}" IsEnabled="{Binding HayAnterior}" />
+                <Button Text="Siguiente" HeightRequest="36" FontFamily="InterSemiBold" FontSize="13" Padding="14,0" CornerRadius="8" BorderWidth="1" BorderColor="{DynamicResource BordeControl}" BackgroundColor="{DynamicResource Superficie}" TextColor="{DynamicResource Texto}" Command="{Binding SiguienteCommand}" IsEnabled="{Binding HaySiguiente}" />
+            </HorizontalStackLayout>
+
+            <HorizontalStackLayout Grid.Row="6" Spacing="6" HorizontalOptions="Start" VerticalOptions="Center">
                 <Path
                     Data="{StaticResource IconoCandado}"
                     WidthRequest="16"

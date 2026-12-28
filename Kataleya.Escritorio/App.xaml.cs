@@ -28,6 +28,7 @@ public partial class App : Application
         // Punto 47: los registros diferidos escritos sin conexión se envían al volver el internet
         // o cuando inicia sesión un Administrador.
         servicios.GetRequiredService<EnvioDeDiferidos>().Iniciar();
+        servicios.GetRequiredService<VigilanteDeSesion>().Iniciar(Dispatcher);
         _shell = servicios.GetRequiredService<AppShell>();
     }
 
@@ -51,6 +52,22 @@ public partial class App : Application
                 nativa.AppWindow.Presenter is Microsoft.UI.Windowing.OverlappedPresenter presentador)
             {
                 presentador.Maximize();
+            }
+        };
+
+        // CDU-15 A11: cada clic o tecla cuenta como uso, aunque otro control ya lo haya atendido.
+        ventana.Created += (_, _) =>
+        {
+            if (ventana.Handler?.PlatformView is Microsoft.UI.Xaml.Window { Content: { } contenido })
+            {
+                contenido.AddHandler(
+                    Microsoft.UI.Xaml.UIElement.PointerPressedEvent,
+                    new Microsoft.UI.Xaml.Input.PointerEventHandler((_, _) => VigilanteDeSesion.Actual?.AnotarUso()),
+                    handledEventsToo: true);
+                contenido.AddHandler(
+                    Microsoft.UI.Xaml.UIElement.KeyDownEvent,
+                    new Microsoft.UI.Xaml.Input.KeyEventHandler((_, _) => VigilanteDeSesion.Actual?.AnotarUso()),
+                    handledEventsToo: true);
             }
         };
 #endif

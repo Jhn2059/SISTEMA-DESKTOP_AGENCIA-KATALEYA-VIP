@@ -8,176 +8,111 @@ using Microsoft.Maui.Controls.Shapes;
 namespace Kataleya.Movil.Components;
 
 /// <summary>
-/// Barra superior del celular (IU-P02, Figura 94): el usuario, el rol y la sede, que abren el
-/// menú de la cuenta, y el interruptor del tema (claro / oscuro).
+/// Barra superior del celular (punto 85): el título de la pantalla y, a la derecha, el botón de la
+/// cuenta. Las pantallas de «Más opciones», el detalle y los segundos pasos llevan la flecha de volver.
 /// </summary>
 public sealed class BarraSuperiorMovil : ContentView
 {
-    private readonly Label _nombre = new() { FontFamily = "InterSemiBold", FontSize = 15, LineBreakMode = LineBreakMode.TailTruncation };
-    private readonly Label _rol = new() { FontSize = 12 };
-    private readonly Label _sede = new() { FontSize = 12 };
-    private readonly Border _botonClaro;
-    private readonly Border _botonOscuro;
+    public static readonly BindableProperty TituloProperty = BindableProperty.Create(
+        nameof(Titulo), typeof(string), typeof(BarraSuperiorMovil), string.Empty,
+        propertyChanged: (barra, _, valor) => ((BarraSuperiorMovil)barra)._titulo.Text = (string?)valor);
+
+    public static readonly BindableProperty SubtituloProperty = BindableProperty.Create(
+        nameof(Subtitulo), typeof(string), typeof(BarraSuperiorMovil), string.Empty,
+        propertyChanged: (barra, _, valor) =>
+        {
+            var texto = ((BarraSuperiorMovil)barra)._subtitulo;
+            texto.Text = (string?)valor;
+            texto.IsVisible = !string.IsNullOrEmpty(texto.Text);
+        });
+
+    public static readonly BindableProperty ConVolverProperty = BindableProperty.Create(
+        nameof(ConVolver), typeof(bool), typeof(BarraSuperiorMovil), false,
+        propertyChanged: (barra, _, valor) =>
+        {
+            var superior = (BarraSuperiorMovil)barra;
+            superior._volver.IsVisible = (bool)valor;
+            superior._cuenta.IsVisible = !(bool)valor;
+        });
+
+    private readonly Label _titulo = new() { FontFamily = "InterSemiBold", FontSize = 18, LineBreakMode = LineBreakMode.TailTruncation };
+    private readonly Label _subtitulo = new() { FontSize = 12, IsVisible = false };
+    private readonly Grid _volver;
+    private readonly Border _cuenta;
 
     public BarraSuperiorMovil()
     {
-        Loaded += AlCargar;
-        Unloaded += AlDescargar;
-        _rol.SetDynamicResource(Label.TextColorProperty, "TextoSuave");
-        _sede.SetDynamicResource(Label.TextColorProperty, "TextoSuave");
-        _nombre.SetDynamicResource(Label.TextColorProperty, "Texto");
+        _titulo.SetDynamicResource(Label.TextColorProperty, "Texto");
+        _subtitulo.SetDynamicResource(Label.TextColorProperty, "TextoSuave");
 
-        var avatar = new Border
+        _volver = new Grid
         {
-            WidthRequest = 36,
-            HeightRequest = 36,
-            StrokeThickness = 0,
-            StrokeShape = new RoundRectangle { CornerRadius = 18 },
-            VerticalOptions = LayoutOptions.Center,
-            Content = Icono("IconoPersona", "Texto", 20)
+            WidthRequest = 40,
+            HeightRequest = 48,
+            Margin = new Thickness(-8, 0, 0, 0),
+            BackgroundColor = Colors.Transparent,
+            IsVisible = false,
+            Children = { Icono("IconoChevronIzquierda", "Texto", 18) }
         };
-        avatar.SetDynamicResource(VisualElement.BackgroundColorProperty, "SuperficieActiva");
-
-        var textos = new VerticalStackLayout { Spacing = 0, VerticalOptions = LayoutOptions.Center };
-        textos.Children.Add(_nombre);
-        textos.Children.Add(_rol);
-        textos.Children.Add(_sede);
-
-        var cuenta = new HorizontalStackLayout
+        SemanticProperties.SetDescription(_volver, "Volver");
+        var tocarVolver = new TapGestureRecognizer();
+        tocarVolver.Tapped += async (_, _) =>
         {
-            Spacing = 10,
-            VerticalOptions = LayoutOptions.Center,
-            Children = { avatar, textos, Icono("IconoChevron", "TextoSuave", 18) }
+            if (Volver is not null)
+            {
+                Volver.Invoke(this, EventArgs.Empty);
+                return;
+            }
+
+            await ServiciosMovil.Obtener<INavegacion>().VolverAsync();
         };
-        SemanticProperties.SetDescription(cuenta, "Menú de la cuenta");
+        _volver.GestureRecognizers.Add(tocarVolver);
+
+        _cuenta = Avatar(40, 20);
+        SemanticProperties.SetDescription(_cuenta, "Cuenta");
         var tocarCuenta = new TapGestureRecognizer();
-        tocarCuenta.Tapped += async (_, _) => await AbrirMenuDeCuentaAsync();
-        cuenta.GestureRecognizers.Add(tocarCuenta);
-
-        _botonClaro = BotonDeTema("IconoSol", Tema.Claro, "Tema claro");
-        _botonOscuro = BotonDeTema("IconoLuna", Tema.Oscuro, "Tema oscuro");
-        var interruptor = new Border
-        {
-            Padding = 4,
-            StrokeThickness = 0,
-            StrokeShape = new RoundRectangle { CornerRadius = 20 },
-            VerticalOptions = LayoutOptions.Center,
-            Content = new HorizontalStackLayout { Spacing = 2, Children = { _botonClaro, _botonOscuro } }
-        };
-        interruptor.SetDynamicResource(VisualElement.BackgroundColorProperty, "SuperficieActiva");
+        tocarCuenta.Tapped += async (_, _) => await AbrirCuentaAsync();
+        _cuenta.GestureRecognizers.Add(tocarCuenta);
 
         var fila = new Grid
         {
-            Padding = new Thickness(12, 8),
-            ColumnDefinitions = { new(GridLength.Star), new(GridLength.Auto) },
+            Padding = new Thickness(16, 0),
+            ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto) },
             HeightRequest = 64
         };
         fila.SetDynamicResource(VisualElement.BackgroundColorProperty, "Superficie");
-        fila.Add(cuenta, 0);
-        fila.Add(interruptor, 1);
+        fila.Add(_volver, 0);
+        fila.Add(new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Children = { _titulo, _subtitulo } }, 1);
+        fila.Add(_cuenta, 2);
 
         var linea = new BoxView { HeightRequest = 1, VerticalOptions = LayoutOptions.End };
         linea.SetDynamicResource(BoxView.ColorProperty, "Borde");
-
         Content = new Grid { Children = { fila, linea } };
     }
 
-    protected override void OnParentSet()
+    /// <summary>Lo que hace la flecha; sin manejador, vuelve a la pantalla anterior.</summary>
+    public event EventHandler? Volver;
+
+    public string? Titulo
     {
-        base.OnParentSet();
-        if (Parent is null || ServiciosMovil.Proveedor is null)
-        {
-            return;
-        }
-
-        var cliente = ServiciosMovil.Obtener<ClienteApi>();
-        var cuenta = cliente.CuentaActual;
-        _nombre.Text = cuenta?.NombreUsuario ?? string.Empty;
-        _rol.Text = cuenta?.Rol ?? string.Empty;
-        _sede.Text = string.IsNullOrWhiteSpace(cuenta?.Sede) ? string.Empty : $"Sede: {cuenta.Sede}";
-
-        PintarInterruptor();
+        get => (string?)GetValue(TituloProperty);
+        set => SetValue(TituloProperty, value);
     }
 
-    // Solo escucha el cambio de tema mientras su pantalla está abierta: antes quedaba suscrita
-    // para siempre al servicio del tema y cada pantalla cerrada seguía viva en la memoria, por lo
-    // que el celular se volvía más lento al cambiar de tema y de pantalla.
-    private void AlCargar(object? remitente, EventArgs argumentos)
+    public string? Subtitulo
     {
-        if (ServiciosMovil.Proveedor is null)
-        {
-            return;
-        }
-
-        var tema = ServiciosMovil.Obtener<TemaServicio>();
-        tema.TemaCambiado -= AlCambiarTema;
-        tema.TemaCambiado += AlCambiarTema;
-        PintarInterruptor();
+        get => (string?)GetValue(SubtituloProperty);
+        set => SetValue(SubtituloProperty, value);
     }
 
-    private void AlDescargar(object? remitente, EventArgs argumentos)
+    public bool ConVolver
     {
-        if (ServiciosMovil.Proveedor is not null)
-        {
-            ServiciosMovil.Obtener<TemaServicio>().TemaCambiado -= AlCambiarTema;
-        }
+        get => (bool)GetValue(ConVolverProperty);
+        set => SetValue(ConVolverProperty, value);
     }
 
-    private void AlCambiarTema(object? remitente, EventArgs argumentos) => PintarInterruptor();
-
-    // El botón activo va en azul; si la cuenta no eligió tema, se marca el de Android.
-    private void PintarInterruptor()
-    {
-        var oscuro = Application.Current?.RequestedTheme == AppTheme.Dark;
-        Pintar(_botonClaro, !oscuro);
-        Pintar(_botonOscuro, oscuro);
-    }
-
-    private static void Pintar(Border boton, bool activo)
-    {
-        if (activo)
-        {
-            boton.SetDynamicResource(VisualElement.BackgroundColorProperty, "BotonPrimario");
-        }
-        else
-        {
-            boton.BackgroundColor = Colors.Transparent;
-        }
-
-        if (boton.Content is Microsoft.Maui.Controls.Shapes.Path icono)
-        {
-            icono.SetDynamicResource(Shape.StrokeProperty, activo ? "BotonPrimarioTexto" : "TextoSuave");
-        }
-    }
-
-    private Border BotonDeTema(string icono, Tema tema, string descripcion)
-    {
-        var boton = new Border
-        {
-            WidthRequest = 40,
-            HeightRequest = 32,
-            StrokeThickness = 0,
-            StrokeShape = new RoundRectangle { CornerRadius = 16 },
-            Content = Icono(icono, "TextoSuave", 18)
-        };
-        SemanticProperties.SetDescription(boton, descripcion);
-        var toque = new TapGestureRecognizer();
-        toque.Tapped += async (_, _) =>
-        {
-            if (Pagina() is { } pagina)
-            {
-                await MenuDeCuenta.CambiarTemaAsync(
-                    pagina,
-                    ServiciosMovil.Obtener<ClienteApi>(),
-                    ServiciosMovil.Obtener<TemaServicio>(),
-                    tema);
-            }
-        };
-        boton.GestureRecognizers.Add(toque);
-        return boton;
-    }
-
-    private async Task AbrirMenuDeCuentaAsync()
+    /// <summary>La hoja de la cuenta: quién es, el tema, «Acerca del sistema» y «Cerrar sesión».</summary>
+    private async Task AbrirCuentaAsync()
     {
         if (Pagina() is not { } pagina)
         {
@@ -185,61 +120,131 @@ public sealed class BarraSuperiorMovil : ContentView
         }
 
         var cuenta = ServiciosMovil.Obtener<ClienteApi>().CuentaActual;
-        var nombre = new Label { Text = cuenta?.NombreUsuario, FontFamily = "InterSemiBold", FontSize = 17 };
+        var nombre = new Label { Text = cuenta?.NombreUsuario, FontFamily = "InterSemiBold", FontSize = 15 };
         nombre.SetDynamicResource(Label.TextColorProperty, "Texto");
-        var detalle = new Label { Text = $"{cuenta?.Rol} · Sede: {cuenta?.Sede}", FontSize = 13 };
+        var detalle = new Label { Text = $"{cuenta?.Rol} · Sede: {cuenta?.Sede}", FontSize = 12 };
         detalle.SetDynamicResource(Label.TextColorProperty, "TextoSuave");
-        var avatar = new Border
+        var encabezado = new VerticalStackLayout
         {
-            WidthRequest = 44,
-            HeightRequest = 44,
-            StrokeThickness = 0,
-            StrokeShape = new RoundRectangle { CornerRadius = 22 },
-            Content = Icono("IconoPersona", "Texto", 22)
-        };
-        avatar.SetDynamicResource(VisualElement.BackgroundColorProperty, "SuperficieActiva");
-        var encabezado = new HorizontalStackLayout
-        {
-            Spacing = 12,
-            Margin = new Thickness(0, 0, 0, 14),
-            Children = { avatar, new VerticalStackLayout { Spacing = 2, VerticalOptions = LayoutOptions.Center, Children = { nombre, detalle } } }
+            Spacing = 16,
+            Children =
+            {
+                new HorizontalStackLayout
+                {
+                    Spacing = 12,
+                    Children = { Avatar(44, 22), new VerticalStackLayout { VerticalOptions = LayoutOptions.Center, Children = { nombre, detalle } } }
+                },
+                Linea(),
+                CrearFilaDelTema(pagina),
+                Linea()
+            }
         };
 
-        var opcion = await HojaInferior.MostrarAsync(
-            pagina,
-            null,
-            [
-                new OpcionDeHoja("acerca", "Acerca del sistema", "IconoInfo"),
-                new OpcionDeHoja("salir", "Cerrar sesión", "IconoSalir")
-            ],
-            encabezado);
-
-        if (opcion == "acerca")
+        switch (await HojaInferior.MostrarAsync(
+                    pagina,
+                    null,
+                    [new("acerca", "Acerca del sistema", "IconoInfo"), new("salir", "Cerrar sesión", "IconoSalir")],
+                    encabezado))
         {
-            await HojaInferior.MostrarContenidoAsync(pagina, AcercaDelSistema.Crear());
-        }
-        else if (opcion == "salir")
-        {
-            await CerrarSesionAsync();
+            case "acerca":
+                await HojaInferior.MostrarContenidoAsync(pagina, AcercaDelSistema.Crear());
+                break;
+            case "salir" when await Dialogo.ConfirmarCierreDeSesionAsync():
+                ServiciosMovil.Obtener<ClienteApi>().CerrarSesion();
+                ServiciosMovil.Obtener<TemaServicio>().Aplicar(null);
+                await ServiciosMovil.Obtener<INavegacion>().IrAlInicioDeSesionAsync();
+                break;
         }
     }
 
-    private static async Task CerrarSesionAsync()
+    private static View CrearFilaDelTema(ContentPage pagina)
     {
-        var confirmar = await Dialogo.ConfirmarAsync(
-            "Cerrar sesión",
-            "¿Desea cerrar la sesión actual?",
-            "Cerrar sesión",
-            "Cancelar");
-
-        if (!confirmar)
+        var titulo = new Label { Text = "Tema", FontSize = 15, VerticalOptions = LayoutOptions.Center };
+        titulo.SetDynamicResource(Label.TextColorProperty, "Texto");
+        var opciones = new HorizontalStackLayout();
+        var marco = new Border
         {
-            return;
+            Padding = 4,
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = 10 },
+            Content = opciones
+        };
+        marco.SetDynamicResource(VisualElement.BackgroundColorProperty, "SuperficieActiva");
+
+        void Pintar()
+        {
+            var oscuro = Application.Current?.RequestedTheme == AppTheme.Dark;
+            opciones.Clear();
+            opciones.Add(Crear("Claro", "IconoSol", Tema.Claro, !oscuro));
+            opciones.Add(Crear("Oscuro", "IconoLuna", Tema.Oscuro, oscuro));
         }
 
-        ServiciosMovil.Obtener<ClienteApi>().CerrarSesion();
-        ServiciosMovil.Obtener<TemaServicio>().Aplicar(null);
-        await ServiciosMovil.Obtener<INavegacion>().IrAlInicioDeSesionAsync();
+        View Crear(string texto, string icono, Tema tema, bool activo)
+        {
+            var color = activo ? "BotonPrimarioTexto" : "TextoSuave";
+            var etiqueta = new Label { Text = texto, FontFamily = "InterSemiBold", FontSize = 13, VerticalOptions = LayoutOptions.Center };
+            etiqueta.SetDynamicResource(Label.TextColorProperty, color);
+            var boton = new Border
+            {
+                HeightRequest = 32,
+                Padding = new Thickness(10, 0),
+                StrokeThickness = 0,
+                StrokeShape = new RoundRectangle { CornerRadius = 8 },
+                Content = new HorizontalStackLayout { Spacing = 6, Children = { Icono(icono, color, 16), etiqueta } }
+            };
+            if (activo)
+            {
+                boton.SetDynamicResource(VisualElement.BackgroundColorProperty, "BotonPrimario");
+            }
+            else
+            {
+                boton.BackgroundColor = Colors.Transparent;
+            }
+
+            SemanticProperties.SetDescription(boton, $"Tema {texto.ToLowerInvariant()}");
+            var toque = new TapGestureRecognizer();
+            toque.Tapped += async (_, _) =>
+            {
+                var cambio = MenuDeCuenta.CambiarTemaAsync(
+                    pagina,
+                    ServiciosMovil.Obtener<ClienteApi>(),
+                    ServiciosMovil.Obtener<TemaServicio>(),
+                    tema);
+                Pintar();
+                await cambio;
+            };
+            boton.GestureRecognizers.Add(toque);
+            return boton;
+        }
+
+        Pintar();
+        var fila = new Grid { ColumnDefinitions = { new(20), new(GridLength.Star), new(GridLength.Auto) }, ColumnSpacing = 12 };
+        fila.Add(Icono("IconoTema", "Texto", 20), 0);
+        fila.Add(titulo, 1);
+        fila.Add(marco, 2);
+        return fila;
+    }
+
+    private static BoxView Linea()
+    {
+        var linea = new BoxView { HeightRequest = 1 };
+        linea.SetDynamicResource(BoxView.ColorProperty, "Borde");
+        return linea;
+    }
+
+    private static Border Avatar(double tamano, double icono)
+    {
+        var avatar = new Border
+        {
+            WidthRequest = tamano,
+            HeightRequest = tamano,
+            StrokeThickness = 0,
+            StrokeShape = new RoundRectangle { CornerRadius = tamano / 2 },
+            VerticalOptions = LayoutOptions.Center,
+            Content = Icono("IconoPersona", "TextoSuave", icono)
+        };
+        avatar.SetDynamicResource(VisualElement.BackgroundColorProperty, "SuperficieActiva");
+        return avatar;
     }
 
     private ContentPage? Pagina()

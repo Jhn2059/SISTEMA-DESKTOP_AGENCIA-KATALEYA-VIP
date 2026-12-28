@@ -1,5 +1,6 @@
 ﻿using Kataleya.Escritorio.Servicios;
 using Kataleya.Movil.Features.Bitacora;
+using Kataleya.Movil.Features.Conductor;
 using Kataleya.Movil.Features.Configuracion;
 using Kataleya.Movil.Features.CuadreDeVentas;
 using Kataleya.Movil.Features.DetalleDePasaje;
@@ -7,6 +8,7 @@ using Kataleya.Movil.Features.ListaDePasajes;
 using Kataleya.Movil.Features.PanelPrincipal;
 using Kataleya.Movil.Features.RegistroDePasaje;
 using Kataleya.Movil.Features.RegistroDiferido;
+using Kataleya.Movil.Features.Salidas;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Kataleya.Movil.Servicios;
@@ -27,6 +29,29 @@ public sealed class NavegacionMovil : INavegacion
     private static INavigation Pila => Shell.Current.Navigation;
 
     private static AppShell Contenedor => (AppShell)Shell.Current;
+
+    public bool AdmiteConductor => true;
+
+    public bool AdmiteSoporte => false;
+
+    public Task IrAOpcionAsync(string opcion) => opcion switch
+    {
+        "inicio-conductor" => IrAPrincipalAsync<InicioDelConductorPage>(),
+        "mis-salidas" => IrAPrincipalAsync<MisSalidasPage>(),
+        "registrar-pasaje" => IrARegistroDePasajeAsync(),
+        "pasajes" => IrAListaDePasajesAsync(),
+        "registro-diferido" => IrARegistroDiferidoAsync(),
+        "salidas-del-dia" => IrAPrincipalAsync<SalidasDelDiaPage>(),
+        "turnos" => IrAPrincipalAsync<TurnosPage>(),
+        "conductores" => IrAPrincipalAsync<ConductoresPage>(),
+        "cuadre-ventas" => IrACuadreDeVentasAsync(),
+        "liquidacion" => IrAPrincipalAsync<LiquidacionPage>(),
+        "ingresos-egresos" => IrAPrincipalAsync<IngresosYEgresosPage>(),
+        "cochera-sanciones" => IrAPrincipalAsync<CocheraYSancionesPage>(),
+        "bitacora" => IrABitacoraAsync(),
+        "configuracion" => IrAConfiguracionAsync(),
+        _ => IrAlPanelAsync()
+    };
 
     public Task IrAlPanelAsync() => IrAPrincipalAsync<PanelPrincipalPage>();
 
@@ -63,8 +88,11 @@ public sealed class NavegacionMovil : INavegacion
         await Pila.PushAsync(pagina);
     }
 
+    // Desde una pantalla de «Más opciones» no hay otra debajo: se vuelve al inicio del Administrador.
     public Task VolverAsync() =>
-        Pila.NavigationStack.Count > 1 ? Pila.PopAsync() : Task.CompletedTask;
+        Pila.NavigationStack.Count > 1
+            ? Pila.PopAsync()
+            : ServiciosMovil.Obtener<Kataleya.Cliente.ClienteApi>().EsAdministrador ? IrAlPanelAsync() : Task.CompletedTask;
 
     public Task CerrarModalAsync() =>
         Pila.ModalStack.Count > 0 ? Pila.PopModalAsync() : Task.CompletedTask;

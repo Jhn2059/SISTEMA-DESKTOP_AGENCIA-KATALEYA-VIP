@@ -4,6 +4,7 @@
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:components="clr-namespace:Kataleya.Escritorio.Components.Layout"
+    xmlns:common="clr-namespace:Kataleya.Escritorio.Components.Common"
     xmlns:gestion="clr-namespace:Kataleya.Escritorio.Features.GestionDeUsuarios"
     xmlns:ui="clr-namespace:Kataleya.Escritorio.UIHelpers.Behaviors"
     xmlns:vm="clr-namespace:Kataleya.Escritorio.Features.Configuracion"
@@ -175,7 +176,7 @@
 
             <Grid Grid.Row="2" IsVisible="{Binding EsPestanaTarifas}">
                 <ScrollView VerticalScrollBarVisibility="Default">
-                    <Grid ColumnDefinitions="660*,16,410*" RowDefinitions="Auto" Padding="0,0,0,10">
+                    <Grid ColumnDefinitions="660*,16,410*" RowDefinitions="Auto,Auto" Padding="0,0,0,10">
                         <VerticalStackLayout Spacing="16">
                             <Border
                                  Padding="20,16"
@@ -503,7 +504,46 @@
                         </VerticalStackLayout>
 
                         <Border
-                            Grid.Column="2"
+                            Grid.Row="1"
+                            Margin="0,12,0,0"
+                            Padding="20,16"
+                            VerticalOptions="Start"
+                            BackgroundColor="{DynamicResource Superficie}"
+                            Stroke="{DynamicResource Borde}"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 10">
+                            <VerticalStackLayout Spacing="14">
+                                <HorizontalStackLayout Spacing="10">
+                                    <Path Data="{StaticResource IconoBilletera}" WidthRequest="24" HeightRequest="24" Stroke="{DynamicResource Texto}" />
+                                    <Label Text="Salidas, cochera y sanciones" FontFamily="InterSemiBold" FontSize="16" TextColor="{DynamicResource Texto}" VerticalOptions="Center" />
+                                </HorizontalStackLayout>
+                                <FlexLayout Wrap="Wrap" Direction="Row" AlignItems="Start" JustifyContent="Start" BindableLayout.ItemsSource="{Binding MontosDeSalidas}">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:ParametroEditable">
+                                            <VerticalStackLayout FlexLayout.Basis="50%" Spacing="6" Padding="0,0,14,10">
+                                                <Label Text="{Binding Etiqueta}" Style="{StaticResource EtiquetaDeCampo}" />
+                                                <Border HeightRequest="36" Padding="10,0" BackgroundColor="{DynamicResource Superficie}" Stroke="{DynamicResource BordeControl}" StrokeThickness="1" StrokeShape="RoundRectangle 6">
+                                                    <Border.Triggers>
+                                                        <DataTrigger TargetType="Border" Binding="{Binding Error, Converter={StaticResource TextoNoVacio}}" Value="True">
+                                                            <Setter Property="Stroke" Value="{DynamicResource Peligro}" />
+                                                        </DataTrigger>
+                                                    </Border.Triggers>
+                                                    <Entry Text="{Binding Valor}" HeightRequest="34" MaxLength="10" SemanticProperties.Description="{Binding Etiqueta}" />
+                                                </Border>
+                                                <Label Text="{Binding Error}" Style="{StaticResource TextoDeError}" LineBreakMode="WordWrap" IsVisible="{Binding Error, Converter={StaticResource TextoNoVacio}}" />
+                                            </VerticalStackLayout>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </FlexLayout>
+                                <Grid ColumnDefinitions="*,Auto" ColumnSpacing="12">
+                                    <Label Text="Valen para lo que se registre desde ahora; lo ya cobrado no cambia." FontSize="12" TextColor="{DynamicResource TextoSuave}" VerticalOptions="Center" />
+                                    <common:BotonConIcono Grid.Column="1" Texto="Guardar cambios" Icono="IconoCheck" Principal="True" Comando="{Binding GuardarMontosCommand}" />
+                                </Grid>
+                            </VerticalStackLayout>
+                        </Border>
+
+                        <VerticalStackLayout Grid.Column="2" Grid.RowSpan="2" Spacing="12">
+                        <Border
                             Padding="20,14"
                             VerticalOptions="Start"
                             BackgroundColor="{DynamicResource Superficie}"
@@ -603,6 +643,57 @@
                                 </Grid>
                             </Grid>
                         </Border>
+
+                        <Border
+                            Padding="20,16"
+                            VerticalOptions="Start"
+                            BackgroundColor="{DynamicResource Superficie}"
+                            Stroke="{DynamicResource Borde}"
+                            StrokeThickness="1"
+                            StrokeShape="RoundRectangle 10">
+                            <VerticalStackLayout Spacing="10">
+                                <HorizontalStackLayout Spacing="10">
+                                    <Path Data="{StaticResource IconoRuta}" WidthRequest="24" HeightRequest="24" Stroke="{DynamicResource Texto}" />
+                                    <Label Text="Destinos y paradas" FontFamily="InterSemiBold" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" />
+                                </HorizontalStackLayout>
+                                <Label Text="En el orden en que salen en las listas. Huancayo e Ica no se quitan." FontSize="12" TextColor="{DynamicResource TextoSuave}" />
+                                <VerticalStackLayout Spacing="6" BindableLayout.ItemsSource="{Binding Destinos}">
+                                    <BindableLayout.ItemTemplate>
+                                        <DataTemplate x:DataType="vm:DestinoEnLista">
+                                            <Border HeightRequest="34" Padding="12,0,8,0" BackgroundColor="{DynamicResource Superficie}" Stroke="{DynamicResource Borde}" StrokeThickness="1" StrokeShape="RoundRectangle 8">
+                                                <Grid ColumnDefinitions="24,*,24">
+                                                    <Label Text="{Binding Orden}" FontSize="12" TextColor="{DynamicResource TextoSuave}" VerticalOptions="Center" />
+                                                    <Label Grid.Column="1" Text="{Binding Nombre}" FontFamily="InterMedium" FontSize="14" TextColor="{DynamicResource Texto}" VerticalOptions="Center" />
+                                                    <Grid Grid.Column="2" WidthRequest="24" HeightRequest="24" BackgroundColor="Transparent" IsVisible="{Binding SePuedeQuitar}" SemanticProperties.Description="Quitar destino">
+                                                        <Grid.GestureRecognizers>
+                                                            <TapGestureRecognizer Tapped="AlQuitarDestino" CommandParameter="{Binding .}" />
+                                                        </Grid.GestureRecognizers>
+                                                        <Path Data="{StaticResource IconoCerrar}" WidthRequest="10" HeightRequest="10" Stroke="{DynamicResource Texto}" HorizontalOptions="Center" VerticalOptions="Center" />
+                                                    </Grid>
+                                                </Grid>
+                                            </Border>
+                                        </DataTemplate>
+                                    </BindableLayout.ItemTemplate>
+                                </VerticalStackLayout>
+                                <Grid Margin="0,4,0,0" ColumnDefinitions="*,*" ColumnSpacing="10">
+                                    <VerticalStackLayout Spacing="6">
+                                        <Label Text="Nombre del destino" Style="{StaticResource EtiquetaDeCampo}" />
+                                        <Border HeightRequest="36" Padding="10,0" BackgroundColor="{DynamicResource Superficie}" Stroke="{DynamicResource BordeControl}" StrokeThickness="1" StrokeShape="RoundRectangle 6">
+                                            <Entry Text="{Binding NuevoDestino}" Placeholder="Ayacucho" MaxLength="50" HeightRequest="34" SemanticProperties.Description="Nombre del destino" />
+                                        </Border>
+                                    </VerticalStackLayout>
+                                    <VerticalStackLayout Grid.Column="1" Spacing="6">
+                                        <Label Text="Va después de" Style="{StaticResource EtiquetaDeCampo}" />
+                                        <Border HeightRequest="36" Padding="4,0" BackgroundColor="{DynamicResource Superficie}" Stroke="{DynamicResource BordeControl}" StrokeThickness="1" StrokeShape="RoundRectangle 6">
+                                            <Picker ItemsSource="{Binding Destinos}" ItemDisplayBinding="{Binding Nombre, x:DataType=vm:DestinoEnLista}" SelectedItem="{Binding DestinoAnterior}" HeightRequest="34" SemanticProperties.Description="Va después de" />
+                                        </Border>
+                                    </VerticalStackLayout>
+                                </Grid>
+                                <Label Text="{Binding ErrorDeDestino}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorDeDestino, Converter={StaticResource TextoNoVacio}}" />
+                                <common:BotonConIcono HorizontalOptions="End" Texto="Agregar destino" Icono="IconoMas" Comando="{Binding AgregarDestinoCommand}" />
+                            </VerticalStackLayout>
+                        </Border>
+                        </VerticalStackLayout>
                     </Grid>
                 </ScrollView>
 

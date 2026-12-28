@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<layout:PaginaDeModulo
+    x:Class="Kataleya.Escritorio.Features.SalidasDelDia.SalidasDelDiaPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:layout="clr-namespace:Kataleya.Escritorio.Components.Layout"
+    xmlns:c="clr-namespace:Kataleya.Escritorio.Components.Common"
+    xmlns:vm="clr-namespace:Kataleya.Escritorio.Features.SalidasDelDia"
+    x:DataType="vm:SalidasDelDiaViewModel"
+    Opcion="salidas-del-dia"
+    Titulo="Salidas del día"
+    Nota="Asigne el conductor de cada unidad y autorice su salida"
+    ConFecha="True">
+    <ScrollView>
+        <VerticalStackLayout Spacing="16">
+            <c:Segmentos AnchoDeOpcion="170" Opciones="Huancayo → Ica|Ica → Huancayo" Indice="{Binding Sentido}" />
+            <c:Tabla
+                Columnas="Horario:100|Unidad:130|Pasajeros:100|Conductor y vehículo:*|Estado:150|Reporte:150"
+                AltoMaximo="240"
+                TextoVacio="Todavía no hay unidades en este sentido para hoy."
+                Filas="{Binding Filas}"
+                FilaElegida="AlElegir" />
+            <c:Tarjeta Icono="IconoAuto" Titulo="{Binding Titulo}" IsVisible="{Binding HaySalida}">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="Conductor y vehículo" Style="{StaticResource EtiquetaDeCampo}" />
+                    <Grid ColumnDefinitions="560,*" ColumnSpacing="20">
+                        <Border
+                            BackgroundColor="{DynamicResource SuperficieAlterna}"
+                            Stroke="{DynamicResource Borde}"
+                            StrokeShape="RoundRectangle 8"
+                            HeightRequest="44"
+                            Padding="14,0">
+                            <Label Text="{Binding TextoDelConductor}" FontFamily="InterSemiBold" VerticalOptions="Center" LineBreakMode="TailTruncation" />
+                        </Border>
+                        <HorizontalStackLayout Grid.Column="1" Spacing="16">
+                            <c:BotonConIcono Texto="Elegir otro" Icono="IconoUsuarios" Comando="{Binding ElegirOtroCommand}" IsVisible="{Binding PuedeElegirOtro}" />
+                            <c:BotonConIcono Texto="Marcar ausente" Icono="IconoPersonaX" Comando="{Binding MarcarAusenteCommand}" IsVisible="{Binding PuedeMarcarAusente}" />
+                        </HorizontalStackLayout>
+                    </Grid>
+                    <Label Text="{Binding NotaDelConductor}" FontSize="12" TextColor="{DynamicResource TextoSuave}" />
+                    <Grid ColumnDefinitions="*,Auto" ColumnSpacing="20">
+                        <c:Aviso Texto="{Binding Indicacion}" Tono="{Binding TonoDeLaIndicacion}" VerticalOptions="Start" />
+                        <HorizontalStackLayout Grid.Column="1" Spacing="12" VerticalOptions="End">
+                            <c:BotonConIcono Texto="Ver fotos" Icono="IconoOjo" Comando="{Binding VerFotosCommand}" IsVisible="{Binding PuedeVerFotos}" />
+                            <c:BotonConIcono Texto="Registrar avería" Icono="IconoAlertaTriangulo" Comando="{Binding RegistrarAveriaCommand}" IsVisible="{Binding PuedeRegistrarAveria}" />
+                            <c:BotonConIcono Texto="Carros ajenos" Icono="IconoAlertaTriangulo" Comando="{Binding ResolverConCarrosAjenosCommand}" IsVisible="{Binding PuedeResolverAveria}" />
+                            <c:BotonConIcono Texto="Unidad de apoyo" Icono="IconoAuto" Principal="True" Comando="{Binding ResolverConApoyoCommand}" IsVisible="{Binding PuedeResolverAveria}" />
+                            <c:BotonConIcono Texto="Asignar conductor" Icono="IconoCheckCirculo" Principal="True" Comando="{Binding ConfirmarPropuestaCommand}" IsVisible="{Binding PuedeConfirmar}" />
+                            <c:BotonConIcono Texto="Autorizar salida" Icono="IconoCheckCirculo" Principal="True" Comando="{Binding AutorizarCommand}" IsVisible="{Binding PuedeAutorizar}" />
+                        </HorizontalStackLayout>
+                    </Grid>
+                </VerticalStackLayout>
+            </c:Tarjeta>
+        </VerticalStackLayout>
+    </ScrollView>
+</layout:PaginaDeModulo>

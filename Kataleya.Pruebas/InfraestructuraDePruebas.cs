@@ -87,6 +87,8 @@ internal sealed class RepositorioBitacoraFalso : IRepositorioBitacora
 
     public Task AgregarAsync(RegistroDeBitacora registro)
     {
+        // Como en la base: registro_bitacora.operacion es varchar(40).
+        Assert.True(registro.Operacion.Length <= 40, $"«{registro.Operacion}» no cabe en la bitácora.");
         Registros.Add(registro);
         return Task.CompletedTask;
     }
@@ -98,13 +100,15 @@ internal sealed class RepositorioBitacoraFalso : IRepositorioBitacora
         DateTime desdeUtc,
         DateTime hastaUtcExclusivo,
         int? usuarioId,
-        int pagina = 1)
+        int pagina = 1,
+        long? pasajeId = null)
     {
         IReadOnlyList<RegistroDeBitacora> resultado = Registros
             .Where(registro =>
                 registro.FechaHora >= desdeUtc &&
                 registro.FechaHora < hastaUtcExclusivo &&
-                (usuarioId is null || registro.Usuario.Id == usuarioId))
+                (usuarioId is null || registro.Usuario.Id == usuarioId) &&
+                (pasajeId is null || registro.PasajeId == pasajeId))
             .OrderByDescending(registro => registro.FechaHora)
             .ThenByDescending(registro => registro.Id)
             .Skip((Math.Max(1, pagina) - 1) * 50)

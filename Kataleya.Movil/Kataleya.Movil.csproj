@@ -51,6 +51,8 @@
     <Compile Include="..\Kataleya.Escritorio\Servicios\IColaDeDiferidos.cs" Link="Compartido\Servicios\IColaDeDiferidos.cs" />
     <Compile Include="..\Kataleya.Escritorio\Servicios\MensajesComunes.cs" Link="Compartido\Servicios\MensajesComunes.cs" />
     <Compile Include="..\Kataleya.Escritorio\Servicios\MenuDeCuenta.cs" Link="Compartido\Servicios\MenuDeCuenta.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Servicios\VigilanteDeSesion.cs" Link="Compartido\Servicios\VigilanteDeSesion.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Servicios\ActualizacionDelSistema.cs" Link="Compartido\Servicios\ActualizacionDelSistema.cs" />
     <Compile Include="..\Kataleya.Escritorio\Servicios\TemaServicio.cs" Link="Compartido\Servicios\TemaServicio.cs" />
     <Compile Include="..\Kataleya.Escritorio\Servicios\Impresion\IImpresionDeBoletos.cs" Link="Compartido\Servicios\Impresion\IImpresionDeBoletos.cs" />
     <Compile Include="..\Kataleya.Escritorio\Servicios\Impresion\ConfiguracionDeImpresora.cs" Link="Compartido\Servicios\Impresion\ConfiguracionDeImpresora.cs" />
@@ -60,6 +62,8 @@
     <Compile Include="..\Kataleya.Escritorio\Servicios\Impresion\NumeroEnLetras.cs" Link="Compartido\Servicios\Impresion\NumeroEnLetras.cs" />
     <EmbeddedResource Include="..\Kataleya.Escritorio\Resources\Boleto\logo_boleto.bin" Link="Compartido\Resources\Boleto\logo_boleto.bin" LogicalName="Kataleya.Escritorio.Resources.Boleto.logo_boleto.bin" />
     <Compile Include="..\Kataleya.Escritorio\Components\Common\Dialogo.cs" Link="Compartido\Components\Dialogo.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Components\Common\Formulario.cs" Link="Compartido\Components\Formulario.cs" />
+    <Compile Include="..\Kataleya.Escritorio\Components\Common\Piezas.cs" Link="Compartido\Components\Piezas.cs" />
     <Compile Include="..\Kataleya.Escritorio\Components\Layout\LienzoEscalado.cs" Link="Compartido\Components\LienzoEscalado.cs" />
     <Compile Include="..\Kataleya.Escritorio\UIHelpers\BarraDeTitulo.cs" Link="Compartido\UIHelpers\BarraDeTitulo.cs" />
     <Compile Include="..\Kataleya.Escritorio\UIHelpers\RefrescoDeTema.cs" Link="Compartido\UIHelpers\RefrescoDeTema.cs" />

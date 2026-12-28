@@ -112,7 +112,7 @@ public sealed class ServicioBitacora
             usuario.Rol.Nombre,
             "Administrador",
             StringComparison.OrdinalIgnoreCase)
-            ? (int?)null
+            ? consulta.UsuarioId
             : usuario.Id;
         var desdeUtc = ZonaHorariaLima.ALocalAUtc(
             consulta.Desde.ToDateTime(TimeOnly.MinValue));
@@ -126,6 +126,6 @@ public sealed class ServicioBitacora
                 "pagina");
         }
 
-        return _repositorio.ListarAsync(desdeUtc, hastaUtc, usuarioId, consulta.Pagina);
+        return _repositorio.ListarAsync(desdeUtc, hastaUtc, usuarioId, consulta.Pagina, consulta.PasajeId);
     }
 }

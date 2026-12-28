@@ -48,37 +48,8 @@ public partial class BitacoraPage : ContentPage
     private void AlternarLateral() =>
         Lateral.Alternar(Raiz);
 
-    private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos)
-    {
-        switch (argumentos.Opcion)
-        {
-            case "bitacora":
-                return;
-            case "panel":
-                await _navegacion.IrAlPanelAsync();
-                return;
-            case "registrar-pasaje":
-                await _navegacion.IrARegistroDePasajeAsync();
-                return;
-            case "pasajes":
-                await _navegacion.IrAListaDePasajesAsync();
-                return;
-            case "cuadre-ventas":
-                await _navegacion.IrACuadreDeVentasAsync();
-                return;
-            case "registro-diferido":
-                await _navegacion.IrARegistroDiferidoAsync();
-                return;
-            case "configuracion" when _cliente.EsAdministrador:
-                await _navegacion.IrAConfiguracionAsync();
-                return;
-        }
-
-        await DisplayAlertAsync(
-            "Próximamente",
-            $"La pantalla «{argumentos.Opcion}» se implementará en la siguiente entrega.",
-            "Entendido");
-    }
+    private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos) =>
+        await _navegacion.IrAOpcionAsync(argumentos.Opcion);
 
     private void AlSolicitarMenuDeCuenta(object? remitente, EventArgs argumentos) =>
         _ = AbrirMenuDeCuentaAsync();

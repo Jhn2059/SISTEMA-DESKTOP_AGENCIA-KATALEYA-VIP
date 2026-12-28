@@ -11,6 +11,9 @@ public sealed class ServicioSesion
 {
     private const string OperacionDeAcceso = "Iniciar sesión";
 
+    // La columna admite 40 caracteres, y «Seguridad» lo busca por «se bloqueó por». La cuenta va en el registro.
+    private const string OperacionDeBloqueo = "La cuenta se bloqueó por 5 intentos";
+
     private readonly IRepositorioUsuarios _repositorioUsuarios;
     private readonly IRepositorioAccesosFallidos _accesosFallidos;
     private readonly IRepositorioPreferencias _preferencias;
@@ -73,7 +76,7 @@ public sealed class ServicioSesion
                 {
                     _contexto.Usuario = usuario;
                     await _servicioBitacora.RegistrarAsync(new MovimientoDeBitacora(
-                        $"La cuenta {usuario.NombreUsuario} se bloqueó por 5 intentos fallidos",
+                        OperacionDeBloqueo,
                         null,
                         null,
                         null,

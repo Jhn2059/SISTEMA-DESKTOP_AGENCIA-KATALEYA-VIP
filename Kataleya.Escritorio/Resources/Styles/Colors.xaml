@@ -39,6 +39,7 @@
     <Color x:Key="AdvertenciaBorde">#7A5312</Color>
 
     <Color x:Key="Info">#3B82F6</Color>
+    <Color x:Key="InfoTexto">#93C5FD</Color>
     <Color x:Key="InfoFondo">#0E1D36</Color>
     <Color x:Key="InfoBorde">#1E4A8C</Color>
 
@@ -58,8 +59,8 @@
     <Color x:Key="TarjetaEfectivoTexto">#FFFFFF</Color>
     <Color x:Key="TarjetaYape">#9117A0</Color>
     <Color x:Key="TarjetaYapeTexto">#FFFFFF</Color>
-    <Color x:Key="TarjetaPlin">#0F766E</Color>
-    <Color x:Key="TarjetaPlinTexto">#FFFFFF</Color>
+    <Color x:Key="TarjetaPlin">#0B2A28</Color>
+    <Color x:Key="TarjetaPlinTexto">#2DD4BF</Color>
     <Color x:Key="TarjetaAdelantos">#2D1F08</Color>
     <Color x:Key="TarjetaAdelantosTexto">#FCD38D</Color>
     <Color x:Key="BarraOcupacion">#262B33</Color>

@@ -15,6 +15,13 @@ namespace Kataleya.Movil;
                            ConfigChanges.ScreenLayout | ConfigChanges.SmallestScreenSize | ConfigChanges.Density)]
 public class MainActivity : MauiAppCompatActivity
 {
+    // CDU-15 A11: cada toque o tecla cuenta como uso de la sesión.
+    public override void OnUserInteraction()
+    {
+        base.OnUserInteraction();
+        Kataleya.Escritorio.Servicios.VigilanteDeSesion.Actual?.AnotarUso();
+    }
+
     protected override void OnCreate(Bundle? estado)
     {
         base.OnCreate(estado);

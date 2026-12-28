@@ -6,7 +6,7 @@ public interface IFuenteDeInstaladores
         string plataforma,
         CancellationToken cancelacion = default);
 
-    Task<byte[]> DescargarInstaladorAsync(
+    Task<Stream> DescargarInstaladorAsync(
         string plataforma,
         CancellationToken cancelacion = default);
 }

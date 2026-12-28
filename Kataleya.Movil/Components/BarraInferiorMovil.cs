@@ -6,9 +6,9 @@ using Microsoft.Maui.Controls.Shapes;
 namespace Kataleya.Movil.Components;
 
 /// <summary>
-/// Barra inferior del celular (Figura 94). El Administrador tiene Panel, Registrar, Pasajes,
-/// Cuadre y Más (la hoja «Más opciones»: Registro diferido, Bitácora y Configuración); el
-/// Encargado de ventas, Registrar, Pasajes y Cuadre.
+/// Barra inferior del celular (punto 85). El Administrador tiene Inicio, Registrar, Pasajes, Salidas y
+/// Más (la hoja con las demás pantallas, por grupos); el Encargado de ventas, Registrar, Pasajes y
+/// Cuadre; el Conductor, Inicio y Mis salidas.
 /// </summary>
 public sealed class BarraInferiorMovil : ContentView
 {
@@ -16,16 +16,29 @@ public sealed class BarraInferiorMovil : ContentView
         nameof(Activa), typeof(string), typeof(BarraInferiorMovil), string.Empty,
         propertyChanged: (barra, _, _) => ((BarraInferiorMovil)barra).Construir());
 
-    private static readonly (string Clave, string Texto, string Icono, bool SoloAdministrador)[] Opciones =
+    private static readonly (string Clave, string Texto, string Icono)[] DelAdministrador =
     [
-        ("panel", "Panel", "IconoInicio", true),
-        ("registrar", "Registrar", "IconoRegistrar", false),
-        ("pasajes", "Pasajes", "IconoBus", false),
-        ("cuadre", "Cuadre", "IconoCalculadora", false),
-        ("mas", "Más", "IconoMenu", true)
+        ("panel", "Inicio", "IconoInicio"),
+        ("registrar", "Registrar", "IconoRegistrar"),
+        ("pasajes", "Pasajes", "IconoPasaje"),
+        ("salidas", "Salidas", "IconoAuto"),
+        ("mas", "Más", "IconoMenu")
     ];
 
-    /// <summary>panel, registrar, pasajes, cuadre o mas (las pantallas de «Más opciones»).</summary>
+    private static readonly (string Clave, string Texto, string Icono)[] DelEncargado =
+    [
+        ("registrar", "Registrar", "IconoRegistrar"),
+        ("pasajes", "Pasajes", "IconoPasaje"),
+        ("cuadre", "Cuadre", "IconoCalculadora")
+    ];
+
+    private static readonly (string Clave, string Texto, string Icono)[] DelConductor =
+    [
+        ("inicio-conductor", "Inicio", "IconoInicio"),
+        ("mis-salidas", "Mis salidas", "IconoCalendario")
+    ];
+
+    /// <summary>La clave de la opción encendida; «mas» en las pantallas de «Más opciones».</summary>
     public string Activa
     {
         get => (string)GetValue(ActivaProperty);
@@ -45,8 +58,10 @@ public sealed class BarraInferiorMovil : ContentView
             return;
         }
 
-        var esAdministrador = ServiciosMovil.Obtener<ClienteApi>().EsAdministrador;
-        var visibles = Opciones.Where(opcion => esAdministrador || !opcion.SoloAdministrador).ToList();
+        var cliente = ServiciosMovil.Obtener<ClienteApi>();
+        var visibles = cliente.EsAdministrador ? DelAdministrador : cliente.EsConductor ? DelConductor : DelEncargado;
+        // El Cuadre está en «Más opciones» para el Administrador y es una pestaña para el Encargado.
+        var encendida = Activa == "cuadre" && cliente.EsAdministrador ? "mas" : Activa;
 
         var fila = new Grid { HeightRequest = 68, Padding = new Thickness(4, 0) };
         fila.SetDynamicResource(VisualElement.BackgroundColorProperty, "Superficie");
@@ -55,9 +70,9 @@ public sealed class BarraInferiorMovil : ContentView
             fila.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
         }
 
-        for (var indice = 0; indice < visibles.Count; indice++)
+        for (var indice = 0; indice < visibles.Length; indice++)
         {
-            fila.Add(CrearOpcion(visibles[indice]), indice);
+            fila.Add(CrearOpcion(visibles[indice], visibles[indice].Clave == encendida), indice);
         }
 
         var linea = new BoxView { HeightRequest = 1, VerticalOptions = LayoutOptions.Start };
@@ -65,9 +80,8 @@ public sealed class BarraInferiorMovil : ContentView
         Content = new Grid { Children = { fila, linea } };
     }
 
-    private View CrearOpcion((string Clave, string Texto, string Icono, bool SoloAdministrador) opcion)
+    private View CrearOpcion((string Clave, string Texto, string Icono) opcion, bool activa)
     {
-        var activa = opcion.Clave == Activa;
         var color = activa ? "Info" : "TextoSuave";
 
         var pastilla = new Border
@@ -130,20 +144,20 @@ public sealed class BarraInferiorMovil : ContentView
         var navegacion = ServiciosMovil.Obtener<INavegacion>();
         switch (clave)
         {
-            case "panel":
-                await navegacion.IrAlPanelAsync();
-                break;
             case "registrar":
                 await navegacion.IrARegistroDePasajeAsync();
                 break;
-            case "pasajes":
-                await navegacion.IrAListaDePasajesAsync();
+            case "salidas":
+                await navegacion.IrAOpcionAsync("salidas-del-dia");
                 break;
             case "cuadre":
                 await navegacion.IrACuadreDeVentasAsync();
                 break;
             case "mas":
                 await AbrirMasOpcionesAsync(navegacion);
+                break;
+            default:
+                await navegacion.IrAOpcionAsync(clave);
                 break;
         }
     }
@@ -165,22 +179,20 @@ public sealed class BarraInferiorMovil : ContentView
             pagina,
             "Más opciones",
             [
-                new OpcionDeHoja("diferido", "Registro diferido", "IconoDiferido"),
-                new OpcionDeHoja("bitacora", "Bitácora", "IconoBitacora"),
-                new OpcionDeHoja("configuracion", "Configuración", "IconoConfiguracion")
+                new OpcionDeHoja("turnos", "Turnos", "IconoOrden", "Salidas"),
+                new OpcionDeHoja("conductores", "Conductores", "IconoUsuarios", "Salidas"),
+                new OpcionDeHoja("cuadre-ventas", "Cuadre de ventas", "IconoCalculadora", "Dinero"),
+                new OpcionDeHoja("liquidacion", "Liquidación", "IconoBilletera", "Dinero"),
+                new OpcionDeHoja("ingresos-egresos", "Ingresos y egresos", "IconoFlechas", "Dinero"),
+                new OpcionDeHoja("cochera-sanciones", "Cochera y sanciones", "IconoCochera", "Dinero"),
+                new OpcionDeHoja("registro-diferido", "Registro diferido", "IconoDiferido", "Administración"),
+                new OpcionDeHoja("bitacora", "Bitácora", "IconoBitacora", "Administración"),
+                new OpcionDeHoja("configuracion", "Configuración", "IconoConfiguracion", "Administración")
             ]);
 
-        switch (opcion)
+        if (opcion is not null)
         {
-            case "diferido":
-                await navegacion.IrARegistroDiferidoAsync();
-                break;
-            case "bitacora":
-                await navegacion.IrABitacoraAsync();
-                break;
-            case "configuracion":
-                await navegacion.IrAConfiguracionAsync();
-                break;
+            await navegacion.IrAOpcionAsync(opcion);
         }
     }
 }

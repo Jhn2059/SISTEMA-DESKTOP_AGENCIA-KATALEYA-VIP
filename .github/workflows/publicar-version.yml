@@ -1,0 +1,127 @@
+name: Publicar versión
+
+# Arma el instalador de Windows y el APK firmado, y los deja en un Release en BORRADOR.
+# Nada llega a los equipos hasta que una persona revisa el borrador y pulsa «Publish release».
+# Se inicia al subir una etiqueta (v1.3.0) o con el botón «Run workflow», que GitHub solo
+# muestra cuando este archivo ya está en main. Guía: docs/configuracion-y-publicacion.md
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: publicar-version
+
+jobs:
+  revisar:
+    runs-on: ubuntu-latest
+    outputs:
+      etiqueta: ${{ steps.version.outputs.etiqueta }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Revisar los números de versión
+        id: version
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          leer() { sed -n "s:.*<$1>\(.*\)</$1>.*:\1:p"; }
+          version=$(leer KataleyaVersion < Directory.Build.props)
+          compilacion=$(leer KataleyaCompilacion < Directory.Build.props)
+          etiqueta="v$version"
+          if [ "$GITHUB_REF_TYPE" = tag ] && [ "$GITHUB_REF_NAME" != "$etiqueta" ]; then
+            echo "::error::La etiqueta es $GITHUB_REF_NAME, pero Directory.Build.props dice $version."; exit 1
+          fi
+          # Hasta la 17 se entregó sin Releases; desde ahí se compara con el último publicado.
+          anterior=17
+          ultima=$(gh api "repos/$GITHUB_REPOSITORY/releases/latest" --jq .tag_name 2>/dev/null) || ultima=''
+          if [ -n "$ultima" ]; then
+            if [ "$ultima" = "$etiqueta" ]; then echo "::error::La versión $version ya está publicada."; exit 1; fi
+            anterior=$(git show "$ultima:Directory.Build.props" | leer KataleyaCompilacion)
+          fi
+          if [ "$compilacion" -le "$anterior" ]; then
+            echo "::error::KataleyaCompilacion es $compilacion y debe ser mayor que $anterior."; exit 1
+          fi
+          echo "etiqueta=$etiqueta" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Ejecutar pruebas
+        run: dotnet test Kataleya.Pruebas/Kataleya.Pruebas.csproj
+
+  windows:
+    needs: revisar
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Instalar MAUI
+        run: dotnet workload install maui
+      - name: Publicar el programa
+        run: dotnet publish Kataleya.Escritorio/Kataleya.Escritorio.csproj -c Release -f net10.0-windows10.0.19041.0 -r win-x64 --self-contained true -p:WindowsPackageType=None -p:WindowsAppSDKSelfContained=true -o publicacion/win-x64
+      - name: Armar el instalador
+        run: |
+          choco install innosetup --no-progress -y
+          & "${env:ProgramFiles(x86)}\Inno Setup 6\ISCC.exe" instalador\kataleya.iss
+      - uses: actions/upload-artifact@v4
+        with:
+          name: windows
+          path: instalador/salida/*.exe
+          if-no-files-found: error
+
+  celular:
+    needs: revisar
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Instalar MAUI
+        run: dotnet workload install maui-android
+      - name: Armar y firmar el APK
+        env:
+          CLAVE_BASE64: ${{ secrets.KATALEYA_KEYSTORE }}
+          ALIAS: ${{ secrets.KATALEYA_ALIAS || 'androiddebugkey' }}
+          KATALEYA_CLAVE: ${{ secrets.KATALEYA_CLAVE }}
+        run: |
+          if (-not $env:CLAVE_BASE64) { throw 'Falta cargar el Secret KATALEYA_KEYSTORE.' }
+          $clave = Join-Path $env:RUNNER_TEMP 'kataleya.keystore'
+          [IO.File]::WriteAllBytes($clave, [Convert]::FromBase64String($env:CLAVE_BASE64))
+          try { ./instalador/armar-apk.ps1 -ArchivoDeClave $clave -Alias $env:ALIAS }
+          finally { Remove-Item $clave -Force }
+      - uses: actions/upload-artifact@v4
+        with:
+          name: celular
+          path: publicacion/android/*.apk
+          if-no-files-found: error
+
+  borrador:
+    needs: [revisar, windows, celular]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+      ETIQUETA: ${{ needs.revisar.outputs.etiqueta }}
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          path: archivos
+          merge-multiple: true
+      - name: Dejar el Release en borrador
+        run: |
+          # Si se repite, reemplaza el borrador anterior; un Release publicado no se toca.
+          gh api "repos/$GH_REPO/releases?per_page=100" --jq ".[] | select(.draft and .tag_name == \"$ETIQUETA\") | .id" |
+            while read -r id; do gh api -X DELETE "repos/$GH_REPO/releases/$id"; done
+          gh release create "$ETIQUETA" archivos/*.exe archivos/*.apk --draft --target "$GITHUB_SHA" \
+            --title "Kataleya VIP ${ETIQUETA#v}" --generate-notes
+          echo "Borrador listo: revíselo en Releases y pulse «Publish release»." >> "$GITHUB_STEP_SUMMARY"

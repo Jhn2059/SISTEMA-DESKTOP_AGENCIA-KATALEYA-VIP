@@ -5,6 +5,7 @@ using CommunityToolkit.Mvvm.Input;
 using Kataleya.Cliente;
 using Kataleya.Dominio.DataObjects;
 using Kataleya.Dominio.Enums;
+using Kataleya.Dominio.ValueObjects;
 using Kataleya.Escritorio.Servicios;
 using Kataleya.Escritorio.Servicios.Impresion;
 
@@ -205,11 +206,13 @@ public partial class PanelPrincipalViewModel : ObservableObject
                 .FirstOrDefault(parametro => parametro.Nombre == NombreDeHorarios)
                 ?.Valor;
 
+            var asientosPorUnidad = await LeerAsientosPorUnidadAsync(vigentes);
             ActualizarHorarios(
                 string.IsNullOrWhiteSpace(valorHorarios)
                     ? HorariosPredeterminados
                     : valorHorarios,
-                vigentes);
+                vigentes,
+                asientosPorUnidad);
 
             await ActualizarAvisoDeCopiaAsync();
             await ActualizarAvisoDeReporteAsync();
@@ -222,7 +225,32 @@ public partial class PanelPrincipalViewModel : ObservableObject
         }
     }
 
-    private void ActualizarHorarios(string valor, IReadOnlyList<Kataleya.Contratos.DatosDePasaje> pasajes)
+    // Los asientos de cada unidad con pasajeros: una salida puede tener varias, de distinto tamaño.
+    private async Task<Dictionary<long, int>> LeerAsientosPorUnidadAsync(
+        IReadOnlyList<Kataleya.Contratos.DatosDePasaje> pasajes)
+    {
+        var salidas = pasajes
+            .Where(pasaje => pasaje.GrupoId is null && pasaje.UnidadDeSalidaId is not null)
+            .Select(pasaje => DatosDelViaje.TryDeterminarSentido(pasaje.Origen, pasaje.Destino, out var sentido)
+                ? (Sentido: sentido, pasaje.FechaHoraSalida)
+                : ((Sentido Sentido, DateTime FechaHoraSalida)?)null)
+            .OfType<(Sentido Sentido, DateTime FechaHoraSalida)>()
+            .Distinct();
+
+        var respuestas = await Task.WhenAll(salidas.Select(salida =>
+            _cliente.ObtenerAsientosAsync(salida.Sentido, salida.FechaHoraSalida)));
+
+        return respuestas
+            .SelectMany(respuesta => respuesta.Datos ?? [])
+            .Where(unidad => unidad.Id > 0)
+            .DistinctBy(unidad => unidad.Id)
+            .ToDictionary(unidad => unidad.Id, unidad => unidad.CantidadAsientos);
+    }
+
+    private void ActualizarHorarios(
+        string valor,
+        IReadOnlyList<Kataleya.Contratos.DatosDePasaje> pasajes,
+        IReadOnlyDictionary<long, int> asientosPorUnidad)
     {
         var horas = valor
             .Split(',', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries)
@@ -254,9 +282,13 @@ public partial class PanelPrincipalViewModel : ObservableObject
                 .ToList();
             var asientos = delHorario
                 .Where(pasaje => pasaje.GrupoId is null && pasaje.NumeroAsiento is not null)
-                .Select(pasaje => pasaje.NumeroAsiento!.Value)
                 .ToList();
-            var capacidad = Math.Max(4, asientos.Count == 0 ? 0 : asientos.Max());
+            // Sin conexión no se conoce el vehículo: se cuenta desde un auto de 4.
+            var capacidad = Math.Max(4, asientos
+                .GroupBy(pasaje => pasaje.UnidadDeSalidaId ?? 0)
+                .Sum(unidad => asientosPorUnidad.TryGetValue(unidad.Key, out var cantidad)
+                    ? cantidad
+                    : Math.Max(4, unidad.Max(pasaje => pasaje.NumeroAsiento!.Value))));
             if (grupos.Count > 0)
             {
                 capacidad = Math.Max(capacidad, 6);

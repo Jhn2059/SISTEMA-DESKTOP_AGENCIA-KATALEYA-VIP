@@ -2,7 +2,16 @@ namespace Kataleya.Escritorio.Servicios;
 
 public interface INavegacion
 {
+    /// <summary>El conductor entra solo desde el celular (CD-3).</summary>
+    bool AdmiteConductor { get; }
+
+    /// <summary>El Soporte entra solo desde la laptop (IU-P11).</summary>
+    bool AdmiteSoporte { get; }
+
     Task IrAlPanelAsync();
+
+    /// <summary>Abre la pantalla de una opción del menú (panel, pasajes, salidas-del-dia…).</summary>
+    Task IrAOpcionAsync(string opcion);
 
     Task IrAlInicioDeSesionAsync();
 

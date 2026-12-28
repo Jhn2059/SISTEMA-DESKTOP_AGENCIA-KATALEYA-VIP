@@ -45,6 +45,22 @@ public static class RegistroDePantallas
         servicios.AddTransient<Features.Cuentas.DialogoDeCuentaPage>();
         servicios.AddTransient<DialogoDeContrasenaViewModel>();
         servicios.AddTransient<Features.Cuentas.DialogoDeContrasenaPage>();
+        servicios.AddTransient<Kataleya.Escritorio.Features.SalidasDelDia.SalidasDelDiaViewModel>();
+        servicios.AddTransient<Features.Salidas.SalidasDelDiaPage>();
+        servicios.AddTransient<Kataleya.Escritorio.Features.Turnos.TurnosViewModel>();
+        servicios.AddTransient<Features.Salidas.TurnosPage>();
+        servicios.AddTransient<Kataleya.Escritorio.Features.Conductores.ConductoresViewModel>();
+        servicios.AddTransient<Features.Salidas.ConductoresPage>();
+        servicios.AddTransient<Kataleya.Escritorio.Features.Liquidacion.LiquidacionViewModel>();
+        servicios.AddTransient<Features.Salidas.LiquidacionPage>();
+        servicios.AddTransient<Kataleya.Escritorio.Features.IngresosYEgresos.IngresosYEgresosViewModel>();
+        servicios.AddTransient<Features.Salidas.IngresosYEgresosPage>();
+        servicios.AddTransient<Kataleya.Escritorio.Features.CocheraYSanciones.CocheraYSancionesViewModel>();
+        servicios.AddTransient<Features.Salidas.CocheraYSancionesPage>();
+        servicios.AddTransient<Features.Conductor.InicioDelConductorViewModel>();
+        servicios.AddTransient<Features.Conductor.InicioDelConductorPage>();
+        servicios.AddTransient<Features.Conductor.MisSalidasViewModel>();
+        servicios.AddTransient<Features.Conductor.MisSalidasPage>();
         servicios.AddSingleton<AppShell>();
         return servicios;
     }

@@ -56,10 +56,18 @@ public static class MauiProgram
             sp.GetRequiredService<HttpClient>(),
             sp.GetRequiredService<IRegistroTecnico>(),
             Configuracion.Reintentos,
-            Configuracion.PermitirHttpSinTls));
+            Configuracion.PermitirHttpSinTls)
+        {
+            ConexionDeDescargas = ConexionHttp.Crear(Configuracion.DireccionApi, TimeSpan.FromMinutes(2)),
+            ArchivoDeCatalogos = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData), "Kataleya", "catalogos.json")
+        });
         builder.Services.AddSingleton<INavegacion, Navegacion>();
         builder.Services.AddSingleton<IDialogos, DialogosDeMaui>();
         builder.Services.AddSingleton<TemaServicio>();
+        builder.Services.AddSingleton<IInstaladorDeVersiones, InstaladorDeWindows>();
+        builder.Services.AddSingleton<ActualizacionDelSistema>();
+        builder.Services.AddSingleton<VigilanteDeSesion>();
         builder.Services.AddSingleton<IColaDeDiferidos, ColaDeDiferidos>();
         builder.Services.AddSingleton<EnvioDeDiferidos>();
         builder.Services.AddSingleton<Servicios.Impresion.IImpresora, Servicios.Impresion.ImpresoraWindows>();

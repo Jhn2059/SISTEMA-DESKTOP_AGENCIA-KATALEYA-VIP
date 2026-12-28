@@ -15,6 +15,7 @@ public sealed class ServicioGestionDePasajes
     private const string OperacionAnular = "Anular pasaje";
     private const string OperacionNoSePresento = "Marcar no se presentó";
     private const string OperacionModificarGrupo = "Modificar grupo";
+    private const string OperacionCancelarGrupo = "Cancelar grupo";
 
     private readonly IRepositorioPasajes _pasajes;
     private readonly IRepositorioPagos _pagos;
@@ -568,6 +569,13 @@ public sealed class ServicioGestionDePasajes
             return await ObtenerGrupoAsync(grupo.Id) ?? grupo;
         }
 
+        if (grupo.EstaCancelado)
+        {
+            throw new ReglaDeNegocioException(
+                "Un grupo cancelado no se puede modificar.",
+                "estado");
+        }
+
         if (grupo.Pasajes.Count == 0)
         {
             throw new ReglaDeNegocioException(
@@ -612,7 +620,7 @@ public sealed class ServicioGestionDePasajes
         if (integrantes.Count < pasajesActuales.Count)
         {
             throw new ReglaDeNegocioException(
-                "No se pueden quitar integrantes de un grupo. Corrija los datos o agregue integrantes.",
+                "Los integrantes de un grupo no se quitan. Si alguno no viaja, márquelo «No se presentó» después de la hora de salida.",
                 "integrantes");
         }
 
@@ -842,6 +850,157 @@ public sealed class ServicioGestionDePasajes
         });
 
         return await ObtenerGrupoAsync(grupo.Id) ?? actualizado;
+    }
+
+    /// <summary>
+    /// Cancela un grupo completo antes de su salida. Con el aviso previo (3 horas) se devuelve todo
+    /// lo pagado; con menos, la agencia indica cuánto devuelve y retiene el resto.
+    /// </summary>
+    public async Task<Grupo> CancelarGrupoAsync(
+        long grupoId,
+        SolicitudDeCancelacionDeGrupo solicitud)
+    {
+        ArgumentNullException.ThrowIfNull(solicitud);
+
+        var actor = Actor;
+        var grupo = await ObtenerGrupoAsync(grupoId)
+            ?? throw new ReglaDeNegocioException("No se encontró el grupo.", "id");
+
+        if (await YaSeRegistroAsync())
+        {
+            return grupo;
+        }
+
+        if (grupo.EstaCancelado)
+        {
+            throw new ReglaDeNegocioException("El grupo ya está cancelado.", "estado");
+        }
+
+        var ahora = _reloj.Ahora;
+        if (ahora >= grupo.FechaHoraSalida)
+        {
+            throw new ReglaDeNegocioException(
+                "Después de la salida solo puede marcar a los integrantes que no se presentaron.",
+                "fechaHoraSalida");
+        }
+
+        if (grupo.Unidades.Any(unidad => !unidad.AdmitePasajes))
+        {
+            throw new ReglaDeNegocioException(
+                "Una unidad del grupo ya fue autorizada o salió; el grupo no se puede cancelar.",
+                "estado");
+        }
+
+        var motivo = solicitud.Motivo?.Trim() ?? string.Empty;
+        if (motivo.Length == 0)
+        {
+            throw new ReglaDeNegocioException("Escriba el motivo de la cancelación.", "motivo");
+        }
+
+        if (motivo.Length > Pasaje.LongitudMaximaMotivoDeAnulacion)
+        {
+            throw new ReglaDeNegocioException(
+                $"El motivo no puede superar los {Pasaje.LongitudMaximaMotivoDeAnulacion} caracteres.",
+                "motivo");
+        }
+
+        var avisoPrevio = await _servicioParametros.ObtenerAvisoPrevioAsync();
+        var pagado = grupo.Pagado;
+        var devolver = MontoADevolver(
+            solicitud.MontoADevolver,
+            pagado,
+            conAvisoPrevio: grupo.FechaHoraSalida >= ahora.Add(avisoPrevio));
+
+        Pago? devolucion = null;
+        if (devolver > 0)
+        {
+            devolucion = new Pago(
+                null,
+                grupo.Id,
+                devolver,
+                MedioPago.Yape,
+                TipoDeMovimiento.Devolucion,
+                ahora,
+                actor);
+            ValidarPago(devolucion);
+        }
+
+        DatosDelViaje.TryDeterminarSentido(grupo.Origen, grupo.Destino, out var sentido);
+        await _unidadDeTrabajo.EjecutarEnTransaccionAsync(async () =>
+        {
+            foreach (var pasaje in grupo.Pasajes)
+            {
+                await _pasajes.ActualizarAsync(Pasaje.Reconstruir(CrearGuardado(pasaje) with
+                {
+                    Estado = EstadoPasaje.Anulado,
+                    MotivoDeAnulacion = motivo,
+                    FechaDeAnulacion = ahora
+                }));
+            }
+
+            // Las unidades eran solo de este grupo: se quitan y su conductor vuelve a la cola.
+            foreach (var unidad in grupo.Unidades)
+            {
+                if (unidad.ConductorId is int conductorId)
+                {
+                    await _cola.DevolverAsync(conductorId, sentido, unidad.FechaHoraSalida);
+                }
+
+                await _unidades.EliminarAsync(unidad.Id);
+            }
+
+            if (devolucion is not null)
+            {
+                await _pagos.RegistrarAsync(devolucion);
+            }
+
+            await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
+                OperacionCancelarGrupo,
+                grupo.Pasajes.FirstOrDefault(pasaje => pasaje.EsResponsable)?.Id,
+                null,
+                JsonSerializer.Serialize(CrearGuardadoDeGrupo(grupo)),
+                JsonSerializer.Serialize(new
+                {
+                    grupo = grupo.Codigo,
+                    motivo,
+                    pagado,
+                    devuelto = devolver,
+                    retenido = pagado - devolver
+                })));
+        });
+
+        return await ObtenerGrupoAsync(grupo.Id) ?? grupo;
+    }
+
+    private static decimal MontoADevolver(decimal? indicado, decimal pagado, bool conAvisoPrevio)
+    {
+        if (conAvisoPrevio)
+        {
+            return indicado is null || indicado == pagado
+                ? pagado
+                : throw new ReglaDeNegocioException(
+                    "Todavía hay aviso suficiente: se devuelve todo lo pagado.",
+                    "montoADevolver");
+        }
+
+        if (indicado is not decimal monto)
+        {
+            // No se retiene dinero sin que la agencia lo haya decidido.
+            return pagado <= 0
+                ? 0
+                : throw new ReglaDeNegocioException(
+                    "Ya no hay aviso suficiente: indique cuánto se devuelve.",
+                    "montoADevolver");
+        }
+
+        if (monto < 0 || monto > pagado || decimal.Round(monto, 2) != monto)
+        {
+            throw new ReglaDeNegocioException(
+                "La devolución va de cero a lo pagado, con dos decimales como máximo.",
+                "montoADevolver");
+        }
+
+        return monto;
     }
 
     private async Task<Pasaje> ObtenerHidratadoAsync(long pasajeId)

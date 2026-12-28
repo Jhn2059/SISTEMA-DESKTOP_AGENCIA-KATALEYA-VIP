@@ -1,4 +1,4 @@
-<?xml version="1.0" encoding="UTF-8" ?>
+﻿<?xml version="1.0" encoding="UTF-8" ?>
 <ContentPage
     x:Class="Kataleya.Escritorio.Features.RegistroDiferido.RegistroDiferidoPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
@@ -201,6 +201,7 @@
                                                     Placeholder="000123"
                                                     HeightRequest="34" />
                                             </Border>
+                                            <Label Margin="0,4,0,0" Text="{Binding ErrorTalonario}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorTalonario, Converter={StaticResource TextoNoVacio}}"/>
                                         </VerticalStackLayout>
 
                                         <VerticalStackLayout Grid.Column="2" Spacing="6">
@@ -254,7 +255,7 @@
                             </Border>
 
                             <Border
-                                HeightRequest="132"
+                                MinimumHeightRequest="132"
                                 Padding="20,16"
                                 BackgroundColor="{DynamicResource Superficie}"
                                 Stroke="{DynamicResource Borde}"
@@ -320,6 +321,7 @@
                                                     Placeholder="Nombre Apellido"
                                                     HeightRequest="34" />
                                             </Border>
+                                            <Label Margin="0,4,0,0" Text="{Binding ErrorNombre}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorNombre, Converter={StaticResource TextoNoVacio}}"/>
                                         </VerticalStackLayout>
 
                                         <VerticalStackLayout Grid.Column="2" Spacing="6">
@@ -367,6 +369,7 @@
                                                     Placeholder="12345678"
                                                     HeightRequest="34" />
                                             </Border>
+                                            <Label Margin="0,4,0,0" Text="{Binding ErrorDocumento}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorDocumento, Converter={StaticResource TextoNoVacio}}"/>
                                         </VerticalStackLayout>
 
                                         <VerticalStackLayout Grid.Column="6" Spacing="6">
@@ -384,13 +387,14 @@
                                                     Keyboard="Telephone"
                                                     HeightRequest="34" />
                                             </Border>
+                                            <Label Margin="0,4,0,0" Text="{Binding ErrorCelular}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorCelular, Converter={StaticResource TextoNoVacio}}"/>
                                         </VerticalStackLayout>
                                     </Grid>
                                 </Grid>
                             </Border>
 
                             <Border
-                                HeightRequest="204"
+                                MinimumHeightRequest="204"
                                 Padding="20,16"
                                 BackgroundColor="{DynamicResource Superficie}"
                                 Stroke="{DynamicResource Borde}"
@@ -452,7 +456,7 @@
                                                     ItemsSource="{Binding Destinos}"
                                                     ItemDisplayBinding="{Binding Nombre}"
                                                     SelectedItem="{Binding DestinoSeleccionado}"
-                                                    IsEnabled="False"
+                                                    SelectedIndexChanged="AlCambiarDestino"
                                                     HeightRequest="34" />
                                             </Border>
                                         </VerticalStackLayout>
@@ -566,6 +570,7 @@
                                                         IsVisible="{Binding SinAsientoElegido}" />
                                                 </Grid>
                                             </Border>
+                                            <Label Margin="0,4,0,0" Text="{Binding ErrorAsiento}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorAsiento, Converter={StaticResource TextoNoVacio}}"/>
                                         </VerticalStackLayout>
 
                                         <HorizontalStackLayout
@@ -595,7 +600,7 @@
 
                             <Border
                                 Padding="20,16"
-                                HeightRequest="212"
+                                MinimumHeightRequest="212"
                                 BackgroundColor="{DynamicResource Superficie}"
                                 Stroke="{DynamicResource Borde}"
                                 StrokeThickness="1"
@@ -699,7 +704,7 @@
 
                             <Border
                                 Padding="20,16"
-                                HeightRequest="268"
+                                MinimumHeightRequest="268"
                                 BackgroundColor="{DynamicResource Superficie}"
                                 Stroke="{DynamicResource Borde}"
                                 StrokeThickness="1"

@@ -6,9 +6,9 @@
 **/.vscode
 Kataleya.sln
 Kataleya.Escritorio
+Kataleya.Movil
 Kataleya.Cliente
 Kataleya.Pruebas
-postman
+docs
+instalador
 sql
-*.docx
-*.drawio

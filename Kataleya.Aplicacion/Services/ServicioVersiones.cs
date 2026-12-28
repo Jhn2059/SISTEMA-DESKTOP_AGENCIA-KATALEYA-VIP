@@ -21,7 +21,7 @@ public sealed class ServicioVersiones
             : new VersionDisponible(disponible.Numero, plataforma, disponible.HuellaSha256);
     }
 
-    public Task<byte[]> DescargarInstaladorAsync(
+    public Task<Stream> DescargarInstaladorAsync(
         Plataforma plataforma,
         CancellationToken cancelacion = default)
     {

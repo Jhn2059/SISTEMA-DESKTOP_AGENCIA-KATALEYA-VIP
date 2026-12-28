@@ -4,6 +4,7 @@ using CommunityToolkit.Mvvm.Input;
 using Kataleya.Cliente;
 using Kataleya.Contratos.Cuentas;
 using Kataleya.Dominio.DataObjects;
+using Kataleya.Dominio.Enums;
 using Kataleya.Escritorio.Servicios;
 
 namespace Kataleya.Escritorio.Features.GestionDeUsuarios;
@@ -130,9 +131,16 @@ public partial class GestionDeUsuariosViewModel : ObservableObject
         IReadOnlyDictionary<string, string>? errores = null;
         SolicitudDeCuenta? anterior = null;
 
+        // Para el rol Conductor: los del padrón que siguen y todavía no tienen cuenta.
+        var padron = await _cliente.ObtenerConductoresAsync();
+        var conductores = (padron.Datos ?? [])
+            .Where(conductor => conductor.UsuarioId is null && conductor.Estado != EstadoConductor.Retirado)
+            .OrderBy(conductor => conductor.NombreCompleto)
+            .ToList();
+
         while (true)
         {
-            var solicitud = await _dialogos.PedirDatosDeCuentaAsync(_roles, _sedes, errores, anterior);
+            var solicitud = await _dialogos.PedirDatosDeCuentaAsync(_roles, _sedes, errores, anterior, conductores);
             if (solicitud is null)
             {
                 return;

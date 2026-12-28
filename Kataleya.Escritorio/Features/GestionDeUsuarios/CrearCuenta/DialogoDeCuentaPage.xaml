@@ -3,6 +3,7 @@
     x:Class="Kataleya.Escritorio.Features.GestionDeUsuarios.CrearCuenta.DialogoDeCuentaPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:datos="clr-namespace:Kataleya.Dominio.DataObjects;assembly=Kataleya.Dominio"
     xmlns:contratos="clr-namespace:Kataleya.Contratos.Cuentas;assembly=Kataleya.Contratos"
     xmlns:ui="clr-namespace:Kataleya.Escritorio.UIHelpers.Behaviors"
     xmlns:vm="clr-namespace:Kataleya.Escritorio.Features.GestionDeUsuarios.CrearCuenta"
@@ -115,6 +116,24 @@
                     </HorizontalStackLayout>
                 </VerticalStackLayout>
             </Grid>
+
+            <VerticalStackLayout Spacing="6" IsVisible="{Binding EsConductor}">
+                <Label Style="{StaticResource EtiquetaDeCampo}"><Label.FormattedText><FormattedString><Span Text="Conductor " /><Span Text="*" TextColor="{DynamicResource Peligro}" /></FormattedString></Label.FormattedText></Label>
+                <Border HeightRequest="36" Padding="4,0" BackgroundColor="{DynamicResource Superficie}" Stroke="{DynamicResource BordeControl}" StrokeThickness="1" StrokeShape="RoundRectangle 6">
+                    <Border.Triggers>
+                        <DataTrigger TargetType="Border" Binding="{Binding ErrorConductor, Converter={StaticResource TextoNoVacio}}" Value="True">
+                            <Setter Property="Stroke" Value="{DynamicResource Peligro}" />
+                        </DataTrigger>
+                    </Border.Triggers>
+                    <Grid>
+                        <Picker ItemsSource="{Binding Conductores}" SelectedItem="{Binding ConductorSeleccionado, Mode=TwoWay}" ItemDisplayBinding="{Binding NombreCompleto, x:DataType=datos:ConductorDelPadron}" HeightRequest="34" VerticalOptions="Center" SemanticProperties.Description="Conductor" />
+                        <Label Text="Elija el conductor" IsVisible="{Binding SinConductor}" InputTransparent="True" FontSize="14" TextColor="{DynamicResource TextoTenue}" VerticalOptions="Center" Margin="8,0,0,0" />
+                    </Grid>
+                </Border>
+                <Label Text="Todos los conductores ya tienen cuenta. Agregue primero al conductor en «Conductores»." IsVisible="{Binding SinConductores}" FontSize="12" TextColor="{DynamicResource AdvertenciaTexto}" />
+                <Label Text="{Binding ErrorConductor}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorConductor, Converter={StaticResource TextoNoVacio}}" />
+                <Label Text="Esta cuenta entra solo en la aplicación del celular." FontSize="12" TextColor="{DynamicResource TextoSuave}" />
+            </VerticalStackLayout>
 
             <HorizontalStackLayout Spacing="4" IsVisible="{Binding ErrorGeneral, Converter={StaticResource TextoNoVacio}}">
                         <Path Data="{StaticResource IconoAlerta}" WidthRequest="12" HeightRequest="12" Stroke="{DynamicResource PeligroTexto}" VerticalOptions="Start" Margin="0,2,0,0" />

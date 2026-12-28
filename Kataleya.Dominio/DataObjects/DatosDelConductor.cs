@@ -69,6 +69,18 @@ public sealed record DatosDelInicioDelConductor(
     short? SedeId,
     string? Sede,
     SalidaDelConductor? Salida,
-    LiquidacionDelConductor? Liquidacion);
+    LiquidacionDelConductor? Liquidacion,
+    DetalleDelInicioDelConductor? Detalle = null);
+
+/// <summary>Lo demás que muestra IU-P18: la hora límite de su sede, su vehículo, su licencia y su unidad.</summary>
+public sealed record DetalleDelInicioDelConductor(
+    TimeOnly HoraLimite,
+    string? Vehiculo,
+    DateOnly LicenciaVencimiento,
+    int? NumeroEstimado,
+    string? VehiculoDeLaSalida,
+    DateTime? FechaHoraAutorizacion,
+    int? PasajerosAlSalir,
+    bool AveriaPorResolver);
 
 public sealed record NombrePorDni(string NumeroDocumento, string? Nombre);

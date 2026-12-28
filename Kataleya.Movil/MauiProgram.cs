@@ -23,6 +23,7 @@ public static class MauiProgram
         });
 
         AjustesDeControles.Aplicar();
+        Kataleya.Escritorio.Components.Common.Formulario.ControlDelCelular = Components.CamposDeFormulario.Crear;
 
         // Las dependencias del cliente, como en la laptop. La impresión va a una impresora
         // térmica Bluetooth; mientras no se elija una, el celular no imprime.
@@ -34,10 +35,21 @@ public static class MauiProgram
             sp.GetRequiredService<HttpClient>(),
             sp.GetRequiredService<IRegistroTecnico>(),
             ConfiguracionMovil.Reintentos,
-            ConfiguracionMovil.PermitirHttp));
+            ConfiguracionMovil.PermitirHttp)
+        {
+            ConexionDeDescargas = ConexionHttp.Crear(ConfiguracionMovil.DireccionApi, TimeSpan.FromMinutes(2)),
+            ArchivoDeCatalogos = Path.Combine(FileSystem.AppDataDirectory, "catalogos.json")
+        });
         builder.Services.AddSingleton<INavegacion, NavegacionMovil>();
         builder.Services.AddSingleton<IDialogos, DialogosMovil>();
         builder.Services.AddSingleton<TemaServicio>();
+        builder.Services.AddSingleton<IInstaladorDeVersiones, InstaladorDelCelular>();
+        builder.Services.AddSingleton<ActualizacionDelSistema>();
+        builder.Services.AddSingleton<VigilanteDeSesion>();
+        // Lo que marca el conductor: foto, ubicación y la cola para cuando no hay señal (punto 84).
+        builder.Services.AddSingleton<ICamara, CamaraDelCelular>();
+        builder.Services.AddSingleton<IUbicacion, UbicacionDelCelular>();
+        builder.Services.AddSingleton<IColaDeReportes, ColaDeReportes>();
 #if ANDROID
         builder.Services.AddSingleton<Kataleya.Escritorio.Servicios.Impresion.IImpresora, Kataleya.Movil.Impresion.ImpresoraBluetooth>();
         builder.Services.AddSingleton<Kataleya.Escritorio.Servicios.Impresion.IImpresionDeBoletos, ImpresionDelCelular>();

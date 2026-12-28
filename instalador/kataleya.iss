@@ -1,4 +1,4 @@
-; Instalador de Windows (punto 14 de «Cambios para el programador»; ERS IS-B01, IS-B04, IS-04).
+; Instalador de Windows (ERS IS-B01, IS-B04, IS-04).
 ; Por usuario y sin permisos de administrador, con accesos directos y desinstalador.
 ; El AppId NO se cambia nunca: así una versión nueva se instala encima y conserva la
 ; configuración de la laptop (impresora y ancho de papel) (IS-04).
@@ -58,3 +58,5 @@ Name: "{autodesktop}\Kataleya VIP"; Filename: "{app}\Kataleya.Escritorio.exe"; T
 
 [Run]
 Filename: "{app}\Kataleya.Escritorio.exe"; Description: "Abrir Kataleya VIP"; Flags: nowait postinstall skipifsilent
+; Al actualizar desde el propio programa (CDU-24, /SILENT) se vuelve a abrir solo.
+Filename: "{app}\Kataleya.Escritorio.exe"; Flags: nowait skipifnotsilent

@@ -14,6 +14,7 @@ public partial class RegistroDePasajePage : PaginaMovil
         _modelo = modelo;
         BindingContext = modelo;
         modelo.DialogoSolicitado += AlSolicitarDialogo;
+        MostrarElPrimerError(modelo, Desplazamiento);
         modelo.PropertyChanged += (_, argumentos) =>
         {
             // Al cambiar de paso o registrar, la pantalla vuelve arriba para ver el aviso.
@@ -40,14 +41,30 @@ public partial class RegistroDePasajePage : PaginaMovil
         }
     }
 
-    private async void AlCambiarSentido(object? remitente, EventArgs argumentos) =>
-        await _modelo.CambiarSentidoAsync();
+    private async void AlCambiarOrigen(object? remitente, EventArgs argumentos) =>
+        await _modelo.CambiarOrigenODestinoAsync(cambioElOrigen: true);
+
+    private async void AlCambiarDestino(object? remitente, EventArgs argumentos) =>
+        await _modelo.CambiarOrigenODestinoAsync(cambioElOrigen: false);
 
     private async void AlCambiarFecha(object? remitente, DateChangedEventArgs argumentos) =>
-        await _modelo.CambiarSalidaAsync();
+        await _modelo.CambiarFechaAsync();
 
     private async void AlCambiarHora(object? remitente, EventArgs argumentos) =>
         await _modelo.CambiarSalidaAsync();
+
+    private void AlVolver(object? remitente, EventArgs argumentos) => _modelo.IrAlPaso1Command.Execute(null);
+
+    protected override bool VolverDentroDeLaPagina()
+    {
+        if (!_modelo.EsPaso2)
+        {
+            return false;
+        }
+
+        _modelo.IrAlPaso1Command.Execute(null);
+        return true;
+    }
 
     private void AlTocarAsiento(object? remitente, TappedEventArgs argumentos)
     {

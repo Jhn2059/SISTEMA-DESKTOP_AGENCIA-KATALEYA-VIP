@@ -567,6 +567,40 @@ public sealed class ClienteApiPruebas
         Assert.True(sesionIniciada);
     }
 
+    /// <summary>OP-6: el catálogo que no cambió se pide con su etiqueta y sale de lo guardado, también al reabrir.</summary>
+    [Fact]
+    public async Task LosCatalogosSeVuelvenALeerSoloSiCambian()
+    {
+        var archivo = Path.Combine(Path.GetTempPath(), $"catalogos-{Guid.NewGuid():N}.json");
+        var manejador = new ManejadorFalso()
+            .Encolar(HttpStatusCode.OK, """[{"id":1,"nombre":"Ica","orden":2}]""", "\"a1\"")
+            .Encolar(HttpStatusCode.NotModified)
+            .Encolar(HttpStatusCode.OK, """[{"id":1,"nombre":"Ica","orden":2},{"id":2,"nombre":"Pisco","orden":3}]""", "\"b2\"")
+            .Encolar(HttpStatusCode.NotModified);
+        ClienteApi Abrir() => new(
+            new HttpClient(manejador) { BaseAddress = new Uri("http://localhost/") }, new RegistroTecnicoFalso(), 0)
+        {
+            ArchivoDeCatalogos = archivo
+        };
+
+        try
+        {
+            var cliente = Abrir();
+            Assert.Single((await cliente.ObtenerDestinosAsync()).Datos!);
+            var igual = await cliente.ObtenerDestinosAsync();
+            Assert.True(igual.Exito);
+            Assert.Single(igual.Datos!);
+            Assert.Equal(2, (await cliente.ObtenerDestinosAsync()).Datos!.Count);
+            Assert.Equal(2, (await Abrir().ObtenerDestinosAsync()).Datos!.Count);
+
+            Assert.Equal([null, "\"a1\"", "\"a1\"", "\"b2\""], manejador.Envios.Select(envio => envio.Etiqueta));
+        }
+        finally
+        {
+            File.Delete(archivo);
+        }
+    }
+
     private static ClienteApi CrearCliente(ManejadorFalso manejador, int reintentos = 3)
     {
         var http = new HttpClient(manejador)
@@ -599,15 +633,21 @@ public sealed class ClienteApiPruebas
 
         public List<Envio> Envios { get; } = [];
 
-        public ManejadorFalso Encolar(HttpStatusCode estado, string? contenido = null)
+        public ManejadorFalso Encolar(HttpStatusCode estado, string? contenido = null, string? etiqueta = null)
         {
-            _respuestas.Enqueue(new HttpResponseMessage(estado)
+            var respuesta = new HttpResponseMessage(estado)
             {
                 Content = new StringContent(
                     contenido ?? string.Empty,
                     Encoding.UTF8,
                     "application/json")
-            });
+            };
+            if (etiqueta is not null)
+            {
+                respuesta.Headers.ETag = new System.Net.Http.Headers.EntityTagHeaderValue(etiqueta);
+            }
+
+            _respuestas.Enqueue(respuesta);
 
             return this;
         }
@@ -628,7 +668,8 @@ public sealed class ClienteApiPruebas
                 solicitud.Method,
                 solicitud.RequestUri!,
                 clave,
-                cuerpo));
+                cuerpo,
+                solicitud.Headers.IfNoneMatch.SingleOrDefault()?.Tag));
 
             if (!_respuestas.TryDequeue(out var respuesta))
             {
@@ -645,5 +686,6 @@ public sealed class ClienteApiPruebas
         HttpMethod Metodo,
         Uri Ruta,
         string? ClaveDeIdempotencia,
-        string? Cuerpo);
+        string? Cuerpo,
+        string? Etiqueta);
 }

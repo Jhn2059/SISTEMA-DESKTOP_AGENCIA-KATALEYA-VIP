@@ -224,6 +224,21 @@ public sealed class ServicioTurnos
             .ToList();
     }
 
+    /// <summary>La foto del turno, con un enlace que vence a los 10 minutos, y su ubicación.</summary>
+    public async Task<FotoDelTurno> ObtenerFotoAsync(long id)
+    {
+        var turno = await _turnos.BuscarAsync(id)
+            ?? throw new ReglaDeNegocioException("No se encontró el turno.", "id");
+
+        return new FotoDelTurno(
+            turno.Id,
+            turno.RutaFoto is string ruta
+                ? await _fotos.ObtenerEnlaceAsync(ruta, TimeSpan.FromMinutes(10))
+                : null,
+            turno.Latitud,
+            turno.Longitud);
+    }
+
     private async Task<bool> DebeLaCocheraAsync(Conductor conductor, DateOnly fecha)
     {
         if (conductor.VehiculoId is not int vehiculoId)

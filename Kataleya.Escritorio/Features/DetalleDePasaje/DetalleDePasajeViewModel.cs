@@ -7,6 +7,7 @@ using Kataleya.Contratos;
 using Kataleya.Dominio.DataObjects;
 using Kataleya.Dominio.Enums;
 using Kataleya.Dominio.ValueObjects;
+using Kataleya.Escritorio.Components.Common;
 using Kataleya.Escritorio.Servicios;
 using Kataleya.Escritorio.Servicios.Impresion;
 
@@ -88,7 +89,19 @@ public partial class DetalleDePasajeViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(TextoBotonDelGrupo))]
     [NotifyPropertyChangedFor(nameof(NotaDelBoletoDelGrupo))]
     [NotifyPropertyChangedFor(nameof(PuedeModificarGrupo))]
+    [NotifyPropertyChangedFor(nameof(PuedeCancelarGrupo))]
+    [NotifyPropertyChangedFor(nameof(GrupoCancelado))]
+    [NotifyPropertyChangedFor(nameof(EstadoClave))]
+    [NotifyPropertyChangedFor(nameof(EstadoTexto))]
+    [NotifyPropertyChangedFor(nameof(DetalleDelPagoTexto))]
+    [NotifyPropertyChangedFor(nameof(PuedeCobrar))]
+    [NotifyPropertyChangedFor(nameof(MensajeDeCobro))]
     private DatosDeGrupo? grupo;
+
+    /// <summary>El integrante elegido en la lista del grupo para marcarlo «No se presentó».</summary>
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(PuedeMarcarNoSePresento))]
+    private FilaDeIntegrante? integranteElegido;
 
     [ObservableProperty]
     private bool estaCargando;
@@ -206,9 +219,9 @@ public partial class DetalleDePasajeViewModel : ObservableObject
 
     private static string EtiquetaDelMonto(MedioPago medio) => medio switch
     {
-        MedioPago.Yape => "Monto por Yape *",
-        MedioPago.Plin => "Monto por Plin *",
-        _ => "Monto en efectivo *"
+        MedioPago.Yape => "Paga ahora por Yape *",
+        MedioPago.Plin => "Paga ahora por Plin *",
+        _ => "Paga ahora en efectivo *"
     };
 
     partial void OnMedioDeCobroChanged(string? oldValue, string newValue)
@@ -336,9 +349,11 @@ public partial class DetalleDePasajeViewModel : ObservableObject
 
     public bool EsAdministradorPanel => _cliente.EsAdministrador;
 
-    public string EstadoClave => Pasaje?.Estado ?? string.Empty;
+    // El de un grupo es el suyo: que falte el responsable no cambia el estado de todos.
+    public string EstadoClave => (EsGrupo ? Grupo?.Estado : null) ?? Pasaje?.Estado ?? string.Empty;
 
-    public string EstadoTexto => TraducirEstado(EstadoClave);
+    // Un grupo no se anula: se cancela.
+    public string EstadoTexto => EsGrupo && EstadoClave == "Anulado" ? "Cancelado" : TraducirEstado(EstadoClave);
 
     public string CodigoDelPasaje => Pasaje is null ? string.Empty : $"P-{Pasaje.Id:D4}";
 
@@ -363,6 +378,14 @@ public partial class DetalleDePasajeViewModel : ObservableObject
     {
         get
         {
+            if (GrupoCancelado && Grupo is not null)
+            {
+                var devuelto = Grupo.Pagos.Where(item => item.Tipo == "Devolucion").Sum(item => item.Monto);
+                return $"Cancelado{(Pasaje?.FechaAnulacion is DateTime fecha ? $" el {fecha.ToString("dd/MM/yyyy HH:mm", Cultura)}" : string.Empty)}" +
+                    $" · Devuelto: {FormatearSoles(devuelto)} · Retenido: {FormatearSoles(Grupo.Pagado)}" +
+                    $" · Motivo: {Pasaje?.MotivoAnulacion}";
+            }
+
             var pago = Pagos.FirstOrDefault();
             return pago is null
                 ? string.Empty
@@ -431,19 +454,97 @@ public partial class DetalleDePasajeViewModel : ObservableObject
 
     public bool PuedeCobrar =>
         Pasaje is not null &&
-        !EsGrupo &&
-        Pasaje.Saldo > 0 &&
-        Pasaje.Estado is not ("Pagado" or "Anulado" or "NoSePresento");
+        (EsGrupo
+            ? Grupo is { Saldo: > 0 } && Grupo.Pasajes.Any(pasaje => pasaje.Estado is not ("Anulado" or "NoSePresento"))
+            : Pasaje.Saldo > 0 && Pasaje.Estado is not ("Pagado" or "Anulado" or "NoSePresento"));
+
+    private decimal SaldoPorCobrar => (EsGrupo ? Grupo?.Saldo : Pasaje?.Saldo) ?? 0m;
 
     public bool PuedeAnular =>
         Pasaje is not null &&
         !EsGrupo &&
         Pasaje.Estado is not ("Anulado" or "NoSePresento");
 
+    // En un grupo se marca al integrante elegido (RF-04).
     public bool PuedeMarcarNoSePresento =>
         Pasaje is not null &&
-        Pasaje.Estado is not ("Anulado" or "NoSePresento") &&
-        DateTime.Now > Pasaje.FechaHoraSalida;
+        DateTime.Now > Pasaje.FechaHoraSalida &&
+        (EsGrupo
+            ? _cliente.EsAdministrador && IntegranteElegido is { PuedeMarcarse: true }
+            : Pasaje.Estado is not ("Anulado" or "NoSePresento"));
+
+    /// <summary>Después de la salida, tocar a un integrante lo elige; tocarlo otra vez lo deja.</summary>
+    public void ElegirIntegrante(FilaDeIntegrante fila)
+    {
+        if (!_cliente.EsAdministrador || !fila.PuedeMarcarse || Pasaje is null || DateTime.Now <= Pasaje.FechaHoraSalida)
+        {
+            return;
+        }
+
+        var elegido = ReferenceEquals(IntegranteElegido, fila) ? null : fila;
+        foreach (var integrante in Integrantes)
+        {
+            integrante.EstaElegido = ReferenceEquals(integrante, elegido);
+        }
+
+        IntegranteElegido = elegido;
+    }
+
+    public string MensajeDeNoSePresento => EsGrupo && IntegranteElegido is { } integrante
+        ? $"{integrante.Nombre} no se presentó a la salida. No tendrá devolución y el precio acordado del grupo no cambia."
+        : "El pasajero no se presentó a la salida. El pasaje no tendrá devolución.";
+
+    public bool GrupoCancelado => EsGrupo && Grupo?.Estado == "Anulado";
+
+    /// <summary>Un grupo no se anula: el Administrador lo cancela antes de su salida.</summary>
+    public bool PuedeCancelarGrupo => PuedeModificarGrupo;
+
+    public string MensajeDeCancelacion => Grupo is not { Pagado: > 0 } grupo
+        ? "El grupo no tiene pagos. Sus unidades quedan libres. No se puede deshacer."
+        : FaltanMenosDeTresHoras
+        ? $"El grupo pagó {FormatearSoles(grupo.Pagado)}. Sus unidades quedan libres. No se puede deshacer."
+        : $"Se devolverá todo lo pagado ({FormatearSoles(grupo.Pagado)}) por Yape. Sus unidades quedan libres. No se puede deshacer.";
+
+    /// <summary>Con menos de 3 horas la agencia decide cuánto devuelve; antes, se devuelve todo.</summary>
+    public MontoDeDialogo? CrearMontoADevolver() =>
+        FaltanMenosDeTresHoras && Grupo is { Pagado: > 0 } grupo
+            ? new MontoDeDialogo(
+                "Monto que se devuelve por Yape (S/)",
+                grupo.Pagado,
+                $"Escriba un monto de 0 a {grupo.Pagado.ToString("N2", Cultura)}. Escriba 0 si no se devuelve nada.",
+                monto => $"La agencia se queda con {FormatearSoles(grupo.Pagado - monto)}.")
+            : null;
+
+    public async Task CancelarGrupoAsync(string motivo, decimal? montoADevolver)
+    {
+        if (Grupo is null || EstaCargando)
+        {
+            return;
+        }
+
+        MensajeDeError = string.Empty;
+        MensajeDeExito = string.Empty;
+        EstaCargando = true;
+        try
+        {
+            var resultado = await _cliente.CancelarGrupoAsync(
+                Grupo.Id,
+                new SolicitudDeCancelacionDeGrupo(motivo.Trim(), montoADevolver));
+            if (!resultado.Exito || resultado.Datos is null)
+            {
+                await ManejarErrorAsync(resultado, "No se pudo cancelar el grupo.");
+                return;
+            }
+
+            MensajeDeExito = $"Grupo {Grupo.Codigo} cancelado.";
+        }
+        finally
+        {
+            EstaCargando = false;
+        }
+
+        await RecargarAsync();
+    }
 
     public bool PuedeModificar =>
         Pasaje is not null &&
@@ -500,14 +601,16 @@ public partial class DetalleDePasajeViewModel : ObservableObject
 
     /// <summary>Punto 30: pagado, con el boleto todavía sin imprimir (celular o falla de la impresora).</summary>
     public bool BoletoPorImprimir => ImprimeEnEsteEquipo && EsGrupo
-        ? BoletoDelGrupo is { FechaHoraImpresion: null }
+        ? !GrupoCancelado && BoletoDelGrupo is { FechaHoraImpresion: null }
         : ImprimeEnEsteEquipo && Pasaje is { Estado: "Pagado", Boleto.FechaHoraImpresion: null };
 
-    public bool PuedeImprimirDelGrupo => ImprimeEnEsteEquipo && BoletoDelGrupo is not null;
+    public bool PuedeImprimirDelGrupo => ImprimeEnEsteEquipo && !GrupoCancelado && BoletoDelGrupo is not null;
 
     public string TextoBotonDelGrupo => BoletoPorImprimir ? "Imprimir boleto" : "Reimprimir boleto";
 
-    public string NotaDelBoletoDelGrupo => BoletoDelGrupo is null
+    public string NotaDelBoletoDelGrupo => GrupoCancelado
+        ? "El grupo está cancelado: no viaja y su boleto ya no se imprime."
+        : BoletoDelGrupo is null
         ? "El boleto del grupo se emite cuando los pagos cubren el precio acordado."
         : NoImprimeEnEsteEquipo
         ? "El boleto del grupo, con el responsable o con la lista de integrantes, se imprime desde la laptop de la agencia."
@@ -518,6 +621,8 @@ public partial class DetalleDePasajeViewModel : ObservableObject
     public string MensajeDeCobro =>
         Pasaje is null
             ? "Registre el pago pendiente del pasaje."
+            : EsGrupo
+            ? $"Grupo {Grupo?.Codigo} · saldo pendiente: {SaldoTexto}. Se paga completo, en una sola vez."
             : $"Pasaje #{Pasaje.Id} · saldo pendiente: {SaldoTexto}.";
 
     public string AvisoDeTiempo
@@ -826,6 +931,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
         }
 
         Grupo = resultado.Datos;
+        IntegranteElegido = null;
         Integrantes.Clear();
 
         var numero = 0;
@@ -851,7 +957,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
         if (MostrarCobro)
         {
             MedioDeCobro = MedioDeCobroEfectivo;
-            MontoDelCobro = (Pasaje?.Saldo ?? 0m).ToString("0.00", Cultura);
+            MontoDelCobro = SaldoPorCobrar.ToString("0.00", Cultura);
             MontoEfectivo = MontoDelCobro;
             MontoYape = string.Empty;
             MontoPlin = string.Empty;
@@ -900,10 +1006,23 @@ public partial class DetalleDePasajeViewModel : ObservableObject
 
         var total = pagos.Sum(pago => pago.Importe);
 
-        if (total > Pasaje.Saldo)
+        if (total > SaldoPorCobrar)
         {
             ErrorDeCobro =
-                $"[PAG-01] El monto (S/ {total.ToString("0.00", CultureInfo.InvariantCulture)}) es mayor que el saldo ({SaldoTexto}). Corrija el monto.";
+                $"[PAG-01] Lo que paga ahora ({FormatearSoles(total)}) es mayor que el saldo ({SaldoTexto}). Corríjalo.";
+            return;
+        }
+
+        if (EsGrupo && total < SaldoPorCobrar)
+        {
+            // RF-31: el grupo se cobra una sola vez, por el monto total.
+            ErrorDeCobro = $"El grupo se paga completo, en una sola vez: faltan {FormatearSoles(SaldoPorCobrar - total)}.";
+            return;
+        }
+
+        if (EsGrupo)
+        {
+            await CobrarGrupoAsync(pagos);
             return;
         }
 
@@ -968,6 +1087,48 @@ public partial class DetalleDePasajeViewModel : ObservableObject
                     : "Pago registrado. El pasaje quedó Pagado; boleto por imprimir.";
                 MensajeDeError = falla;
             }
+        }
+    }
+
+    private async Task CobrarGrupoAsync(List<PagoSolicitado> pagos)
+    {
+        if (Grupo is not { } grupo)
+        {
+            return;
+        }
+
+        EstaCargando = true;
+        try
+        {
+            var resultado = await _cliente.CobrarGrupoAsync(grupo.Id, pagos);
+            if (resultado.SesionExpirada)
+            {
+                await CerrarSesionAsync();
+                return;
+            }
+
+            if (!resultado.Exito)
+            {
+                await ManejarErrorAsync(resultado, "No se pudo registrar el cobro.");
+                ErrorDeCobro = MensajeDeError;
+                MensajeDeError = string.Empty;
+                return;
+            }
+        }
+        finally
+        {
+            EstaCargando = false;
+        }
+
+        MostrarCobro = false;
+        await RecargarAsync();
+        MensajeDeExito = Impresion is null
+            ? "Pago registrado. El grupo quedó Pagado; el boleto se imprime desde la laptop de la agencia."
+            : "Pago registrado. El grupo quedó Pagado.";
+        if (Impresion is not null && await ImprimirAsync() is { Length: > 0 } falla)
+        {
+            MensajeDeExito = "Pago registrado. El grupo quedó Pagado; boleto por imprimir.";
+            MensajeDeError = falla;
         }
     }
 
@@ -1241,7 +1402,12 @@ public partial class DetalleDePasajeViewModel : ObservableObject
         MensajeDeExito = mensaje;
     }
 
-    public async Task AnularAsync(string motivo)
+    /// <summary>«Devolver el adelanto (S/ 60.00) como excepción»: solo si hay algo retenido que devolver.</summary>
+    public string? CasillaDeExcepcion => FaltanMenosDeTresHoras && Pasaje is { Pagado: > 0 } pasaje
+        ? $"Devolver {(pasaje.Saldo > 0 ? "el adelanto" : "lo pagado")} ({FormatearSoles(pasaje.Pagado)}) como excepción"
+        : null;
+
+    public async Task AnularAsync(string motivo, bool devolverComoExcepcion = false)
     {
         if (Pasaje is null || EstaCargando)
         {
@@ -1263,7 +1429,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
         {
             var resultado = await _cliente.AnularPasajeAsync(
                 Pasaje.Id,
-                new SolicitudDeAnulacionDePasaje(motivo.Trim()));
+                new SolicitudDeAnulacionDePasaje(motivo.Trim(), devolverComoExcepcion));
 
             if (resultado.SesionExpirada)
             {
@@ -1300,7 +1466,14 @@ public partial class DetalleDePasajeViewModel : ObservableObject
 
         try
         {
-            var resultado = await _cliente.MarcarNoSePresentoAsync(Pasaje.Id);
+            var integrante = EsGrupo ? IntegranteElegido : null;
+            if (EsGrupo && integrante is null)
+            {
+                MensajeDeError = "Elija al integrante que no se presentó.";
+                return;
+            }
+
+            var resultado = await _cliente.MarcarNoSePresentoAsync(integrante?.PasajeId ?? Pasaje.Id);
 
             if (resultado.SesionExpirada)
             {
@@ -1314,13 +1487,21 @@ public partial class DetalleDePasajeViewModel : ObservableObject
                 return;
             }
 
-            Pasaje = resultado.Datos;
-            MensajeDeExito = "El pasaje quedó como «No se presentó».";
+            if (integrante is null)
+            {
+                Pasaje = resultado.Datos;
+                MensajeDeExito = "El pasaje quedó como «No se presentó».";
+                return;
+            }
+
+            MensajeDeExito = $"{integrante.Nombre} quedó como «No se presentó».";
         }
         finally
         {
             EstaCargando = false;
         }
+
+        await RecargarAsync();
     }
 
     [RelayCommand]
@@ -1482,13 +1663,32 @@ public sealed class FilaDePago
     };
 }
 
-public sealed partial class FilaDeIntegrante
+public sealed partial class FilaDeIntegrante : ObservableObject
 {
+    [ObservableProperty]
+    private bool estaElegido;
+
+    public long PasajeId { get; }
+
+    /// <summary>No viaja: se muestra junto a su documento.</summary>
+    public string EstadoAparte { get; }
+
+    public bool PuedeMarcarse => EstadoAparte.Length == 0;
+
+    public bool NoViaja => !PuedeMarcarse;
+
     public bool EsAlterna { get; set; }
 
     public FilaDeIntegrante(DatosDePasaje pasaje, int numero)
     {
         Numero = numero;
+        PasajeId = pasaje.Id;
+        EstadoAparte = pasaje.Estado switch
+        {
+            "NoSePresento" => "No se presentó",
+            "Anulado" => "Cancelado",
+            _ => string.Empty
+        };
         Nombre = pasaje.NombrePasajero;
         Documento = $"{TraducirDocumento(pasaje.TipoDocumento)} {pasaje.NumeroDocumento}";
         Asiento = pasaje.NumeroAsiento is int asiento

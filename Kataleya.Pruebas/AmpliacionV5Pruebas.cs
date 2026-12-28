@@ -239,7 +239,11 @@ public sealed class AmpliacionV5Pruebas
     {
         var e = new EscenarioDeSalidas();
         e.EntrarComo(e.Juan);
-        Assert.Equal(MomentoDelConductor.SinTurno, (await e.DelConductor.ObtenerInicioAsync()).Momento);
+        var sinTurno = await e.DelConductor.ObtenerInicioAsync();
+        Assert.Equal(MomentoDelConductor.SinTurno, sinTurno.Momento);
+        Assert.StartsWith("ABC-123", sinTurno.Detalle!.Vehiculo);
+        Assert.Equal(e.Juan.LicenciaVencimiento, sinTurno.Detalle.LicenciaVencimiento);
+        Assert.False(sinTurno.Detalle.AveriaPorResolver);
 
         e.EnCola(e.Rosa, 1);
         e.EnCola(e.Juan, 2);
@@ -248,6 +252,7 @@ public sealed class AmpliacionV5Pruebas
         Assert.Equal(MomentoDelConductor.EnCola, enCola.Momento);
         Assert.Equal((short)2, enCola.LugarEnCola);
         Assert.Null(enCola.FechaHoraEstimadaDeSalida);
+        Assert.Null(enCola.Detalle!.NumeroEstimado);
 
         e.EntrarComoAdministradora();
         var unidad = e.Unidad(2);
@@ -478,7 +483,7 @@ public sealed class AmpliacionV5Pruebas
                 Movimientos, bitacora, transaccion, Base.Reloj, Base.Contexto);
             DelConductor = new ServicioDelConductor(
                 conductores, vehiculos, Base.TurnosRepositorio, Base.UnidadesSalidaRepositorio,
-                liquidaciones, lector, Base.Reloj, Base.Contexto);
+                liquidaciones, Base.AveriasRepositorio, Base.Parametros, lector, Base.Reloj, Base.Contexto);
         }
 
         public EscenarioDeConfiguracion Base { get; } = new();

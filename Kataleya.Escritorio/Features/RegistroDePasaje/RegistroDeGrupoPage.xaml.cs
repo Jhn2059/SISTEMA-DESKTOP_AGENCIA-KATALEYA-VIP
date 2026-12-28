@@ -26,9 +26,14 @@ public partial class RegistroDeGrupoPage : ContentPage
         modelo.DialogoSolicitado += AlSolicitarDialogo;
     }
 
+    public bool EsModificacion => ((RegistroDeGrupoViewModel)BindingContext).EsModificacion;
+
     /// <summary>Modificar un grupo guardado con los mismos pasos de su registro (RF-31).</summary>
-    public void PrepararModificacion(long grupoId, Action<string>? alGuardar) =>
+    public void PrepararModificacion(long grupoId, Action<string>? alGuardar)
+    {
+        Lateral.OpcionActiva = "pasajes";
         ((RegistroDeGrupoViewModel)BindingContext).PrepararModificacion(grupoId, alGuardar);
+    }
 
     // VAL-04: diálogo del diseño en lugar de un texto suelto.
     private async void AlSolicitarDialogo(object? remitente, SolicitudDeDialogo solicitud) =>
@@ -58,64 +63,8 @@ public partial class RegistroDeGrupoPage : ContentPage
     private void AlternarLateral() =>
         Lateral.Alternar(Raiz);
 
-    private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos)
-    {
-        if (argumentos.Opcion == "registrar-pasaje")
-        {
-            return;
-        }
-
-        if (argumentos.Opcion == "panel")
-        {
-            await _navegacion.IrAlPanelAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "pasajes")
-        {
-            await _navegacion.IrAListaDePasajesAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "cuadre-ventas")
-        {
-            await _navegacion.IrACuadreDeVentasAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "registro-diferido")
-        {
-            await _navegacion.IrARegistroDiferidoAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "bitacora" && _cliente.EsAdministrador)
-        {
-            await _navegacion.IrABitacoraAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "configuracion" && _cliente.EsAdministrador)
-        {
-            await _navegacion.IrAConfiguracionAsync();
-            return;
-        }
-
-        await DisplayAlertAsync(
-            "Próximamente",
-            $"La pantalla «{NombreDeOpcion(argumentos.Opcion)}» se implementará en la siguiente entrega.",
-            "Entendido");
-    }
-
-    private static string NombreDeOpcion(string opcion) => opcion switch
-    {
-        "pasajes" => "Pasajes",
-        "cuadre-ventas" => "Cuadre de ventas",
-        "registro-diferido" => "Registro diferido",
-        "bitacora" => "Bitácora",
-        "configuracion" => "Configuración",
-        _ => opcion
-    };
+    private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos) =>
+        await _navegacion.IrAOpcionAsync(argumentos.Opcion);
 
     private void AlSolicitarMenuDeCuenta(object? remitente, EventArgs argumentos) =>
         _ = AbrirMenuDeCuentaAsync();

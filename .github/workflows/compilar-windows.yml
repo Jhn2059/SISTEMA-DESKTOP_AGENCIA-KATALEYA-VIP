@@ -2,6 +2,7 @@ name: Compilar Kataleya
 
 on:
   push:
+    branches: ['**']
   pull_request:
 
 jobs:
@@ -18,6 +19,25 @@ jobs:
         run: dotnet test Kataleya.Pruebas/Kataleya.Pruebas.csproj --no-restore
       - name: Compilar API
         run: dotnet build Kataleya.Api/Kataleya.Api.csproj
+
+  # Comprueba que el APK compila y se firma, con una clave que se descarta. No sirve para instalar:
+  # el de verdad lo arma «Publicar versión».
+  celular:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: 10.0.x
+      - name: Instalar MAUI
+        run: dotnet workload install maui-android
+      - name: Armar un APK de prueba
+        run: |
+          $clave = Join-Path $env:RUNNER_TEMP 'prueba.keystore'
+          & "$env:JAVA_HOME\bin\keytool" -genkeypair -keystore $clave -alias androiddebugkey -storepass android -keypass android -keyalg RSA -keysize 2048 -validity 30 -dname 'CN=Prueba'
+          $datos = & "$env:JAVA_HOME\bin\keytool" -list -v -keystore $clave -alias androiddebugkey -storepass android
+          $huella = ($datos | Select-String 'SHA256:\s*([0-9A-F:]{95})').Matches[0].Groups[1].Value.Replace(':', '')
+          ./instalador/armar-apk.ps1 -ArchivoDeClave $clave -Huella $huella
 
   escritorio:
     runs-on: windows-latest

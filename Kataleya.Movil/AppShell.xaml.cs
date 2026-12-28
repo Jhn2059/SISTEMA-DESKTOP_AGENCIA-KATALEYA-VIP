@@ -1,4 +1,5 @@
 using Kataleya.Movil.Features.Bitacora;
+using Kataleya.Movil.Features.Conductor;
 using Kataleya.Movil.Features.Configuracion;
 using Kataleya.Movil.Features.CuadreDeVentas;
 using Kataleya.Movil.Features.InicioDeSesion;
@@ -6,6 +7,7 @@ using Kataleya.Movil.Features.ListaDePasajes;
 using Kataleya.Movil.Features.PanelPrincipal;
 using Kataleya.Movil.Features.RegistroDePasaje;
 using Kataleya.Movil.Features.RegistroDiferido;
+using Kataleya.Movil.Features.Salidas;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Kataleya.Movil;
@@ -28,7 +30,15 @@ public partial class AppShell : Shell
         typeof(CuadreDeVentasPage),
         typeof(RegistroDiferidoPage),
         typeof(BitacoraPage),
-        typeof(ConfiguracionPage)
+        typeof(ConfiguracionPage),
+        typeof(SalidasDelDiaPage),
+        typeof(TurnosPage),
+        typeof(ConductoresPage),
+        typeof(LiquidacionPage),
+        typeof(IngresosYEgresosPage),
+        typeof(CocheraYSancionesPage),
+        typeof(InicioDelConductorPage),
+        typeof(MisSalidasPage)
     ];
 
     private readonly IServiceProvider _servicios;

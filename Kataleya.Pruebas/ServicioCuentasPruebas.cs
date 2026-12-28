@@ -261,6 +261,8 @@ public sealed class ServicioCuentasPruebas
 
         Assert.NotNull(ultimo);
         Assert.Equal(MotivoDeRechazo.CuentaBloqueada, ultimo.Rechazo);
+        // «Seguridad» busca los bloqueos por este texto.
+        Assert.Contains(escenario.Bitacora.Registros, registro => registro.Operacion.Contains("se bloqueó por"));
 
         escenario.Reloj.Ahora = escenario.Reloj.Ahora.AddMinutes(6);
 

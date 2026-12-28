@@ -120,6 +120,48 @@ public sealed class ClienteApiConfiguracionPruebas
         Assert.Contains("hora=07%3A30", envio.Ruta.Query);
     }
 
+    [Fact]
+    public async Task Foto_del_turno_lee_el_enlace_y_la_ubicacion()
+    {
+        var manejador = new ManejadorFalso().Encolar(
+            HttpStatusCode.OK,
+            """{"idTurno":7,"enlace":"https://fotos.test/7.jpg","latitud":-12.06,"longitud":-75.2}""");
+
+        var resultado = await CrearCliente(manejador).ObtenerFotoDelTurnoAsync(7);
+
+        Assert.True(resultado.Exito);
+        Assert.Equal("/turnos/7/foto", Assert.Single(manejador.Envios).Ruta.AbsolutePath);
+    }
+
+    [Fact]
+    public async Task Liquidar_envia_los_pagos_con_idempotencia()
+    {
+        var manejador = new ManejadorFalso().Encolar(HttpStatusCode.BadRequest, "{}");
+
+        await CrearCliente(manejador).LiquidarAsync(9, [new PagoSolicitado(MedioPago.Plin, 30)]);
+
+        var envio = Assert.Single(manejador.Envios);
+        Assert.Equal(HttpMethod.Post, envio.Metodo);
+        Assert.Equal("/unidades/9/liquidacion", envio.Ruta.AbsolutePath);
+        Assert.Contains("30", envio.Cuerpo);
+        Assert.NotNull(envio.ClaveDeIdempotencia);
+    }
+
+    [Fact]
+    public async Task Horarios_del_dia_pide_el_sentido_y_la_fecha()
+    {
+        var manejador = new ManejadorFalso().Encolar(HttpStatusCode.OK, "[]");
+
+        var resultado = await CrearCliente(manejador).ObtenerHorariosDelDiaAsync(
+            Sentido.IcaHuancayo,
+            new DateOnly(2026, 12, 27));
+
+        Assert.True(resultado.Exito);
+        Assert.Equal(
+            "/salidas/IcaHuancayo/2026-12-27/horarios",
+            Assert.Single(manejador.Envios).Ruta.AbsolutePath);
+    }
+
     private static ClienteApi CrearCliente(ManejadorFalso manejador)
     {
         var http = new HttpClient(manejador)
