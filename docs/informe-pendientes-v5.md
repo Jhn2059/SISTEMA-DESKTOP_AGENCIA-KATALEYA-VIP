@@ -48,7 +48,6 @@ Las variables de Render están en [configuracion-y-publicacion.md](configuracion
 ## 4. Falta hacer
 
 - **Avisos al celular (Firebase).** El servidor y la aplicación tienen la base, pero falta crear el proyecto de Firebase, configurarlo y registrar cada celular.
-- **Actualizar el paquete `System.Security.Cryptography.Pkcs` 8.0.1**, que tiene avisos de seguridad publicados.
 
 ### Requisitos señalados como incompletos
 
