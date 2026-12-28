@@ -55,3 +55,29 @@ Las rutas de salidas, conductores y dinero están en `Kataleya.Api/RutasDeSalida
 - **Medio de la comisión:** entra en el medio en que quedó retenida (cobrado menos entregado); si por algún medio se entregó más de lo cobrado, entra entera en efectivo.
 - **Cochera atrasada (RN-65):** un mes se debe solo si el vehículo trabajó en él y no lo pagó.
 - **Multa sin pagar:** queda registrada como no pagada; el documento no trae una ruta para cobrarla después.
+
+## Generar los instaladores con GitHub
+
+El workflow «Publicar versión» arma el instalador de Windows y el APK firmado, y los deja en un Release en **borrador**. Lo puede iniciar cualquiera con permiso de escritura en el repositorio.
+
+### Una sola vez: cargar la clave de firma
+
+En los Secrets de Actions del repositorio:
+
+| Secret | Valor |
+|---|---|
+| `KATALEYA_KEYSTORE` | El archivo de la clave, en Base64. **Obligatorio** |
+| `KATALEYA_CLAVE` | Su contraseña. Solo si no es la estándar de las claves «debug» de Android |
+| `KATALEYA_ALIAS` | Su alias. Solo si no es `androiddebugkey` |
+
+El APK 1.0.3 se firmó con una clave «debug» de Android (`CN=Android Debug`). El guion `instalador/armar-apk.ps1` tiene su huella pública y se detiene si la clave cargada es otra, porque Android no actualizaría la aplicación instalada.
+
+El archivo de la clave no va nunca al repositorio. Guarde una copia fuera de GitHub: un Secret no se puede volver a descargar.
+
+### En cada versión
+
+1. En `Directory.Build.props`, subir `KataleyaVersion` y `KataleyaCompilacion` (esta, siempre mayor que la anterior), y subir el cambio.
+2. Iniciar el workflow de una de estas formas:
+   - Con una etiqueta igual a la versión: `git tag v1.3.0` y `git push origin v1.3.0`.
+   - Con **Actions → Publicar versión → Run workflow**. GitHub muestra este botón solo cuando el workflow ya está en `main`.
+3. En **Releases**, revisar el borrador, probar los dos archivos y pulsar **Publish release**. Desde ese momento los equipos reciben el aviso de actualización.

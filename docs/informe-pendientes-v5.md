@@ -13,14 +13,14 @@ Las pantallas de la v5 para laptop y celular están hechas y conectadas a la API
 | Cancelación de grupos contra una API y una base locales | Correcta, también en las pantallas |
 | Compilación Release de la laptop y de la API | Correcta |
 | Pantallas del celular | Vistas en una ventana de Windows, **no en un Android** |
-| APK de Android | **Sin compilar** en este equipo |
+| APK de Android | Compila y se firma en GitHub con una clave de prueba. **Falta probarlo en un celular** |
 
 Las aplicaciones apuntan al servidor de producción (Render).
 
 ## 2. Falta para publicar
 
-1. **Generar el instalador y el APK.** Los genera la misma persona que hizo la versión anterior.
-   - El APK debe llevar la **misma firma** que el anterior; con otra, Android no lo instala encima.
+1. **Generar el instalador y el APK.** Los arma GitHub con el workflow «Publicar versión»; los pasos están en la [guía](configuracion-y-publicacion.md#generar-los-instaladores-con-github). Falta cargar la clave de firma en los Secrets y hacer la primera prueba completa.
+   - El APK debe llevar la **misma firma** que el anterior; con otra, Android no lo instala encima. El workflow lo comprueba contra la firma del APK 1.0.3.
    - El número de compilación debe ser **mayor que 17**.
 2. **Hacer un respaldo de la base** y publicar con la agencia cerrada.
 3. **Publicar en este orden:**
