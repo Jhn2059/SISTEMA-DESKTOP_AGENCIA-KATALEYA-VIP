@@ -30,9 +30,11 @@ Las aplicaciones apuntan al servidor de producción (Render).
    4. La API nueva, apenas termine el 24
    5. Las aplicaciones de laptop y celular
    6. `sql/25-cron-v5.sql`, reemplazando antes `<la-api>` y la clave del programador de tareas
-4. **Configurar el actualizador en Render:** `Versiones__Repositorio` y `Versiones__Token`. El `.exe` y el `.apk` se publican en los Releases del repositorio que se indique ahí.
-   - El ERS y el SDD piden un repositorio **privado aparte**, distinto de este, que es público.
-   - También funciona con este mismo repositorio, pero cualquiera podría descargar los instaladores. `Versiones__Token` se necesita en los dos casos.
+4. **Configurar el actualizador en Render:** `Versiones__Repositorio` y `Versiones__Token`. El `.exe` y el `.apk` se publican en los Releases de **este mismo repositorio** (decidido el 28/12/2026).
+   - `Versiones__Repositorio` = `Jhn2059/SISTEMA-DESKTOP_AGENCIA-KATALEYA-VIP`.
+   - `Versiones__Token` = una clave de GitHub de solo lectura. Se necesita aunque el repositorio sea público, y va solo en Render, nunca en el código.
+   - Cada Release lleva los dos archivos y el número de versión como etiqueta, por ejemplo `v2.0.0`. No debe quedar como borrador ni como «pre-release».
+   - Como el repositorio es público, cualquiera puede descargar los instaladores.
 5. **Instalar esta versión a mano** en cada equipo. Desde la siguiente ya se actualiza desde el propio sistema.
 
 Los scripts 22 a 25 no borran datos; el 23 cambia el nombre de algunos estados. **No ejecutar** los scripts de limpieza (03 y 21): borran información.
@@ -66,7 +68,7 @@ Vienen de la revisión del ERS 0110 (diciembre de 2026) y **no se volvieron a re
 
 ### Documentos del proyecto
 
-El ERS y el SDD todavía no recogen la regla decidida el 28/12/2026 para los grupos:
+El ERS y el SDD todavía piden un repositorio privado aparte para los instaladores; se decidió usar este mismo. Tampoco recogen la regla decidida el 28/12/2026 para los grupos:
 
 - Un integrante no se quita. Si no viaja, se marca «No se presentó» después de la hora de salida; el precio no cambia.
 - Un grupo no se anula: el Administrador lo **cancela** antes de la salida, con un motivo.
