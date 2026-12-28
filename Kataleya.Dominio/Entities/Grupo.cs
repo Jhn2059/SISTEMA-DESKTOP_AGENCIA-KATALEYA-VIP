@@ -76,10 +76,19 @@ public sealed class Grupo
     public decimal Pagado => _pagos.Sum(pago =>
         pago.Tipo == TipoDeMovimiento.Devolucion ? -pago.Monto : pago.Monto);
 
-    public decimal Saldo => Math.Max(0, PrecioAcordado - Pagado);
+    /// <summary>
+    /// Un grupo no se anula: se cancela completo. Se guarda como «Anulado» en cada pasaje, para no
+    /// cambiar la base, y se muestra «Cancelado».
+    /// </summary>
+    public bool EstaCancelado =>
+        _pasajes.Count > 0 && _pasajes.All(pasaje => pasaje.Estado == EstadoPasaje.Anulado);
+
+    public decimal Saldo => EstaCancelado ? 0 : Math.Max(0, PrecioAcordado - Pagado);
 
     public EstadoPasaje Estado =>
-        Pagado >= PrecioAcordado
+        EstaCancelado
+            ? EstadoPasaje.Anulado
+            : Pagado >= PrecioAcordado
             ? EstadoPasaje.Pagado
             : Pagado > 0
                 ? EstadoPasaje.ReservadoConAdelanto

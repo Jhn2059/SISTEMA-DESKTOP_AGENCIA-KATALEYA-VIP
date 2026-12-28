@@ -83,14 +83,46 @@ public partial class DetalleDePasajePage : ContentPage
 
     private async void AlTocarNoSePresento(object? remitente, TappedEventArgs argumentos)
     {
+        if (!_modelo.PuedeMarcarNoSePresento)
+        {
+            return;
+        }
+
         var confirmar = await Dialogo.ConfirmarAsync(
             "¿Marcar «No se presentó»?",
-            "El pasajero no se presentó a la salida. El pasaje no tendrá devolución.",
+            _modelo.MensajeDeNoSePresento,
             "Sí, marcar");
 
         if (confirmar)
         {
             await _modelo.MarcarNoSePresentoAsync();
+        }
+    }
+
+    private void AlTocarIntegrante(object? remitente, TappedEventArgs argumentos)
+    {
+        if (argumentos.Parameter is FilaDeIntegrante fila)
+        {
+            _modelo.ElegirIntegrante(fila);
+        }
+    }
+
+    // Un grupo no se anula: se cancela. A destiempo, la agencia escribe cuánto devuelve.
+    private async void AlTocarCancelarGrupo(object? remitente, TappedEventArgs argumentos)
+    {
+        var monto = _modelo.CrearMontoADevolver();
+        var motivo = await Dialogo.ConfirmarConMotivoYMontoAsync(
+            $"¿Cancelar el grupo {_modelo.Grupo?.Codigo}?",
+            _modelo.MensajeDeCancelacion,
+            "Motivo de la cancelación",
+            "Sí, cancelar grupo",
+            "Escriba el motivo de la cancelación.",
+            monto is null ? null : "Faltan menos de 3 horas para la salida: indique cuánto se devuelve.",
+            monto);
+
+        if (motivo is not null)
+        {
+            await _modelo.CancelarGrupoAsync(motivo, monto?.Valor);
         }
     }
 

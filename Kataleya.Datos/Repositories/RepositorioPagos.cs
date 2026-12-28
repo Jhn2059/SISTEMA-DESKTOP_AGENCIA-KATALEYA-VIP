@@ -163,6 +163,19 @@ public sealed class RepositorioPagos : IRepositorioPagos
                 FROM pagado
                 WHERE estado = 'Anulado'
                 UNION ALL
+                -- Un grupo cancelado cuenta una vez, con lo que la agencia retuvo.
+                SELECT g.creado_por, g.creado_por_nombre, 0, 0, 0, 0,
+                       GREATEST(COALESCE((
+                           SELECT SUM(CASE WHEN pg.tipo = 'Devolucion' THEN -pg.monto ELSE pg.monto END)
+                           FROM pago pg
+                           WHERE pg.grupo_id = g.id), 0), 0),
+                       1, g.precio_acordado, 0, 0
+                FROM grupo g
+                INNER JOIN pasaje r ON r.grupo_id = g.id AND r.es_responsable
+                WHERE r.estado = 'Anulado'
+                  AND r.fecha_anulacion >= @desde AND r.fecha_anulacion < @hasta
+                  AND (@emisor_id IS NULL OR g.creado_por = @emisor_id)
+                UNION ALL
                 SELECT emisor_id, emisor, 0, 0, 0, 0, 0, 0, 0, 1, importe - pagado
                 FROM pagado
                 WHERE estado <> 'Anulado' AND importe > pagado
@@ -223,7 +236,7 @@ public sealed class RepositorioPagos : IRepositorioPagos
                    COALESCE(p.destino, g.destino),
                    COALESCE(p.fecha_hora_salida, g.fecha_hora_salida),
                    COALESCE(p.importe, g.precio_acordado),
-                   COALESCE(p.estado, 'Pagado'),
+                   COALESCE(p.estado, CASE WHEN r.estado = 'Anulado' THEN r.estado ELSE 'Pagado' END),
                    p.motivo_anulacion,
                    p.fecha_anulacion,
                    COALESCE(g.codigo, (SELECT g2.codigo FROM grupo g2 WHERE g2.id = p.grupo_id))
@@ -231,7 +244,7 @@ public sealed class RepositorioPagos : IRepositorioPagos
             LEFT JOIN pasaje p ON p.id = pg.pasaje_id
             LEFT JOIN grupo g ON g.id = pg.grupo_id
             LEFT JOIN LATERAL (
-                SELECT rp.nombre_pasajero, rp.numero_documento
+                SELECT rp.nombre_pasajero, rp.numero_documento, rp.estado
                 FROM pasaje rp
                 WHERE rp.grupo_id = pg.grupo_id
                   AND rp.es_responsable

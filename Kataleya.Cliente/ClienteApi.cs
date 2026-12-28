@@ -462,6 +462,16 @@ public sealed partial class ClienteApi
             "Cobrar saldo del grupo",
             idempotente: true);
 
+    public Task<ResultadoDeLaApi<DatosDeGrupo>> CancelarGrupoAsync(
+        long id,
+        SolicitudDeCancelacionDeGrupo solicitud) =>
+        EnviarAsync<DatosDeGrupo>(
+            HttpMethod.Post,
+            $"grupos/{id}/cancelacion",
+            solicitud,
+            "Cancelar grupo",
+            idempotente: true);
+
     public Task<ResultadoDeLaApi<DatosDeGrupo>> ModificarGrupoAsync(
         long id,
         SolicitudDeGrupo solicitud) =>

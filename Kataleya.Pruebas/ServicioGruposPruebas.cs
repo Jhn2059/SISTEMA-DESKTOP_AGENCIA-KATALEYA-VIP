@@ -388,6 +388,116 @@ public sealed class ServicioGruposPruebas
         Assert.Equal("integrantes", excepcion.Campo);
     }
 
+    private static readonly SolicitudDeCancelacionDeGrupo ConMotivo = new("El grupo ya no viaja.");
+
+    [Fact]
+    public async Task Cancelar_grupo_con_aviso_devuelve_todo_y_libera_sus_unidades()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var grupo = await escenario.Ventas.RegistrarGrupoAsync(Solicitud(monto: 300));
+        escenario.Reloj.Ahora = FechaUtc(grupo).AddHours(-3);
+
+        var cancelado = await escenario.Gestion.CancelarGrupoAsync(grupo.Id, ConMotivo);
+
+        Assert.True(cancelado.EstaCancelado);
+        Assert.Equal(EstadoPasaje.Anulado, cancelado.Estado);
+        Assert.Equal(0, cancelado.Pagado);
+        Assert.Equal(0, cancelado.Saldo);
+        Assert.All(cancelado.Pasajes, pasaje => Assert.Equal("El grupo ya no viaja.", pasaje.MotivoDeAnulacion));
+        Assert.Empty(escenario.UnidadesSalidaRepositorio.Unidades);
+        Assert.Equal("Cancelar grupo", escenario.Bitacora.Registros[^1].Operacion);
+    }
+
+    [Theory]
+    [InlineData(0)]
+    [InlineData(120.5)]
+    [InlineData(300)]
+    public async Task Cancelar_grupo_a_destiempo_devuelve_lo_que_indica_la_agencia(decimal monto)
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var grupo = await escenario.Ventas.RegistrarGrupoAsync(Solicitud(monto: 300));
+        escenario.Reloj.Ahora = FechaUtc(grupo).AddHours(-2);
+
+        var cancelado = await escenario.Gestion.CancelarGrupoAsync(
+            grupo.Id, ConMotivo with { MontoADevolver = monto });
+
+        Assert.Equal(300 - monto, cancelado.Pagado);
+        Assert.Equal(0, cancelado.Saldo);
+        Assert.Equal(monto > 0 ? 1 : 0, cancelado.Pagos.Count(pago => pago.EsDevolucion));
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData(-1.0)]
+    [InlineData(300.01)]
+    [InlineData(10.005)]
+    public async Task Cancelar_grupo_a_destiempo_exige_un_monto_valido(double? monto)
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var grupo = await escenario.Ventas.RegistrarGrupoAsync(Solicitud(monto: 300));
+        escenario.Reloj.Ahora = FechaUtc(grupo).AddHours(-2);
+
+        var excepcion = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => escenario.Gestion.CancelarGrupoAsync(
+                grupo.Id, ConMotivo with { MontoADevolver = (decimal?)monto }));
+
+        Assert.Equal("montoADevolver", excepcion.Campo);
+        Assert.All(escenario.PasajesRepositorio.Pasajes, pasaje => Assert.Equal(EstadoPasaje.Pagado, pasaje.Estado));
+    }
+
+    [Fact]
+    public async Task Cancelar_grupo_con_aviso_no_retiene_dinero()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var grupo = await escenario.Ventas.RegistrarGrupoAsync(Solicitud(monto: 300));
+
+        var excepcion = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => escenario.Gestion.CancelarGrupoAsync(
+                grupo.Id, ConMotivo with { MontoADevolver = 100 }));
+
+        Assert.Equal("montoADevolver", excepcion.Campo);
+    }
+
+    [Fact]
+    public async Task Cancelar_grupo_reservado_sin_pagos_no_registra_devolucion()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var grupo = await escenario.Ventas.RegistrarGrupoAsync(Solicitud());
+        escenario.Reloj.Ahora = FechaUtc(grupo).AddHours(-1);
+
+        var cancelado = await escenario.Gestion.CancelarGrupoAsync(grupo.Id, ConMotivo);
+
+        Assert.True(cancelado.EstaCancelado);
+        Assert.Empty(escenario.PagosRepositorio.Pagos);
+    }
+
+    [Fact]
+    public async Task Cancelar_grupo_exige_motivo_y_se_hace_una_sola_vez_antes_de_la_salida()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var grupo = await escenario.Ventas.RegistrarGrupoAsync(Solicitud());
+
+        Task<ReglaDeNegocioException> Rechaza(SolicitudDeCancelacionDeGrupo solicitud) =>
+            Assert.ThrowsAsync<ReglaDeNegocioException>(
+                () => escenario.Gestion.CancelarGrupoAsync(grupo.Id, solicitud));
+
+        Assert.Equal("motivo", (await Rechaza(new("  "))).Campo);
+
+        var antes = escenario.Reloj.Ahora;
+        escenario.Reloj.Ahora = FechaUtc(grupo);
+        Assert.Equal("fechaHoraSalida", (await Rechaza(ConMotivo)).Campo);
+
+        escenario.Reloj.Ahora = antes;
+        await escenario.Gestion.CancelarGrupoAsync(grupo.Id, ConMotivo);
+        Assert.Equal("estado", (await Rechaza(ConMotivo)).Campo);
+
+        var alModificar = await Assert.ThrowsAsync<ReglaDeNegocioException>(
+            () => escenario.Gestion.ModificarGrupoAsync(grupo.Id, Solicitud()));
+        Assert.Equal("estado", alModificar.Campo);
+    }
+
+    private static DateTime FechaUtc(Kataleya.Dominio.Entities.Grupo grupo) => grupo.FechaHoraSalida;
+
     private static SolicitudDeGrupo Solicitud(
         DateTime? fecha = null,
         decimal precio = 300,

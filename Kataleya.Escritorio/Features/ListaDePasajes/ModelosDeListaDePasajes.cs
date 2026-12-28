@@ -29,7 +29,8 @@ public sealed partial class FilaDePasaje : ObservableObject
         Datos = datos;
         Integrantes = integrantes;
         EstadoClave = datos.Estado;
-        EstadoTexto = TraducirEstado(datos.Estado);
+        // Un grupo no se anula: se cancela.
+        EstadoTexto = datos.GrupoId is not null && datos.Estado == "Anulado" ? "Cancelado" : TraducirEstado(datos.Estado);
         IconoEstado = Icono(datos.Estado switch
         {
             "Pagado" => "IconoCheckCirculo",

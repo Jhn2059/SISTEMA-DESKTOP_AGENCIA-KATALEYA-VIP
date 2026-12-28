@@ -812,6 +812,16 @@ grupos.MapPut("/{id:long}", async (
     return Results.Ok(MapearGrupo(grupo, tipos));
 });
 
+grupos.MapPost("/{id:long}/cancelacion", async (
+    long id,
+    SolicitudDeCancelacionDeGrupo solicitud,
+    ServicioGestionDePasajes servicio,
+    ServicioParametros parametros) =>
+{
+    var grupo = await servicio.CancelarGrupoAsync(id, solicitud);
+    return Results.Ok(MapearGrupo(grupo, await parametros.ObtenerTiposDeVehiculoAsync()));
+});
+
 ventas.MapGet("/pasajes", async (
     string? fecha,
     string? hora,

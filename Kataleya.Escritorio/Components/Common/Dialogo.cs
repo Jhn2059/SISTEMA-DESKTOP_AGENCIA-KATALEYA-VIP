@@ -70,6 +70,21 @@ public static class Dialogo
         return aceptado ? campo.Texto : null;
     }
 
+    /// <summary>Como <see cref="ConfirmarConMotivoAsync"/>, con un monto que se escribe en el mismo diálogo.</summary>
+    public static async Task<string?> ConfirmarConMotivoYMontoAsync(
+        string titulo,
+        string mensaje,
+        string etiquetaDelCampo,
+        string textoSi,
+        string errorSiFalta,
+        string? aviso,
+        MontoDeDialogo? monto)
+    {
+        var campo = new CampoDeDialogo(etiquetaDelCampo, errorSiFalta, aviso) { Monto = monto };
+        var aceptado = await MostrarAsync(TipoDeDialogo.Confirmacion, titulo, mensaje, textoSi, "No, volver", campo);
+        return aceptado ? campo.Texto : null;
+    }
+
     /// <summary>
     /// Aviso mientras corre una tarea larga, con un botón para no esperar más. Devuelve true si la
     /// tarea terminó y false si se pulsó el botón.
@@ -482,6 +497,30 @@ internal enum TipoDeDialogo
 }
 
 /// <summary>Campo opcional del diálogo (motivo) y su recuadro ámbar de aviso.</summary>
+/// <summary>Un monto entre cero y <paramref name="maximo"/>, con una nota que cambia al escribirlo.</summary>
+public sealed class MontoDeDialogo(string etiqueta, decimal maximo, string error, Func<decimal, string> nota)
+{
+    public string Etiqueta { get; } = etiqueta;
+
+    public string Error { get; } = error;
+
+    /// <summary>El monto escrito; nulo si no es válido.</summary>
+    public decimal? Valor { get; private set; }
+
+    public string Nota => Valor is decimal valor ? nota(valor) : string.Empty;
+
+    public void Escribir(string? texto) =>
+        Valor = decimal.TryParse(
+                    texto?.Trim().Replace(',', '.'),
+                    System.Globalization.NumberStyles.AllowDecimalPoint,
+                    System.Globalization.CultureInfo.InvariantCulture,
+                    out var valor) &&
+                valor <= maximo &&
+                decimal.Round(valor, 2) == valor
+            ? valor
+            : null;
+}
+
 internal sealed class CampoDeDialogo
 {
     public CampoDeDialogo(string etiqueta, string errorSiFalta, string? aviso)
@@ -501,6 +540,9 @@ internal sealed class CampoDeDialogo
     public string? Casilla { get; init; }
 
     public Action<bool>? AlMarcar { get; init; }
+
+    /// <summary>Monto obligatorio debajo del campo.</summary>
+    public MontoDeDialogo? Monto { get; init; }
 
     public string Texto { get; set; } = string.Empty;
 }
@@ -686,6 +728,12 @@ internal sealed class CapaDeDialogo : Grid
                 contenido.Add(fila);
             }
 
+            Action? marcarMonto = null;
+            if (campo.Monto is { } monto)
+            {
+                marcarMonto = AgregarMonto(contenido, monto);
+            }
+
             principal.Clicked += (_, _) =>
             {
                 if (string.IsNullOrWhiteSpace(campo.Texto))
@@ -694,6 +742,12 @@ internal sealed class CapaDeDialogo : Grid
                     error.IsVisible = true;
                     marco.SetDynamicResource(Border.StrokeProperty, "Peligro");
                     entrada.Focus();
+                    return;
+                }
+
+                if (campo.Monto is { Valor: null })
+                {
+                    marcarMonto?.Invoke();
                     return;
                 }
 
@@ -729,6 +783,55 @@ internal sealed class CapaDeDialogo : Grid
 
     public Task<bool> Resultado => _resultado.Task;
 
+    // El campo del monto, su nota y su error; devuelve cómo señalarlo si falta o no es válido.
+    private static Action AgregarMonto(VerticalStackLayout contenido, MontoDeDialogo monto)
+    {
+        var etiqueta = new Label { FontFamily = "InterMedium", FontSize = 13, Margin = new Thickness(0, 14, 0, 6) };
+        var obligatorio = new Span { Text = "*" };
+        obligatorio.SetDynamicResource(Span.TextColorProperty, "Peligro");
+        etiqueta.FormattedText = new FormattedString { Spans = { new Span { Text = monto.Etiqueta + " " }, obligatorio } };
+        etiqueta.SetDynamicResource(Label.TextColorProperty, "TextoSuave");
+
+        var entrada = new Entry { MaxLength = 10, HeightRequest = 36, Keyboard = Keyboard.Numeric, Placeholder = "0.00" };
+        entrada.SetDynamicResource(Entry.TextColorProperty, "Texto");
+        SemanticProperties.SetDescription(entrada, monto.Etiqueta);
+        var marco = new Border
+        {
+            HeightRequest = 36,
+            Padding = new Thickness(10, 0),
+            StrokeThickness = 1,
+            StrokeShape = new RoundRectangle { CornerRadius = 6 },
+            Content = entrada
+        };
+        marco.SetDynamicResource(BackgroundColorProperty, "Superficie");
+        marco.SetDynamicResource(Border.StrokeProperty, "BordeControl");
+
+        var nota = new Label { FontSize = 13, IsVisible = false, Margin = new Thickness(0, 6, 0, 0) };
+        nota.SetDynamicResource(Label.TextColorProperty, "TextoSuave");
+        var error = new Label { FontSize = 12, IsVisible = false, Margin = new Thickness(0, 6, 0, 0), Text = monto.Error };
+        error.SetDynamicResource(Label.TextColorProperty, "PeligroTexto");
+
+        entrada.TextChanged += (_, e) =>
+        {
+            monto.Escribir(e.NewTextValue);
+            nota.Text = monto.Nota;
+            nota.IsVisible = nota.Text.Length > 0;
+            error.IsVisible = false;
+            marco.SetDynamicResource(Border.StrokeProperty, "BordeControl");
+        };
+
+        contenido.Add(etiqueta);
+        contenido.Add(marco);
+        contenido.Add(nota);
+        contenido.Add(error);
+        return () =>
+        {
+            error.IsVisible = true;
+            marco.SetDynamicResource(Border.StrokeProperty, "Peligro");
+            entrada.Focus();
+        };
+    }
+
     // En el celular los botones miden 48 y se reparten el ancho; con un texto largo, van uno sobre otro.
     private static Grid ATodoElAncho(HorizontalStackLayout botones)
     {
@@ -743,8 +846,10 @@ internal sealed class CapaDeDialogo : Grid
             boton.Padding = new Thickness(8, 0);
             if (apilados)
             {
+                // La acción arriba y «No, volver» debajo. Add no acepta una fila que aún no existe.
                 fila.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
-                fila.Add(boton, 0, lista.Count - fila.RowDefinitions.Count);
+                Grid.SetRow(boton, lista.Count - fila.RowDefinitions.Count);
+                fila.Children.Add(boton);
                 continue;
             }
 

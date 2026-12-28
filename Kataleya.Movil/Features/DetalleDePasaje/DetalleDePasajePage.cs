@@ -40,7 +40,7 @@ public sealed partial class DetalleDePasajePage : PaginaDeTarjetas
     {
         switch (propiedad)
         {
-            case nameof(_modelo.Pasaje) or nameof(_modelo.Grupo) or nameof(_modelo.EstaCargando):
+            case nameof(_modelo.Pasaje) or nameof(_modelo.Grupo) or nameof(_modelo.EstaCargando) or nameof(_modelo.IntegranteElegido):
                 PedirPintar();
                 break;
             case nameof(_modelo.MensajeDeExito) or nameof(_modelo.MensajeDeError):
@@ -235,10 +235,21 @@ public sealed partial class DetalleDePasajePage : PaginaDeTarjetas
             var fila = new Grid { ColumnDefinitions = { new(GridLength.Auto), new(GridLength.Star), new(GridLength.Auto) }, ColumnSpacing = 12, Padding = new Thickness(0, 6) };
             fila.Add(numero, 0);
             fila.Add(new VerticalStackLayout { Children = { Texto(integrante.Nombre, negrita: true), Nota(integrante.Documento) } }, 1);
-            if (integrante.EsResponsable)
+            if (!integrante.PuedeMarcarse)
+            {
+                fila.Add(new Insignia { Texto = integrante.EstadoAparte, Tono = Tono.Rojo }, 2);
+            }
+            else if (integrante.EstaElegido)
+            {
+                fila.Add(new Insignia { Texto = "Elegido", Tono = Tono.Ambar }, 2);
+            }
+            else if (integrante.EsResponsable)
             {
                 fila.Add(new Insignia { Texto = "Responsable", Tono = Tono.Azul }, 2);
             }
+
+            fila.BackgroundColor = Colors.Transparent;
+            AlTocar(fila, () => _modelo.ElegirIntegrante(integrante));
 
             columna.Add(fila);
             columna.Add(Linea());
@@ -248,7 +259,7 @@ public sealed partial class DetalleDePasajePage : PaginaDeTarjetas
         marcar.IsEnabled = _modelo.PuedeMarcarNoSePresento;
         marcar.Opacity = marcar.IsEnabled ? 1 : 0.5;
         columna.Add(marcar);
-        columna.Add(Nota("Se habilita después de la hora de salida. El precio acordado no cambia."));
+        columna.Add(Nota("Después de la hora de salida, toque al integrante que faltó. El precio acordado no cambia."));
         return tarjeta;
     }
 
@@ -260,7 +271,7 @@ public sealed partial class DetalleDePasajePage : PaginaDeTarjetas
 
         if (_modelo.EsGrupo)
         {
-            // RF-31: el Administrador modifica el grupo con los pasos de su registro; un grupo no se anula.
+            // RF-31: el Administrador modifica el grupo con los pasos de su registro; un grupo no se anula, se cancela.
             if (_modelo.PuedeModificarGrupo)
             {
                 Agregar("Modificar", "IconoEditar", _modelo.AbrirModificacionDelGrupoAsync);
@@ -290,6 +301,11 @@ public sealed partial class DetalleDePasajePage : PaginaDeTarjetas
         }
 
         Agregar("Copiar datos para otro pasajero", "IconoCopiar", CopiarDatosAsync);
+        if (_modelo.PuedeCancelarGrupo)
+        {
+            Agregar("Cancelar grupo", "IconoProhibido", CancelarGrupoAsync, esPeligro: true);
+        }
+
         if (!_modelo.EsGrupo && _modelo.PuedeAnular)
         {
             Agregar(
@@ -423,11 +439,28 @@ public sealed partial class DetalleDePasajePage : PaginaDeTarjetas
         }
     }
 
+    private async Task CancelarGrupoAsync()
+    {
+        var monto = _modelo.CrearMontoADevolver();
+        var motivo = await Dialogo.ConfirmarConMotivoYMontoAsync(
+            $"¿Cancelar el grupo {_modelo.Grupo?.Codigo}?",
+            _modelo.MensajeDeCancelacion,
+            "Motivo de la cancelación",
+            "Sí, cancelar grupo",
+            "Escriba el motivo de la cancelación.",
+            monto is null ? null : "Faltan menos de 3 horas para la salida: indique cuánto se devuelve.",
+            monto);
+        if (motivo is not null)
+        {
+            await _modelo.CancelarGrupoAsync(motivo, monto?.Valor);
+        }
+    }
+
     private async Task MarcarNoSePresentoAsync()
     {
         if (await Dialogo.ConfirmarAsync(
                 "¿Marcar «No se presentó»?",
-                "El pasajero no se presentó a la salida. El pasaje no tendrá devolución.",
+                _modelo.MensajeDeNoSePresento,
                 "Sí, marcar"))
         {
             await _modelo.MarcarNoSePresentoAsync();

@@ -31,7 +31,7 @@ Variables de las versiones anteriores, que siguen en uso:
 | `Copias__Clave` | Cifra la copia semanal: 32 bytes en Base64. Guarde una copia impresa en un lugar seguro |
 | `GoogleDrive__ClienteId`, `__ClienteSecreto`, `__TokenDeActualizacion`, `__CarpetaId` | Dónde se guardan las copias y el reporte anual |
 | `Sello__ClavePrivada` | Abre los registros diferidos escritos sin conexión |
-| `Versiones__Repositorio`, `Versiones__Token` | Repositorio **privado** de los instaladores y su llave de solo lectura. Los usa el actualizador |
+| `Versiones__Repositorio`, `Versiones__Token` | Repositorio de los instaladores (el ERS pide uno **privado**, aparte de este) y su llave de solo lectura. Los usa el actualizador |
 | `Empresa__RazonSocial`, `Empresa__Ruc` | Encabezado del reporte anual |
 | `ASPNETCORE_FORWARDEDHEADERS_ENABLED` | `true`, para conocer la dirección real de quien ingresa |
 | `Seguridad__LimiteAccesosPorHora`, `Seguridad__LimiteBloqueosPorDia` | Opcionales: cuándo avisar de un posible ataque (20 y 3) |
@@ -44,6 +44,7 @@ Las rutas de salidas, conductores y dinero están en `Kataleya.Api/RutasDeSalida
 
 - `GET /salidas/{sentido}/{fecha}/horarios`: horarios del día con asientos libres.
 - `GET /dni/{numero}`: nombre por DNI.
+- `POST /grupos/{id}/cancelacion` (solo Administrador) cancela un grupo antes de su salida. No necesita cambios en la base.
 - `GET /pasajes` y `GET /bitacora` aceptan `pagina` (de 50 en 50). Sin ese dato devuelven la lista completa, como esperan las versiones anteriores de las aplicaciones.
 - `GET /movimientos` recibe `desde` y `hasta`, o `mes` (`aaaa-MM`), y opcionalmente `ambito`, `tipo` y `pagina`.
 

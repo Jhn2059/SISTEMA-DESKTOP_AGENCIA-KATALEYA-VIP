@@ -56,7 +56,7 @@ public sealed partial class RegistroDeGrupoViewModel
 
     public string NotaDelPrecioAcordado => EsPaso1
         ? "El precio acordado no cambia al modificar el grupo. Los integrantes y las unidades se corrigen en el paso 2."
-        : "El precio acordado no cambia al modificar el grupo, aunque se agreguen integrantes o unidades.";
+        : "El precio acordado no cambia. Los integrantes no se quitan: si alguno no viaja, se marca «No se presentó» en el detalle, después de la salida.";
 
     public string NotaDelViaje => EsModificacion
         ? "Se pueden cambiar el responsable, el lugar de recojo, la fecha y la hora acordada. El origen, el destino y el precio acordado no cambian."
@@ -187,7 +187,7 @@ public sealed partial class RegistroDeGrupoViewModel
             var integrante = Integrantes.FirstOrDefault(item => item.PasajeId == pasajeId);
             if (integrante is null)
             {
-                MensajeDeError = "No se pueden quitar integrantes de un grupo. Corrija los datos o agregue integrantes.";
+                MensajeDeError = "Los integrantes de un grupo no se quitan. Si alguno no viaja, márquelo «No se presentó» después de la hora de salida.";
                 return;
             }
 

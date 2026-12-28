@@ -690,7 +690,8 @@ internal sealed class RepositorioGruposFalso : IRepositorioGrupos
         Task.FromResult(Grupos.FirstOrDefault(g => g.ClaveDeOperacion == clave));
 
     public Task<Grupo?> BuscarAsync(long id) =>
-        Task.FromResult(Grupos.FirstOrDefault(g => g.Id == id));
+        // Como en la base: cada lectura trae un grupo nuevo, sin los pasajes ya cargados en otra.
+        Task.FromResult(Grupos.FirstOrDefault(g => g.Id == id) is Grupo grupo ? Clonar(grupo, id) : null);
 
     public Task ActualizarAsync(Grupo grupo)
     {

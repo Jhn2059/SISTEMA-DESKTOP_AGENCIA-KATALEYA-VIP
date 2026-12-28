@@ -1,6 +1,6 @@
 # Kataleya v5: informe de lo que falta
 
-Fecha: 27/12/2026 · Rama: `frontend-v5` (parte del `main` del mismo día)
+Fecha: 28/12/2026 · Rama: `frontend-v5` (parte del `main` del mismo día)
 
 ## 1. Estado
 
@@ -8,8 +8,9 @@ Las pantallas de la v5 para laptop y celular están hechas y conectadas a la API
 
 | Comprobación | Resultado |
 |---|---|
-| Pruebas automáticas (`dotnet test`) | 289 de 289 |
-| Flujos completos contra una API y una base locales | 59 de 59 |
+| Pruebas automáticas (`dotnet test`) | 300 de 300 |
+| Flujos completos contra una API y una base locales | 59 de 59 el 27/12. El 28/12, 58 de 59: la propuesta de conductor falló porque unos grupos de prueba anteriores ya habían tomado la cola |
+| Cancelación de grupos contra una API y una base locales | Correcta, también en las pantallas |
 | Compilación Release de la laptop y de la API | Correcta |
 | Pantallas del celular | Vistas en una ventana de Windows, **no en un Android** |
 | APK de Android | **Sin compilar** en este equipo |
@@ -29,7 +30,9 @@ Las aplicaciones apuntan al servidor de producción (Render).
    4. La API nueva, apenas termine el 24
    5. Las aplicaciones de laptop y celular
    6. `sql/25-cron-v5.sql`, reemplazando antes `<la-api>` y la clave del programador de tareas
-4. **Configurar el actualizador en Render:** `Versiones__Repositorio` y `Versiones__Token`. El `.exe` y el `.apk` se publican en los Releases de un repositorio **privado**.
+4. **Configurar el actualizador en Render:** `Versiones__Repositorio` y `Versiones__Token`. El `.exe` y el `.apk` se publican en los Releases del repositorio que se indique ahí.
+   - El ERS y el SDD piden un repositorio **privado aparte**, distinto de este, que es público.
+   - También funciona con este mismo repositorio, pero cualquiera podría descargar los instaladores. `Versiones__Token` se necesita en los dos casos.
 5. **Instalar esta versión a mano** en cada equipo. Desde la siguiente ya se actualiza desde el propio sistema.
 
 Los scripts 22 a 25 no borran datos; el 23 cambia el nombre de algunos estados. **No ejecutar** los scripts de limpieza (03 y 21): borran información.
@@ -61,12 +64,18 @@ Vienen de la revisión del ERS 0110 (diciembre de 2026) y **no se volvieron a re
 - Medir el tiempo de respuesta, de venta y de cambio de usuario (IU-07, RNF-07, RNF-08), la carga diaria (RNF-09) y la facilidad de aprendizaje (RNF-03).
 - Probar una venta completa solo con teclado (IU-02).
 
+### Documentos del proyecto
+
+El ERS y el SDD todavía no recogen la regla decidida el 28/12/2026 para los grupos:
+
+- Un integrante no se quita. Si no viaja, se marca «No se presentó» después de la hora de salida; el precio no cambia.
+- Un grupo no se anula: el Administrador lo **cancela** antes de la salida, con un motivo.
+- Con 3 horas o más de aviso se devuelve todo. Con menos, el Administrador escribe cuánto se devuelve y la agencia retiene el resto.
+
 ## 5. Falta decidir
 
 | Tema | Situación actual |
 |---|---|
-| Quitar integrantes al modificar un grupo | El diseño lo permite; el servidor no. Quedó sin permitir. |
-| Anular un grupo completo | Falta definir la regla. |
 | Pantallas P1 a P11 del conductor | En Penpot siguen «por aprobar». |
 | Imprimir desde el celular | Falta definir si se hará y con qué impresora. |
 | Decisiones D-1 a D-12 y punto PA-64 | Siguen abiertas en los documentos del proyecto. |

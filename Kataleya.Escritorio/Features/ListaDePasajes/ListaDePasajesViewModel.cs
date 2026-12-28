@@ -99,7 +99,7 @@ public partial class ListaDePasajesViewModel : ObservableObject
             new OpcionDeFiltro("Reservado", "Reservado"),
             new OpcionDeFiltro("ReservadoConAdelanto", "Reservado con adelanto"),
             new OpcionDeFiltro("Pagado", "Pagado"),
-            new OpcionDeFiltro("Anulado", "Anulado"),
+            new OpcionDeFiltro("Anulado", "Anulado o cancelado"),
             new OpcionDeFiltro("NoSePresento", "No se presentó")
         ];
 

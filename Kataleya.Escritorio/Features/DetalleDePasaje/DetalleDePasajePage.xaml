@@ -565,10 +565,16 @@
                                 <VerticalStackLayout Spacing="0" BindableLayout.ItemsSource="{Binding Integrantes}">
                                     <BindableLayout.ItemTemplate>
                                         <DataTemplate x:DataType="vm:FilaDeIntegrante">
-                                            <Grid ColumnDefinitions="46,270,*" HeightRequest="36" Padding="14,0">
+                                            <Grid ColumnDefinitions="46,270,*" MinimumHeightRequest="36" Padding="14,0" BackgroundColor="Transparent">
+                                                <Grid.GestureRecognizers>
+                                                    <TapGestureRecognizer Tapped="AlTocarIntegrante" CommandParameter="{Binding .}" />
+                                                </Grid.GestureRecognizers>
                                                 <Grid.Triggers>
                                                     <DataTrigger TargetType="Grid" Binding="{Binding EsAlterna}" Value="True">
                                                         <Setter Property="BackgroundColor" Value="{DynamicResource SuperficieAlterna}" />
+                                                    </DataTrigger>
+                                                    <DataTrigger TargetType="Grid" Binding="{Binding EstaElegido}" Value="True">
+                                                        <Setter Property="BackgroundColor" Value="{DynamicResource Seleccion}" />
                                                     </DataTrigger>
                                                 </Grid.Triggers>
                                                 <Label Text="{Binding Numero}" FontSize="13" VerticalOptions="Center" />
@@ -599,7 +605,10 @@
                                                             TextColor="{DynamicResource TarjetaReservasTexto}" />
                                                     </Border>
                                                 </HorizontalStackLayout>
-                                                <Label Grid.Column="2" Text="{Binding Documento}" FontSize="13" VerticalOptions="Center" />
+                                                <VerticalStackLayout Grid.Column="2" VerticalOptions="Center">
+                                                    <Label Text="{Binding Documento}" FontSize="13" />
+                                                    <Label Text="{Binding EstadoAparte}" FontFamily="InterSemiBold" FontSize="11" TextColor="{DynamicResource PeligroTexto}" IsVisible="{Binding NoViaja}" />
+                                                </VerticalStackLayout>
                                             </Grid>
                                         </DataTemplate>
                                     </BindableLayout.ItemTemplate>
@@ -616,13 +625,32 @@
                                         <Border.GestureRecognizers>
                                             <TapGestureRecognizer Tapped="AlTocarNoSePresento" />
                                         </Border.GestureRecognizers>
+                                        <Border.Triggers>
+                                            <DataTrigger TargetType="Border" Binding="{Binding PuedeMarcarNoSePresento}" Value="True">
+                                                <Setter Property="BackgroundColor" Value="{DynamicResource BotonOscuro}" />
+                                                <Setter Property="Stroke" Value="{DynamicResource BordeControl}" />
+                                                <Setter Property="StrokeThickness" Value="1" />
+                                            </DataTrigger>
+                                        </Border.Triggers>
                                         <HorizontalStackLayout Spacing="7" VerticalOptions="Center">
-                                            <Path Data="{StaticResource IconoPersonaX}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource TextoTenue}" VerticalOptions="Center" />
-                                            <Label Text="Marcar «No se presentó»" FontFamily="InterSemiBold" FontSize="14" TextColor="{DynamicResource TextoTenue}" VerticalOptions="Center" />
+                                            <Path Data="{StaticResource IconoPersonaX}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource TextoTenue}" VerticalOptions="Center">
+                                                <Path.Triggers>
+                                                    <DataTrigger TargetType="Path" Binding="{Binding PuedeMarcarNoSePresento}" Value="True">
+                                                        <Setter Property="Stroke" Value="{DynamicResource Texto}" />
+                                                    </DataTrigger>
+                                                </Path.Triggers>
+                                            </Path>
+                                            <Label Text="Marcar «No se presentó»" FontFamily="InterSemiBold" FontSize="14" TextColor="{DynamicResource TextoTenue}" VerticalOptions="Center">
+                                                <Label.Triggers>
+                                                    <DataTrigger TargetType="Label" Binding="{Binding PuedeMarcarNoSePresento}" Value="True">
+                                                        <Setter Property="TextColor" Value="{DynamicResource Texto}" />
+                                                    </DataTrigger>
+                                                </Label.Triggers>
+                                            </Label>
                                         </HorizontalStackLayout>
                                     </Border>
                                     <Label
-                                        Text="Se habilita después de la hora de salida. El precio acordado no cambia."
+                                        Text="Después de la hora de salida, elija al integrante. El precio acordado no cambia."
                                         MaximumWidthRequest="238"
                                         FontSize="12"
                                         TextColor="{DynamicResource TextoSuave}"
@@ -892,7 +920,7 @@
                                 IsVisible="{Binding PuedeModificarGrupo}" />
 
                             <!-- RF-31: el Administrador modifica el grupo con los pasos de su registro. Un grupo no se
-                                 anula (el ERS no lo contempla y el servidor lo rechaza), así que no lleva «Anular». -->
+                                 anula: se cancela, con lo que la agencia devuelve y lo que retiene. -->
                             <Grid ColumnDefinitions="*,*" ColumnSpacing="12" IsVisible="{Binding PuedeModificarGrupo}">
                                 <Border
                                     HeightRequest="36"
@@ -907,6 +935,22 @@
                                     <HorizontalStackLayout Spacing="7" VerticalOptions="Center" HorizontalOptions="Center">
                                         <Path Data="{StaticResource IconoEditar}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource Texto}" VerticalOptions="Center" />
                                         <Label Text="Modificar" FontFamily="InterSemiBold" FontSize="14" VerticalOptions="Center" />
+                                    </HorizontalStackLayout>
+                                </Border>
+                                <Border Grid.Column="1"
+                                    HeightRequest="36"
+                                    Padding="10,0"
+                                    BackgroundColor="{DynamicResource Superficie}"
+                                    Stroke="{DynamicResource Peligro}"
+                                    StrokeThickness="1"
+                                    StrokeShape="RoundRectangle 6"
+                                    IsVisible="{Binding PuedeCancelarGrupo}">
+                                    <Border.GestureRecognizers>
+                                        <TapGestureRecognizer Tapped="AlTocarCancelarGrupo" />
+                                    </Border.GestureRecognizers>
+                                    <HorizontalStackLayout Spacing="7" VerticalOptions="Center" HorizontalOptions="Center">
+                                        <Path Data="{StaticResource IconoProhibido}" WidthRequest="18" HeightRequest="18" Stroke="{DynamicResource PeligroTexto}" VerticalOptions="Center" />
+                                        <Label Text="Cancelar grupo" FontFamily="InterSemiBold" FontSize="14" TextColor="{DynamicResource PeligroTexto}" VerticalOptions="Center" />
                                     </HorizontalStackLayout>
                                 </Border>
                             </Grid>
