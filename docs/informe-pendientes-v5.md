@@ -19,17 +19,18 @@ Las aplicaciones apuntan al servidor de producción (Render).
 
 ## 2. Falta para publicar
 
-1. **Generar el instalador y el APK.** Los arma GitHub con el workflow «Publicar versión»; los pasos están en la [guía](configuracion-y-publicacion.md#generar-los-instaladores-con-github). Falta cargar la clave de firma en los Secrets y hacer la primera prueba completa.
+1. **Generar el instalador y el APK.** Los arma GitHub con el workflow «Publicar versión»; los pasos están en la [guía](configuracion-y-publicacion.md#generar-los-instaladores-con-github). La clave de firma ya está cargada en los Secrets.
    - El APK debe llevar la **misma firma** que el anterior; con otra, Android no lo instala encima. El workflow lo comprueba contra la firma del APK 1.0.3.
-   - El número de compilación debe ser **mayor que 17**.
+   - Esta versión es la **1.3.0, compilación 18**.
 2. **Hacer un respaldo de la base** y publicar con la agencia cerrada.
 3. **Publicar en este orden:**
-   1. `sql/22-precio-del-pasaje-y-plin.sql`
-   2. `sql/23-ampliacion-v5.sql`
-   3. `sql/24-parametros-y-rol-conductor-v5.sql`
-   4. La API nueva, apenas termine el 24
-   5. Las aplicaciones de laptop y celular
-   6. `sql/25-cron-v5.sql`, reemplazando antes `<la-api>` y la clave del programador de tareas
+   1. Los scripts anteriores que falten en la base. La carpeta `actualizacion-bd-1.1.6` de la rama `version-1.1.5` trae uno de solo lectura que lo comprueba (`1-comprobar.sql`) y otro que agrega los scripts 15 a 19 y 22 (`2-actualizar.sql`). Si se usa, el 22 ya queda hecho.
+   2. `sql/22-precio-del-pasaje-y-plin.sql`
+   3. `sql/23-ampliacion-v5.sql`
+   4. `sql/24-parametros-y-rol-conductor-v5.sql`
+   5. La API nueva, apenas termine el 24
+   6. Las aplicaciones de laptop y celular
+   7. `sql/25-cron-v5.sql`, reemplazando antes `<la-api>` y la clave del programador de tareas
 4. **Configurar el actualizador en Render:** `Versiones__Repositorio` y `Versiones__Token`. El `.exe` y el `.apk` se publican en los Releases de **este mismo repositorio** (decidido el 28/12/2026).
    - `Versiones__Repositorio` = `Jhn2059/SISTEMA-DESKTOP_AGENCIA-KATALEYA-VIP`.
    - `Versiones__Token` = una clave de GitHub de solo lectura. Se necesita aunque el repositorio sea público, y va solo en Render, nunca en el código.
