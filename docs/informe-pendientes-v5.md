@@ -32,7 +32,9 @@ Las aplicaciones apuntan al servidor de producción (Render).
 4. **Configurar el actualizador en Render:** `Versiones__Repositorio` y `Versiones__Token`. El `.exe` y el `.apk` se publican en los Releases de un repositorio **privado**.
 5. **Instalar esta versión a mano** en cada equipo. Desde la siguiente ya se actualiza desde el propio sistema.
 
-Los scripts 22 a 25 no borran datos; el 23 cambia el nombre de algunos estados. **No ejecutar** `21-limpieza-datos-prueba-v4.sql` como parte de esta publicación.
+Los scripts 22 a 25 no borran datos; el 23 cambia el nombre de algunos estados. **No ejecutar** los scripts de limpieza (03 y 21): borran información.
+
+Las variables de Render están en [configuracion-y-publicacion.md](configuracion-y-publicacion.md).
 
 ## 3. Falta probar
 
@@ -47,6 +49,18 @@ Los scripts 22 a 25 no borran datos; el 23 cambia el nombre de algunos estados. 
 
 - **Avisos al celular (Firebase).** El servidor y la aplicación tienen la base, pero falta crear el proyecto de Firebase, configurarlo y registrar cada celular.
 - **Actualizar el paquete `System.Security.Cryptography.Pkcs` 8.0.1**, que tiene avisos de seguridad publicados.
+
+### Requisitos señalados como incompletos
+
+Vienen de la revisión del ERS 0110 (diciembre de 2026) y **no se volvieron a revisar** contra el ERS 0114:
+
+- Avisar cuando la impresora se queda sin papel (IH-T04).
+- Impedir en la base que se modifique la bitácora (RNF-05, DT-04).
+- Usuario de la base con permisos mínimos (RNF-20).
+- Guardar la sede de emisión en cada pasaje (RNF-12, DT-01).
+- Controlar que haya un solo reporte por año (DT-11).
+- Medir el tiempo de respuesta, de venta y de cambio de usuario (IU-07, RNF-07, RNF-08), la carga diaria (RNF-09) y la facilidad de aprendizaje (RNF-03).
+- Probar una venta completa solo con teclado (IU-02).
 
 ## 5. Falta decidir
 

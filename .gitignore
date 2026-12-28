@@ -486,3 +486,8 @@ $RECYCLE.BIN/
 # Publicación e instalador generados
 publicacion/
 instalador/salida/
+
+# Documentos del proyecto que no van en el repositorio
+ERS Agencia KATALEYA*.docx
+SDD Agencia KATALEYA*.docx
+Modelos ICONIX*.drawio

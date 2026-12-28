@@ -1,7 +1,0 @@
-name: KATALEYA
-values:
-  - key: baseURL
-    value: ''
-  - key: token
-    value: ''
-color: 0
