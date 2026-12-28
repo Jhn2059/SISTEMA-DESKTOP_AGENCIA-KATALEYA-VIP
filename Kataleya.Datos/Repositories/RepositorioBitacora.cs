@@ -68,7 +68,8 @@ public sealed class RepositorioBitacora : IRepositorioBitacora
         DateTime desdeUtc,
         DateTime hastaUtcExclusivo,
         int? usuarioId,
-        int pagina = 1)
+        int pagina = 1,
+        long? pasajeId = null)
     {
         var conexion = await _contexto.ObtenerConexionAsync();
         await using var comando = new NpgsqlCommand(
@@ -103,6 +104,7 @@ public sealed class RepositorioBitacora : IRepositorioBitacora
             WHERE b.fecha_hora >= @desde
               AND b.fecha_hora < @hasta
               AND (@usuario_id IS NULL OR b.usuario_id = @usuario_id)
+              AND (@pasaje_id IS NULL OR b.pasaje_id = @pasaje_id)
             ORDER BY b.fecha_hora DESC, b.id DESC
             LIMIT CASE WHEN @pagina > 0 THEN 50 END OFFSET GREATEST(@pagina - 1, 0) * 50
             """,
@@ -114,6 +116,8 @@ public sealed class RepositorioBitacora : IRepositorioBitacora
         comando.Parameters.Add("hasta", NpgsqlDbType.TimestampTz).Value = hastaUtcExclusivo;
         comando.Parameters.Add("usuario_id", NpgsqlDbType.Integer).Value =
             usuarioId is null ? DBNull.Value : usuarioId.Value;
+        comando.Parameters.Add("pasaje_id", NpgsqlDbType.Bigint).Value =
+            pasajeId is null ? DBNull.Value : pasajeId.Value;
         comando.Parameters.Add("pagina", NpgsqlDbType.Integer).Value = Math.Max(0, pagina);
 
         var registros = new List<RegistroDeBitacora>();

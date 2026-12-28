@@ -15,6 +15,8 @@ public sealed class ServicioDelConductor
     private readonly IRepositorioTurnos _turnos;
     private readonly IRepositorioUnidadesSalida _unidades;
     private readonly IRepositorioLiquidaciones _liquidaciones;
+    private readonly IRepositorioAverias _averias;
+    private readonly ServicioParametros _parametros;
     private readonly LectorDePasajeros _lector;
     private readonly IReloj _reloj;
     private readonly ContextoDeOperacion _contexto;
@@ -25,6 +27,8 @@ public sealed class ServicioDelConductor
         IRepositorioTurnos turnos,
         IRepositorioUnidadesSalida unidades,
         IRepositorioLiquidaciones liquidaciones,
+        IRepositorioAverias averias,
+        ServicioParametros parametros,
         LectorDePasajeros lector,
         IReloj reloj,
         ContextoDeOperacion contexto)
@@ -34,6 +38,8 @@ public sealed class ServicioDelConductor
         _turnos = turnos ?? throw new ArgumentNullException(nameof(turnos));
         _unidades = unidades ?? throw new ArgumentNullException(nameof(unidades));
         _liquidaciones = liquidaciones ?? throw new ArgumentNullException(nameof(liquidaciones));
+        _averias = averias ?? throw new ArgumentNullException(nameof(averias));
+        _parametros = parametros ?? throw new ArgumentNullException(nameof(parametros));
         _lector = lector ?? throw new ArgumentNullException(nameof(lector));
         _reloj = reloj ?? throw new ArgumentNullException(nameof(reloj));
         _contexto = contexto ?? throw new ArgumentNullException(nameof(contexto));
@@ -69,21 +75,23 @@ public sealed class ServicioDelConductor
             : (MomentoDelConductor.SinTurno, (UnidadDeSalida?)null);
 
         short? lugar = null;
-        DateTime? estimada = null;
+        UnidadDeSalida? estimada = null;
         if (momento == MomentoDelConductor.EnCola)
         {
             (lugar, estimada) = await CalcularLugarAsync(turno!, sede, hoy);
         }
 
         SalidaDelConductor? salida = null;
+        Vehiculo? deLaSalida = null;
         if (elegida is not null)
         {
             var liquidacion = await _liquidaciones.BuscarPorUnidadAsync(elegida.Id);
+            deLaSalida = elegida.VehiculoId is int vehiculoId ? await _vehiculos.BuscarAsync(vehiculoId) : null;
             salida = MapeadorDelConductor.Salida(
                 elegida,
                 await _lector.LeerAsync(elegida),
                 conductor,
-                elegida.VehiculoId is int vehiculoId ? await _vehiculos.BuscarAsync(vehiculoId) : null,
+                deLaSalida,
                 liquidacion);
         }
 
@@ -93,11 +101,35 @@ public sealed class ServicioDelConductor
             turno is null ? null : MapeadorDelConductor.Turno(turno),
             lugar,
             turno?.FueraDeHora ?? false,
-            estimada,
+            estimada?.FechaHoraSalida,
             sede.Id,
             sede.Nombre,
             salida,
-            salida?.Liquidacion);
+            salida?.Liquidacion,
+            new DetalleDelInicioDelConductor(
+                await _parametros.ObtenerHoraLimiteAsync(sede.Nombre),
+                await DescribirAsync(
+                    conductor.VehiculoId is int suyo ? await _vehiculos.BuscarAsync(suyo) : null),
+                conductor.LicenciaVencimiento,
+                estimada?.Numero,
+                await DescribirAsync(deLaSalida),
+                elegida?.FechaHoraAutorizacion,
+                elegida?.PasajerosAlSalir,
+                elegida is not null && await _averias.BuscarActivaPorUnidadAsync(elegida.Id) is not null));
+    }
+
+    /// <summary>«DEF-456 · Camioneta · propio».</summary>
+    private async Task<string?> DescribirAsync(Vehiculo? vehiculo)
+    {
+        if (vehiculo is null)
+        {
+            return null;
+        }
+
+        var tipo = (await _parametros.ObtenerTiposDeVehiculoAsync())
+            .FirstOrDefault(tipo => tipo.Id == vehiculo.TipoVehiculoId)?.Nombre;
+        var titular = vehiculo.Titular == TitularDelVehiculo.Propio ? "propio" : "de la empresa";
+        return tipo is null ? $"{vehiculo.Placa} · {titular}" : $"{vehiculo.Placa} · {tipo} · {titular}";
     }
 
     /// <summary>Sus salidas del mes con su liquidación, de solo lectura.</summary>
@@ -140,7 +172,7 @@ public sealed class ServicioDelConductor
     /// Su lugar en la cola y la hora de la unidad que le tocaría entre las que todavía no tienen
     /// conductor; si no hay una para él, vacío («Por confirmar»).
     /// </summary>
-    private async Task<(short? Lugar, DateTime? Estimada)> CalcularLugarAsync(
+    private async Task<(short? Lugar, UnidadDeSalida? Estimada)> CalcularLugarAsync(
         Turno turno,
         Sede sede,
         DateOnly hoy)
@@ -170,7 +202,7 @@ public sealed class ServicioDelConductor
             .OrderBy(unidad => unidad.FechaHoraSalida)
             .ThenBy(unidad => unidad.Numero)
             .ElementAtOrDefault(indice);
-        return ((short)(indice + 1), suya?.FechaHoraSalida);
+        return ((short)(indice + 1), suya);
     }
 
     private async Task<Conductor> BuscarConductorAsync() =>

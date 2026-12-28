@@ -1,4 +1,3 @@
-using Kataleya.Contratos;
 using Kataleya.Escritorio.Features.RegistroDePasaje;
 using Kataleya.Movil.Components;
 
@@ -13,7 +12,9 @@ public partial class RegistroDiferidoPage : PaginaMovil
     {
         InitializeComponent();
         _modelo = modelo;
+        modelo.EsDiferido = true;
         BindingContext = modelo;
+        MostrarElPrimerError(modelo, Desplazamiento);
         modelo.PropertyChanged += (_, argumentos) =>
         {
             if (argumentos.PropertyName is nameof(RegistroDePasajeViewModel.MensajeDeExito)
@@ -24,28 +25,14 @@ public partial class RegistroDiferidoPage : PaginaMovil
         };
     }
 
-    private async void AlCambiarOrigen(object? remitente, EventArgs argumentos)
-    {
-        if (OrigenPicker.SelectedItem is not DatosDeDestino origen)
-        {
-            return;
-        }
+    private async void AlCambiarOrigen(object? remitente, EventArgs argumentos) =>
+        await _modelo.CambiarOrigenODestinoAsync(cambioElOrigen: true);
 
-        var sentido = string.Equals(origen.Nombre, "Huancayo", StringComparison.OrdinalIgnoreCase)
-            ? _modelo.Sentidos[0]
-            : _modelo.Sentidos[1];
-
-        if (ReferenceEquals(_modelo.SentidoSeleccionado, sentido))
-        {
-            return;
-        }
-
-        _modelo.SentidoSeleccionado = sentido;
-        await _modelo.CambiarSentidoAsync();
-    }
+    private async void AlCambiarDestino(object? remitente, EventArgs argumentos) =>
+        await _modelo.CambiarOrigenODestinoAsync(cambioElOrigen: false);
 
     private async void AlCambiarFecha(object? remitente, DateChangedEventArgs argumentos) =>
-        await _modelo.CambiarSalidaAsync();
+        await _modelo.CambiarFechaAsync();
 
     private async void AlCambiarHorario(object? remitente, EventArgs argumentos) =>
         await _modelo.CambiarSalidaAsync();

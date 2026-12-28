@@ -65,37 +65,8 @@ public partial class CuadreDeVentasPage : ContentPage
         }
     }
 
-    private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos)
-    {
-        switch (argumentos.Opcion)
-        {
-            case "cuadre-ventas":
-                return;
-            case "panel":
-                await _navegacion.IrAlPanelAsync();
-                return;
-            case "registrar-pasaje":
-                await _navegacion.IrARegistroDePasajeAsync();
-                return;
-            case "pasajes":
-                await _navegacion.IrAListaDePasajesAsync();
-                return;
-            case "registro-diferido":
-                await _navegacion.IrARegistroDiferidoAsync();
-                return;
-            case "bitacora":
-                await _navegacion.IrABitacoraAsync();
-                return;
-            case "configuracion" when _cliente.EsAdministrador:
-                await _navegacion.IrAConfiguracionAsync();
-                return;
-        }
-
-        await DisplayAlertAsync(
-            "Próximamente",
-            $"La pantalla «{argumentos.Opcion}» se implementará en la siguiente entrega.",
-            "Entendido");
-    }
+    private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos) =>
+        await _navegacion.IrAOpcionAsync(argumentos.Opcion);
 
     private void AlSolicitarMenuDeCuenta(object? remitente, EventArgs argumentos) =>
         _ = AbrirMenuDeCuentaAsync();

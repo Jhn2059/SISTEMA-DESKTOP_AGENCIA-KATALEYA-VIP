@@ -189,8 +189,8 @@ public sealed class ServicioCobros
         if (total > saldo)
         {
             throw new ReglaDeNegocioException(
-                $"El monto (S/ {total:0.00}) es mayor que el saldo " +
-                $"(S/ {saldo:0.00}). Corrija el monto.",
+                $"Lo que paga ahora (S/ {total:0.00}) es mayor que el saldo " +
+                $"(S/ {saldo:0.00}). Corríjalo.",
                 "pagos",
                 "PAG-01");
         }

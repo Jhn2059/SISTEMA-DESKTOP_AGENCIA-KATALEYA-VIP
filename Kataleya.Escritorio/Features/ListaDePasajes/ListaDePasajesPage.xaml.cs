@@ -1,4 +1,4 @@
-using Kataleya.Cliente;
+﻿using Kataleya.Cliente;
 using Kataleya.Escritorio.Components.Layout;
 using Kataleya.Escritorio.Servicios;
 using Kataleya.Escritorio.UIHelpers;
@@ -7,6 +7,8 @@ namespace Kataleya.Escritorio.Features.ListaDePasajes;
 
 public partial class ListaDePasajesPage : ContentPage
 {
+    private const double AltoMinimoDeTabla = 280;
+
     private readonly ClienteApi _cliente;
     private readonly INavegacion _navegacion;
     private readonly TemaServicio _tema;
@@ -22,6 +24,27 @@ public partial class ListaDePasajesPage : ContentPage
         _navegacion = navegacion;
         _tema = tema;
         BindingContext = modelo;
+        Zona.SizeChanged += (_, _) => AjustarTabla();
+        Contenido.SizeChanged += (_, _) => AjustarTabla();
+        NotaDeImpresion.SizeChanged += (_, _) => AjustarTabla();
+    }
+
+    // La tabla usa el alto que deja libre el resto de la página; en ventanas bajas, 280 como mínimo.
+    private void AjustarTabla()
+    {
+        if (Zona.Height <= 0 || Contenido.Height <= 0 || Tabla.Height <= 0)
+        {
+            return;
+        }
+
+        // Contenido se estira al alto de la zona: lo ocupado se mide por su último elemento visible.
+        var ocupado = Contenido.Children.OfType<View>().Where(vista => vista.IsVisible).Max(vista => vista.Y + vista.Height)
+            + Contenido.Padding.Bottom;
+        var alto = Math.Max(AltoMinimoDeTabla, Math.Floor(Zona.Height - (ocupado - Tabla.Height)));
+        if (Math.Abs(alto - Tabla.HeightRequest) > 1)
+        {
+            Tabla.HeightRequest = alto;
+        }
     }
 
     protected override void OnAppearing()
@@ -57,63 +80,8 @@ public partial class ListaDePasajesPage : ContentPage
         }
     }
 
-    private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos)
-    {
-        if (argumentos.Opcion == "pasajes")
-        {
-            return;
-        }
-
-        if (argumentos.Opcion == "panel")
-        {
-            await _navegacion.IrAlPanelAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "registrar-pasaje")
-        {
-            await _navegacion.IrARegistroDePasajeAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "cuadre-ventas")
-        {
-            await _navegacion.IrACuadreDeVentasAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "registro-diferido")
-        {
-            await _navegacion.IrARegistroDiferidoAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "bitacora" && _cliente.EsAdministrador)
-        {
-            await _navegacion.IrABitacoraAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "configuracion" && _cliente.EsAdministrador)
-        {
-            await _navegacion.IrAConfiguracionAsync();
-            return;
-        }
-
-        await DisplayAlertAsync(
-            "Próximamente",
-            $"La pantalla «{NombreDeOpcion(argumentos.Opcion)}» se implementará en la siguiente entrega.",
-            "Entendido");
-    }
-
-    private static string NombreDeOpcion(string opcion) => opcion switch
-    {
-        "cuadre-ventas" => "Cuadre de ventas",
-        "registro-diferido" => "Registro diferido",
-        "bitacora" => "Bitácora",
-        "configuracion" => "Configuración",
-        _ => opcion
-    };
+    private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos) =>
+        await _navegacion.IrAOpcionAsync(argumentos.Opcion);
 
     private void AlSolicitarMenuDeCuenta(object? remitente, EventArgs argumentos) =>
         _ = AbrirMenuDeCuentaAsync();

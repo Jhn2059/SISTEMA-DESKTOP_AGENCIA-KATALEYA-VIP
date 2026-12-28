@@ -10,6 +10,13 @@ using Kataleya.Escritorio.Features.PanelPrincipal;
 using Kataleya.Escritorio.Features.ListaDePasajes;
 using Kataleya.Escritorio.Features.RegistroDePasaje;
 using Kataleya.Escritorio.Features.RegistroDiferido;
+using Kataleya.Escritorio.Features.SalidasDelDia;
+using Kataleya.Escritorio.Features.Seguridad;
+using Kataleya.Escritorio.Features.Turnos;
+using Kataleya.Escritorio.Features.Conductores;
+using Kataleya.Escritorio.Features.Liquidacion;
+using Kataleya.Escritorio.Features.IngresosYEgresos;
+using Kataleya.Escritorio.Features.CocheraYSanciones;
 using Microsoft.Extensions.DependencyInjection;
 
 namespace Kataleya.Escritorio.UIHelpers.Extensions;
@@ -44,6 +51,20 @@ public static class RegistroDeVistasExtensions
         servicios.AddTransient<DialogoDeCuentaPage>();
         servicios.AddTransient<DialogoDeContrasenaViewModel>();
         servicios.AddTransient<DialogoDeContrasenaPage>();
+        servicios.AddTransient<SalidasDelDiaViewModel>();
+        servicios.AddTransient<SalidasDelDiaPage>();
+        servicios.AddTransient<TurnosViewModel>();
+        servicios.AddTransient<TurnosPage>();
+        servicios.AddTransient<ConductoresViewModel>();
+        servicios.AddTransient<ConductoresPage>();
+        servicios.AddTransient<LiquidacionViewModel>();
+        servicios.AddTransient<LiquidacionPage>();
+        servicios.AddTransient<IngresosYEgresosViewModel>();
+        servicios.AddTransient<IngresosYEgresosPage>();
+        servicios.AddTransient<CocheraYSancionesViewModel>();
+        servicios.AddTransient<CocheraYSancionesPage>();
+        servicios.AddTransient<SeguridadViewModel>();
+        servicios.AddTransient<SeguridadPage>();
         servicios.AddSingleton<AppShell>();
 
         return servicios;

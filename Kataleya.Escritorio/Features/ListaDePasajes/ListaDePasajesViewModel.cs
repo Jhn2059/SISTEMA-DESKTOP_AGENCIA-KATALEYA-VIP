@@ -13,6 +13,7 @@ namespace Kataleya.Escritorio.Features.ListaDePasajes;
 public partial class ListaDePasajesViewModel : ObservableObject
 {
     private const int CantidadMaximaDeDias = 31;
+    private const int PorPagina = 50;
     private static readonly CultureInfo Cultura = CultureInfo.GetCultureInfo("es-PE");
 
     private readonly ClienteApi _cliente;
@@ -21,6 +22,7 @@ public partial class ListaDePasajesViewModel : ObservableObject
     private readonly SemaphoreSlim _turnoDeCarga = new(1, 1);
 
     private List<FilaDePasaje> _filasCompletas = [];
+    private List<FilaDePasaje> _filtradas = [];
     private bool _cargado;
     private DateOnly _desdeCargado;
     private DateOnly _hastaCargado;
@@ -41,6 +43,14 @@ public partial class ListaDePasajesViewModel : ObservableObject
     // Muestra la leyenda de «Boleto por imprimir» solo si alguna fila la lleva (punto 30).
     [ObservableProperty]
     private bool hayBoletosPorImprimir;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HayAnterior))]
+    [NotifyPropertyChangedFor(nameof(HaySiguiente))]
+    [NotifyPropertyChangedFor(nameof(HayPaginas))]
+    [NotifyPropertyChangedFor(nameof(TextoDePagina))]
+    [NotifyPropertyChangedFor(nameof(TextoCantidad))]
+    private int pagina = 1;
 
     [ObservableProperty]
     private DateTime desde = DateTime.Today;
@@ -134,6 +144,55 @@ public partial class ListaDePasajesViewModel : ObservableObject
 
     public bool PuedeBuscar => !EstaCargando;
 
+    public bool HayAnterior => Pagina > 1;
+
+    public bool HaySiguiente => _filtradas.Count > Pagina * PorPagina;
+
+    public bool HayPaginas => _filtradas.Count > PorPagina;
+
+    public string TextoCantidad => _filtradas.Count == 1 ? "1 pasaje" : $"{_filtradas.Count} pasajes";
+
+    public string TextoDePagina =>
+        $"Mostrando {((Pagina - 1) * PorPagina) + 1} a {Math.Min(Pagina * PorPagina, _filtradas.Count)} de {_filtradas.Count}";
+
+    [RelayCommand]
+    private void Anterior()
+    {
+        if (HayAnterior)
+        {
+            MostrarPagina(Pagina - 1);
+        }
+    }
+
+    [RelayCommand]
+    private void Siguiente()
+    {
+        if (HaySiguiente)
+        {
+            MostrarPagina(Pagina + 1);
+        }
+    }
+
+    // OP-2: 50 a la vez en la pantalla. Del servidor llega el día completo porque esa misma lista
+    // es la copia que se consulta sin conexión (RNF-16) y un grupo no se parte entre dos páginas.
+    private void MostrarPagina(int numero)
+    {
+        FilaSeleccionada = null;
+        Filas.Clear();
+        foreach (var fila in _filtradas.Skip((numero - 1) * PorPagina).Take(PorPagina))
+        {
+            fila.EsAlterna = Filas.Count % 2 == 1;
+            Filas.Add(fila);
+        }
+
+        Pagina = numero;
+        // La cantidad cambia aunque el número de página sea el mismo.
+        foreach (var propiedad in new[] { nameof(HaySiguiente), nameof(HayPaginas), nameof(TextoDePagina), nameof(TextoCantidad) })
+        {
+            OnPropertyChanged(propiedad);
+        }
+    }
+
     [RelayCommand]
     private async Task CargarAsync()
     {
@@ -190,8 +249,8 @@ public partial class ListaDePasajesViewModel : ObservableObject
         {
             MensajeDeError = "La fecha inicial no puede ser posterior a la final.";
             _filasCompletas = [];
-            Filas.Clear();
-            FilaSeleccionada = null;
+            _filtradas = [];
+            MostrarPagina(1);
             SinResultados = false;
             return;
         }
@@ -200,8 +259,8 @@ public partial class ListaDePasajesViewModel : ObservableObject
         {
             MensajeDeError = $"El rango de fechas no puede superar los {CantidadMaximaDeDias} días.";
             _filasCompletas = [];
-            Filas.Clear();
-            FilaSeleccionada = null;
+            _filtradas = [];
+            MostrarPagina(1);
             SinResultados = true;
             return;
         }
@@ -227,8 +286,8 @@ public partial class ListaDePasajesViewModel : ObservableObject
                     "No se pudo consultar la lista de pasajes.");
 
                 _filasCompletas = [];
-                Filas.Clear();
-                FilaSeleccionada = null;
+                _filtradas = [];
+                MostrarPagina(1);
                 SinResultados = true;
                 return;
             }
@@ -337,15 +396,8 @@ public partial class ListaDePasajesViewModel : ObservableObject
             fila.EstaSeleccionado = false;
         }
 
-        Filas.Clear();
-        for (var indice = 0; indice < filtradas.Count; indice++)
-        {
-            var fila = filtradas[indice];
-            fila.EsAlterna = indice % 2 == 1;
-            Filas.Add(fila);
-        }
-
-        FilaSeleccionada = null;
+        _filtradas = filtradas;
+        MostrarPagina(1);
         SinResultados = filtradas.Count == 0;
         HayBoletosPorImprimir = filtradas.Any(fila => fila.BoletoPorImprimir);
 

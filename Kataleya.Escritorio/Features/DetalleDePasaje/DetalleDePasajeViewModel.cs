@@ -88,6 +88,8 @@ public partial class DetalleDePasajeViewModel : ObservableObject
     [NotifyPropertyChangedFor(nameof(TextoBotonDelGrupo))]
     [NotifyPropertyChangedFor(nameof(NotaDelBoletoDelGrupo))]
     [NotifyPropertyChangedFor(nameof(PuedeModificarGrupo))]
+    [NotifyPropertyChangedFor(nameof(PuedeCobrar))]
+    [NotifyPropertyChangedFor(nameof(MensajeDeCobro))]
     private DatosDeGrupo? grupo;
 
     [ObservableProperty]
@@ -206,9 +208,9 @@ public partial class DetalleDePasajeViewModel : ObservableObject
 
     private static string EtiquetaDelMonto(MedioPago medio) => medio switch
     {
-        MedioPago.Yape => "Monto por Yape *",
-        MedioPago.Plin => "Monto por Plin *",
-        _ => "Monto en efectivo *"
+        MedioPago.Yape => "Paga ahora por Yape *",
+        MedioPago.Plin => "Paga ahora por Plin *",
+        _ => "Paga ahora en efectivo *"
     };
 
     partial void OnMedioDeCobroChanged(string? oldValue, string newValue)
@@ -431,9 +433,11 @@ public partial class DetalleDePasajeViewModel : ObservableObject
 
     public bool PuedeCobrar =>
         Pasaje is not null &&
-        !EsGrupo &&
-        Pasaje.Saldo > 0 &&
-        Pasaje.Estado is not ("Pagado" or "Anulado" or "NoSePresento");
+        (EsGrupo
+            ? Grupo is { Saldo: > 0 } && Grupo.Pasajes.Any(pasaje => pasaje.Estado is not ("Anulado" or "NoSePresento"))
+            : Pasaje.Saldo > 0 && Pasaje.Estado is not ("Pagado" or "Anulado" or "NoSePresento"));
+
+    private decimal SaldoPorCobrar => (EsGrupo ? Grupo?.Saldo : Pasaje?.Saldo) ?? 0m;
 
     public bool PuedeAnular =>
         Pasaje is not null &&
@@ -518,6 +522,8 @@ public partial class DetalleDePasajeViewModel : ObservableObject
     public string MensajeDeCobro =>
         Pasaje is null
             ? "Registre el pago pendiente del pasaje."
+            : EsGrupo
+            ? $"Grupo {Grupo?.Codigo} · saldo pendiente: {SaldoTexto}. Se paga completo, en una sola vez."
             : $"Pasaje #{Pasaje.Id} · saldo pendiente: {SaldoTexto}.";
 
     public string AvisoDeTiempo
@@ -851,7 +857,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
         if (MostrarCobro)
         {
             MedioDeCobro = MedioDeCobroEfectivo;
-            MontoDelCobro = (Pasaje?.Saldo ?? 0m).ToString("0.00", Cultura);
+            MontoDelCobro = SaldoPorCobrar.ToString("0.00", Cultura);
             MontoEfectivo = MontoDelCobro;
             MontoYape = string.Empty;
             MontoPlin = string.Empty;
@@ -900,10 +906,23 @@ public partial class DetalleDePasajeViewModel : ObservableObject
 
         var total = pagos.Sum(pago => pago.Importe);
 
-        if (total > Pasaje.Saldo)
+        if (total > SaldoPorCobrar)
         {
             ErrorDeCobro =
-                $"[PAG-01] El monto (S/ {total.ToString("0.00", CultureInfo.InvariantCulture)}) es mayor que el saldo ({SaldoTexto}). Corrija el monto.";
+                $"[PAG-01] Lo que paga ahora ({FormatearSoles(total)}) es mayor que el saldo ({SaldoTexto}). Corríjalo.";
+            return;
+        }
+
+        if (EsGrupo && total < SaldoPorCobrar)
+        {
+            // RF-31: el grupo se cobra una sola vez, por el monto total.
+            ErrorDeCobro = $"El grupo se paga completo, en una sola vez: faltan {FormatearSoles(SaldoPorCobrar - total)}.";
+            return;
+        }
+
+        if (EsGrupo)
+        {
+            await CobrarGrupoAsync(pagos);
             return;
         }
 
@@ -968,6 +987,48 @@ public partial class DetalleDePasajeViewModel : ObservableObject
                     : "Pago registrado. El pasaje quedó Pagado; boleto por imprimir.";
                 MensajeDeError = falla;
             }
+        }
+    }
+
+    private async Task CobrarGrupoAsync(List<PagoSolicitado> pagos)
+    {
+        if (Grupo is not { } grupo)
+        {
+            return;
+        }
+
+        EstaCargando = true;
+        try
+        {
+            var resultado = await _cliente.CobrarGrupoAsync(grupo.Id, pagos);
+            if (resultado.SesionExpirada)
+            {
+                await CerrarSesionAsync();
+                return;
+            }
+
+            if (!resultado.Exito)
+            {
+                await ManejarErrorAsync(resultado, "No se pudo registrar el cobro.");
+                ErrorDeCobro = MensajeDeError;
+                MensajeDeError = string.Empty;
+                return;
+            }
+        }
+        finally
+        {
+            EstaCargando = false;
+        }
+
+        MostrarCobro = false;
+        await RecargarAsync();
+        MensajeDeExito = Impresion is null
+            ? "Pago registrado. El grupo quedó Pagado; el boleto se imprime desde la laptop de la agencia."
+            : "Pago registrado. El grupo quedó Pagado.";
+        if (Impresion is not null && await ImprimirAsync() is { Length: > 0 } falla)
+        {
+            MensajeDeExito = "Pago registrado. El grupo quedó Pagado; boleto por imprimir.";
+            MensajeDeError = falla;
         }
     }
 
@@ -1241,7 +1302,12 @@ public partial class DetalleDePasajeViewModel : ObservableObject
         MensajeDeExito = mensaje;
     }
 
-    public async Task AnularAsync(string motivo)
+    /// <summary>«Devolver el adelanto (S/ 60.00) como excepción»: solo si hay algo retenido que devolver.</summary>
+    public string? CasillaDeExcepcion => FaltanMenosDeTresHoras && Pasaje is { Pagado: > 0 } pasaje
+        ? $"Devolver {(pasaje.Saldo > 0 ? "el adelanto" : "lo pagado")} ({FormatearSoles(pasaje.Pagado)}) como excepción"
+        : null;
+
+    public async Task AnularAsync(string motivo, bool devolverComoExcepcion = false)
     {
         if (Pasaje is null || EstaCargando)
         {
@@ -1263,7 +1329,7 @@ public partial class DetalleDePasajeViewModel : ObservableObject
         {
             var resultado = await _cliente.AnularPasajeAsync(
                 Pasaje.Id,
-                new SolicitudDeAnulacionDePasaje(motivo.Trim()));
+                new SolicitudDeAnulacionDePasaje(motivo.Trim(), devolverComoExcepcion));
 
             if (resultado.SesionExpirada)
             {

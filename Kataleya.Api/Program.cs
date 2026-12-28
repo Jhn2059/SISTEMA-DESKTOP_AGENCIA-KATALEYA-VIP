@@ -147,7 +147,9 @@ builder.Services.AddHttpClient<IFuenteDeInstaladores, InstaladoresEnGitHub>((htt
     new InstaladoresEnGitHub(
         http,
         builder.Configuration["Versiones:Repositorio"] ?? string.Empty,
-        builder.Configuration["Versiones:Token"] ?? string.Empty));
+        builder.Configuration["Versiones:Token"] ?? string.Empty,
+        // Solo para pruebas locales; sin ella se usa GitHub.
+        builder.Configuration["Versiones:Direccion"]));
 var opcionesDeFotos = builder.Configuration
     .GetSection(OpcionesDeSupabaseStorage.Seccion)
     .Get<OpcionesDeSupabaseStorage>() ?? new OpcionesDeSupabaseStorage();
@@ -511,7 +513,7 @@ app.MapGet("/tipos-de-vehiculo", async (ServicioParametros servicio) =>
 {
     var tipos = await servicio.ObtenerTiposDeVehiculoAsync();
     return Results.Ok(tipos.Select(MapearTipoDeVehiculo).ToList());
-}).AddEndpointFilter<FiltroDeVentas>();
+}).AddEndpointFilter<FiltroDeVentas>().AddEndpointFilter<FiltroDeCatalogo>();
 
 app.MapGet("/destinos", async (ServicioParametros servicio) =>
 {
@@ -524,7 +526,7 @@ app.MapGet("/destinos", async (ServicioParametros servicio) =>
             Orden = destino.Orden
         })
         .ToList());
-}).AddEndpointFilter<FiltroDeVentas>();
+}).AddEndpointFilter<FiltroDeVentas>().AddEndpointFilter<FiltroDeCatalogo>();
 
 var tarifas = app.MapGroup("/tarifas")
     .AddEndpointFilter<FiltroDeAdministrador>();
@@ -573,7 +575,8 @@ app.MapGet("/parametros", async (ServicioParametros servicio) =>
     var lista = await servicio.ListarParametrosAsync();
     return Results.Ok(lista.Select(MapearParametro).ToList());
 })
-    .AddEndpointFilter<FiltroDeVentas>();
+    .AddEndpointFilter<FiltroDeVentas>()
+    .AddEndpointFilter<FiltroDeCatalogo>();
 
 var parametros = app.MapGroup("/parametros")
     .AddEndpointFilter<FiltroDeAdministrador>();
@@ -770,6 +773,18 @@ var grupos = app.MapGroup("/grupos")
 
 // Consultar un grupo es de los dos roles (el Encargado de ventas consulta pasajes y emite
 // boletos, RF-23); modificarlo sigue siendo solo del Administrador.
+ventas.MapPost("/grupos/{id:long}/cobros", async (
+    long id,
+    List<PagoSolicitado> pagos,
+    ServicioReservasYVentas servicio,
+    ServicioParametros parametros) =>
+{
+    var grupo = await servicio.CobrarGrupoAsync(id, pagos);
+    return grupo is null
+        ? NoEncontradoGrupo()
+        : Results.Ok(MapearGrupo(grupo, await parametros.ObtenerTiposDeVehiculoAsync()));
+});
+
 ventas.MapGet("/grupos/{id:long}", async (
     long id,
     ServicioGestionDePasajes servicio,
@@ -966,6 +981,8 @@ bitacora.MapGet("", async (
     string? desde,
     string? hasta,
     int? pagina,
+    int? usuario,
+    long? pasaje,
     ServicioBitacora servicio) =>
 {
     var errores = new Dictionary<string, string[]>();
@@ -1012,7 +1029,7 @@ bitacora.MapGet("", async (
     }
 
     var resultado = await servicio.ConsultarAsync(
-        new ConsultaDeBitacora(fechaDesde, fechaHasta, Pagina: pagina ?? 0));
+        new ConsultaDeBitacora(fechaDesde, fechaHasta, pagina ?? 0, usuario, pasaje));
     return Results.Ok(resultado.Select(MapearRegistroDeBitacora).ToList());
 });
 
@@ -1084,11 +1101,11 @@ app.MapGet("/versiones/{plataforma}/instalador", async (
         return Results.BadRequest();
     }
 
-    var bytes = await servicio.DescargarInstaladorAsync(valor);
+    var instalador = await servicio.DescargarInstaladorAsync(valor);
     var nombre = valor == Plataforma.Android
         ? "kataleya.apk"
         : "kataleya-instalador.exe";
-    return Results.File(bytes, "application/octet-stream", nombre);
+    return Results.File(instalador, "application/octet-stream", nombre);
 });
 
 app.MapGet("/seguridad", async (

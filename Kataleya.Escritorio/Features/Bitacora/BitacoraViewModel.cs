@@ -14,7 +14,9 @@ public partial class BitacoraViewModel : ObservableObject
 
     private readonly ClienteApi _cliente;
     private readonly INavegacion _navegacion;
-    private IReadOnlyList<DatosDeRegistroDeBitacora> _registros = [];
+    private const int PorPagina = 50;
+    private bool _usuariosLeidos;
+    private bool _preparado;
 
     [ObservableProperty]
     private DateTime desde = DateTime.Today;
@@ -34,12 +36,25 @@ public partial class BitacoraViewModel : ObservableObject
     [ObservableProperty]
     private string mensajeDeError = string.Empty;
 
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HayAnterior))]
+    [NotifyPropertyChangedFor(nameof(HayPaginas))]
+    private int pagina = 1;
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(HayPaginas))]
+    private bool haySiguiente;
+
+    [ObservableProperty]
+    private string textoDePagina = string.Empty;
+
     public BitacoraViewModel(ClienteApi cliente, INavegacion navegacion)
     {
         _cliente = cliente ?? throw new ArgumentNullException(nameof(cliente));
         _navegacion = navegacion ?? throw new ArgumentNullException(nameof(navegacion));
         Usuarios = [new OpcionDeTexto(string.Empty, "Todos")];
         UsuarioSeleccionado = Usuarios[0];
+        _preparado = true;
     }
 
     public ObservableCollection<OpcionDeTexto> Usuarios { get; }
@@ -50,6 +65,13 @@ public partial class BitacoraViewModel : ObservableObject
 
     public bool SinResultados => !EstaCargando && Filas.Count == 0;
 
+    public bool HayAnterior => Pagina > 1;
+
+    public bool HayPaginas => HayAnterior || HaySiguiente;
+
+    /// <summary>En el celular no hay botón «Filtrar»: cada cambio de un filtro vuelve a consultar.</summary>
+    public bool FiltraAlCambiar { get; set; }
+
     [RelayCommand]
     private async Task CargarAsync()
     {
@@ -58,49 +80,87 @@ public partial class BitacoraViewModel : ObservableObject
             return;
         }
 
+        Pagina = 1;
+        await LeerAsync();
+    }
+
+    [RelayCommand]
+    private async Task AnteriorAsync()
+    {
+        if (HayAnterior && !EstaCargando)
+        {
+            Pagina--;
+            await LeerAsync();
+        }
+    }
+
+    [RelayCommand]
+    private async Task SiguienteAsync()
+    {
+        if (HaySiguiente && !EstaCargando)
+        {
+            Pagina++;
+            await LeerAsync();
+        }
+    }
+
+    // OP-2: la base filtra y entrega 50 registros por vez.
+    private async Task LeerAsync()
+    {
+        MensajeDeError = string.Empty;
         if (Desde.Date > Hasta.Date)
         {
             MensajeDeError = "La fecha inicial no puede ser posterior a la final.";
             return;
         }
 
+        long? idPasaje = null;
+        var texto = Pasaje.Trim();
+        if (texto.Length > 0)
+        {
+            var numero = texto.StartsWith("P-", StringComparison.OrdinalIgnoreCase) ? texto[2..] : texto;
+            if (!long.TryParse(numero, NumberStyles.None, CultureInfo.InvariantCulture, out var id))
+            {
+                MensajeDeError = "Escriba el código del pasaje, por ejemplo P-0042.";
+                return;
+            }
+
+            idPasaje = id;
+        }
+
         EstaCargando = true;
-        MensajeDeError = string.Empty;
 
         try
         {
+            await LeerUsuariosAsync();
             var resultado = await _cliente.ConsultarBitacoraAsync(
                 DateOnly.FromDateTime(Desde),
-                DateOnly.FromDateTime(Hasta));
+                DateOnly.FromDateTime(Hasta),
+                Pagina,
+                int.TryParse(UsuarioSeleccionado?.Valor, out var usuario) ? usuario : null,
+                idPasaje);
 
             if (!resultado.Exito || resultado.Datos is null)
             {
+                Filas.Clear();
+                HaySiguiente = false;
+                TextoDePagina = string.Empty;
                 await ManejarErrorAsync(resultado);
                 return;
             }
 
-            _registros = resultado.Datos;
-
-            var usuarioAnterior = UsuarioSeleccionado?.Valor;
-
-            Usuarios.Clear();
-            Usuarios.Add(new OpcionDeTexto(string.Empty, "Todos"));
-
-            foreach (var usuario in _registros
-                .Select(registro => registro.Usuario)
-                .Where(usuario => !string.IsNullOrWhiteSpace(usuario))
-                .Distinct(StringComparer.OrdinalIgnoreCase)
-                .OrderBy(usuario => usuario, StringComparer.OrdinalIgnoreCase))
+            Filas.Clear();
+            var indice = 0;
+            foreach (var registro in resultado.Datos)
             {
-                Usuarios.Add(new OpcionDeTexto(usuario, usuario));
+                Filas.Add(new FilaDeBitacora(registro, indice++));
             }
 
-            UsuarioSeleccionado =
-                Usuarios.FirstOrDefault(opcion =>
-                    string.Equals(opcion.Valor, usuarioAnterior, StringComparison.OrdinalIgnoreCase)) ??
-                Usuarios[0];
-
-            AplicarFiltros();
+            HaySiguiente = resultado.Datos.Count == PorPagina;
+            var primero = ((Pagina - 1) * PorPagina) + 1;
+            TextoDePagina = Filas.Count == 0
+                ? string.Empty
+                : $"Registros {primero} a {primero + Filas.Count - 1}";
         }
         finally
         {
@@ -109,47 +169,39 @@ public partial class BitacoraViewModel : ObservableObject
         }
     }
 
-    [RelayCommand]
-    private void Filtrar() => AplicarFiltros();
-
-    private void AplicarFiltros()
+    // Solo el Administrador ve los registros de las demás cuentas.
+    private async Task LeerUsuariosAsync()
     {
-        Filas.Clear();
-
-        var usuario = UsuarioSeleccionado?.Valor;
-        var texto = Pasaje.Trim();
-        var indice = 0;
-
-        foreach (var registro in _registros.OrderByDescending(registro => registro.FechaHora))
+        if (_usuariosLeidos || !EsAdministrador)
         {
-            if (!string.IsNullOrWhiteSpace(usuario) &&
-                !string.Equals(registro.Usuario, usuario, StringComparison.OrdinalIgnoreCase))
-            {
-                continue;
-            }
-
-            if (!string.IsNullOrWhiteSpace(texto) && !CoincidePasaje(registro, texto))
-            {
-                continue;
-            }
-
-            Filas.Add(new FilaDeBitacora(registro, indice++));
+            return;
         }
 
-        OnPropertyChanged(nameof(SinResultados));
-    }
-
-    private static bool CoincidePasaje(DatosDeRegistroDeBitacora registro, string texto)
-    {
-        if (registro.PasajeId is not long id)
+        var cuentas = await _cliente.ObtenerCuentasAsync();
+        if (!cuentas.Exito || cuentas.Datos is null)
         {
-            return false;
+            return;
         }
 
-        var codigo = $"P-{id:D4}";
-        return codigo.Contains(texto, StringComparison.OrdinalIgnoreCase) ||
-               id.ToString(Cultura).Contains(texto, StringComparison.OrdinalIgnoreCase);
+        foreach (var cuenta in cuentas.Datos.OrderBy(cuenta => cuenta.NombreUsuario, StringComparer.OrdinalIgnoreCase))
+        {
+            Usuarios.Add(new OpcionDeTexto(cuenta.Id.ToString(CultureInfo.InvariantCulture), cuenta.NombreUsuario));
+        }
+
+        _usuariosLeidos = true;
     }
+
+    private void FiltrarAlCambiar()
+    {
+        if (_preparado && FiltraAlCambiar)
+        {
+            CargarCommand.Execute(null);
+        }
+    }
+
+    partial void OnDesdeChanged(DateTime value) => FiltrarAlCambiar();
+
+    partial void OnHastaChanged(DateTime value) => FiltrarAlCambiar();
 
     private async Task ManejarErrorAsync(ResultadoDeLaApi resultado)
     {
@@ -178,6 +230,12 @@ public partial class BitacoraViewModel : ObservableObject
         if (newValue is null && oldValue is not null)
         {
             UsuarioSeleccionado = oldValue;
+            return;
+        }
+
+        if (oldValue is not null && !ReferenceEquals(oldValue, newValue))
+        {
+            FiltrarAlCambiar();
         }
     }
 }
@@ -208,8 +266,7 @@ public sealed class FilaDeBitacora
         Operacion = DescribirOperacion(datos.Operacion);
         Pasaje = datos.PasajeId is long id ? $"P-{id:D4}" : "—";
         CuentaAfectada = string.IsNullOrWhiteSpace(datos.CuentaAfectada) ? "—" : datos.CuentaAfectada;
-        ValorAnterior = string.IsNullOrWhiteSpace(datos.ValorAnterior) ? "—" : datos.ValorAnterior;
-        ValorNuevo = string.IsNullOrWhiteSpace(datos.ValorNuevo) ? "—" : datos.ValorNuevo;
+        (ValorAnterior, ValorNuevo) = TextoDeBitacora.Leer(datos.ValorAnterior, datos.ValorNuevo);
         EsAlterna = indice % 2 == 1;
     }
 

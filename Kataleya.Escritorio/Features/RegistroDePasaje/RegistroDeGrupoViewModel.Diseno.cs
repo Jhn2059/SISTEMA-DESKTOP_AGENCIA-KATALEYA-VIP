@@ -13,15 +13,7 @@ namespace Kataleya.Escritorio.Features.RegistroDePasaje;
 public sealed partial class RegistroDeGrupoViewModel
 {
     // Plin como Yape (llamada del 25/12/2026, l. 5): solo, o con Efectivo o con Yape.
-    public IReadOnlyList<OpcionDeMedioDelGrupo> MediosDelGrupo { get; } =
-    [
-        new("Efectivo", MedioPago.Efectivo),
-        new("Yape", MedioPago.Yape),
-        new("Plin", MedioPago.Plin),
-        new("Efectivo y Yape", MedioPago.Efectivo, MedioPago.Yape),
-        new("Efectivo y Plin", MedioPago.Efectivo, MedioPago.Plin),
-        new("Yape y Plin", MedioPago.Yape, MedioPago.Plin)
-    ];
+    public IReadOnlyList<OpcionDeMedioDelGrupo> MediosDelGrupo { get; } = OpcionDeMedioDelGrupo.Todos;
 
     [ObservableProperty]
     private OpcionDeMedioDelGrupo? medioDelGrupo;
@@ -58,9 +50,9 @@ public sealed partial class RegistroDeGrupoViewModel
         set => EscribirMontoDe(MedioDelGrupo?.SegundoMedio ?? MedioPago.Yape, value);
     }
 
-    public string EtiquetaDelPrimerMonto => EtiquetaDelMonto(MedioDelGrupo?.PrimerMedio ?? MedioPago.Efectivo);
+    public string EtiquetaDelPrimerMonto => OpcionDeMedioDelGrupo.EtiquetaDe(MedioDelGrupo?.PrimerMedio ?? MedioPago.Efectivo);
 
-    public string EtiquetaDelSegundoMonto => EtiquetaDelMonto(MedioDelGrupo?.SegundoMedio ?? MedioPago.Yape);
+    public string EtiquetaDelSegundoMonto => OpcionDeMedioDelGrupo.EtiquetaDe(MedioDelGrupo?.SegundoMedio ?? MedioPago.Yape);
 
     private string LeerMontoDe(MedioPago medio) => medio switch
     {
@@ -85,13 +77,6 @@ public sealed partial class RegistroDeGrupoViewModel
         }
     }
 
-    private static string EtiquetaDelMonto(MedioPago medio) => medio switch
-    {
-        MedioPago.Yape => "Paga ahora por Yape",
-        MedioPago.Plin => "Paga ahora por Plin",
-        _ => "Paga ahora en efectivo"
-    };
-
     public bool DocumentoResponsableValido =>
         TipoDocumentoResponsable is not null &&
         ValidarDocumento(TipoDocumentoResponsable, DocumentoResponsable).Length == 0;
@@ -113,6 +98,8 @@ public sealed partial class RegistroDeGrupoViewModel
 
     // ---- Formulario «Nuevo integrante» del diseño (IU-P03b paso 2) ----
 
+    private ModelosBuscadorDeNombre? _nombreDelResponsable;
+    private ModelosBuscadorDeNombre? _nombreDelIntegrante;
     private IntegranteAdicional? _integranteEnEdicion;
     private IReadOnlyList<OpcionDeVehiculo>? _opcionesDeVehiculo;
 
@@ -288,14 +275,15 @@ public sealed partial class RegistroDeGrupoViewModel
         : "Faltan datos";
 
     public string TextoResumenViaje => ViajeCompleto
-        ? $"{Destino.Trim()} · {FechaSalida:dd/MM/yyyy} · {HoraSalida:hh\\:mm}"
+        ? $"{Origen.Trim()} → {Destino.Trim()} · {FechaSalida:dd/MM/yyyy} · {HoraSalida:hh\\:mm}" +
+          (EsPaso2 && CambioLaSalida ? $" (antes {SalidaAnterior})" : string.Empty)
         : "Falta el precio acordado";
 
     public string TextoResumenIntegrantes
     {
         get
         {
-            if (EsPaso1 || UnidadesDelGrupo.Count == 0)
+            if ((EsPaso1 && !EsModificacion) || UnidadesDelGrupo.Count == 0)
             {
                 return "Se agregan en el paso 2";
             }
@@ -305,7 +293,7 @@ public sealed partial class RegistroDeGrupoViewModel
                 ? $"1 {MinusculaInicial(UnidadesDelGrupo[0].Vehiculo)}"
                 : $"{UnidadesDelGrupo.Count} unidades, {CapacidadTotal} asientos";
 
-            return $"{TextoIntegrantes} · {unidades}";
+            return $"{TextoIntegrantes} · {unidades}{(EsPaso1 ? " (paso 2)" : string.Empty)}";
         }
     }
 
@@ -470,9 +458,28 @@ public sealed partial class RegistroDeGrupoViewModel
         OnPropertyChanged(nameof(EtiquetaDelSegundoMonto));
     }
 
-    partial void OnNombreResponsableChanged(string value) => NotificarResumenDelGrupo();
+    partial void OnNombreResponsableChanged(string value)
+    {
+        ErrorNombreResponsable = string.Empty;
+        NotificarResumenDelGrupo();
+    }
 
-    partial void OnDocumentoResponsableChanged(string value) => NotificarResumenDelGrupo();
+    partial void OnDocumentoResponsableChanged(string value)
+    {
+        ErrorDocumentoResponsable = string.Empty;
+        // El nombre a partir del DNI (punto 77), también para el responsable.
+        _nombreDelResponsable ??= new ModelosBuscadorDeNombre(
+            _cliente, () => NombreResponsable, nombre => NombreResponsable = nombre);
+        _ = _nombreDelResponsable.BuscarAsync(TipoDocumentoResponsable?.Valor == TipoDocumento.DNI, value);
+        NotificarResumenDelGrupo();
+    }
+
+    partial void OnNuevoDocumentoChanged(string value)
+    {
+        _nombreDelIntegrante ??= new ModelosBuscadorDeNombre(
+            _cliente, () => NuevoNombre, nombre => NuevoNombre = nombre);
+        _ = _nombreDelIntegrante.BuscarAsync(NuevoTipoDocumento?.Valor == TipoDocumento.DNI, value);
+    }
 
     partial void OnTipoDocumentoResponsableChanged(OpcionDeTipoDocumento value) => NotificarResumenDelGrupo();
 
@@ -482,11 +489,23 @@ public sealed partial class RegistroDeGrupoViewModel
 
     partial void OnLugarDeRecojoChanged(string value) => NotificarResumenDelGrupo();
 
-    partial void OnFechaSalidaChanged(DateTime value) => NotificarResumenDelGrupo();
+    partial void OnFechaSalidaChanged(DateTime value)
+    {
+        ErrorFecha = string.Empty;
+        NotificarResumenDelGrupo();
+    }
 
-    partial void OnHoraSalidaChanged(TimeSpan value) => NotificarResumenDelGrupo();
+    partial void OnHoraSalidaChanged(TimeSpan value)
+    {
+        ErrorFecha = string.Empty;
+        NotificarResumenDelGrupo();
+    }
 
-    partial void OnPrecioAcordadoChanged(string value) => NotificarResumenDelGrupo();
+    partial void OnPrecioAcordadoChanged(string value)
+    {
+        ErrorPrecio = string.Empty;
+        NotificarResumenDelGrupo();
+    }
 
     partial void OnMontoEfectivoChanged(string value) => NotificarResumenDelGrupo();
 
@@ -511,6 +530,9 @@ public sealed partial class RegistroDeGrupoViewModel
         OnPropertyChanged(nameof(TextoCapacidadDelGrupo));
         OnPropertyChanged(nameof(TextoOcupacion));
         OnPropertyChanged(nameof(ProporcionOcupada));
+        OnPropertyChanged(nameof(CambioLaSalida));
+        OnPropertyChanged(nameof(TextoSalidaAnterior));
+        OnPropertyChanged(nameof(NotaDelPrecioAcordado));
         OnPropertyChanged(nameof(AltoDeIntegrantes));
         OnPropertyChanged(nameof(MostrarMontoUnico));
         OnPropertyChanged(nameof(MostrarDosMontos));
@@ -525,8 +547,26 @@ public sealed partial class RegistroDeGrupoViewModel
         string.IsNullOrEmpty(texto) ? texto : char.ToLowerInvariant(texto[0]) + texto[1..];
 }
 
+/// <summary>Medio de pago del registro, individual o de grupo: uno solo o dos (PR-3).</summary>
 public sealed class OpcionDeMedioDelGrupo
 {
+    public static IReadOnlyList<OpcionDeMedioDelGrupo> Todos { get; } =
+    [
+        new("Efectivo", MedioPago.Efectivo),
+        new("Yape", MedioPago.Yape),
+        new("Plin", MedioPago.Plin),
+        new("Efectivo y Yape", MedioPago.Efectivo, MedioPago.Yape),
+        new("Efectivo y Plin", MedioPago.Efectivo, MedioPago.Plin),
+        new("Yape y Plin", MedioPago.Yape, MedioPago.Plin)
+    ];
+
+    public static string EtiquetaDe(MedioPago medio) => medio switch
+    {
+        MedioPago.Yape => "Paga ahora por Yape",
+        MedioPago.Plin => "Paga ahora por Plin",
+        _ => "Paga ahora en efectivo"
+    };
+
     public OpcionDeMedioDelGrupo(string nombre, MedioPago primerMedio, MedioPago? segundoMedio = null)
     {
         Nombre = nombre;

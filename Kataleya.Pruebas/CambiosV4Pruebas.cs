@@ -57,8 +57,8 @@ public sealed class CambiosV4Pruebas
 
         var bloqueoBitacora = Assert.Single(
             escenario.Bitacora.Registros,
-            r => r.Operacion.Contains("se bloqueó por 5 intentos fallidos", StringComparison.Ordinal));
-        Assert.Equal("La cuenta ventas01 se bloqueó por 5 intentos fallidos", bloqueoBitacora.Operacion);
+            r => r.Operacion.Contains("se bloqueó por 5 intentos", StringComparison.Ordinal));
+        Assert.Equal("ventas01", bloqueoBitacora.Usuario.NombreUsuario);
         Assert.DoesNotContain("203.0.113", bloqueoBitacora.Operacion, StringComparison.Ordinal);
     }
 
@@ -312,13 +312,15 @@ public sealed class CambiosV4Pruebas
         var servicio = new ServicioVersiones(fuente);
 
         var ultima = await servicio.ObtenerUltimaAsync(Plataforma.Windows);
-        var bytes = await servicio.DescargarInstaladorAsync(Plataforma.Android);
+        using var instalador = await servicio.DescargarInstaladorAsync(Plataforma.Android);
+        using var bytes = new MemoryStream();
+        await instalador.CopyToAsync(bytes);
 
         Assert.NotNull(ultima);
         Assert.Equal("1.4.0", ultima!.Numero);
         Assert.Equal(Plataforma.Windows, ultima.Plataforma);
         Assert.Equal("sha256:abc", ultima.HuellaSha256);
-        Assert.Equal([1, 2, 3], bytes);
+        Assert.Equal([1, 2, 3], bytes.ToArray());
     }
 
     [Fact]
@@ -364,10 +366,10 @@ public sealed class CambiosV4Pruebas
             Task.FromResult<InstaladorDisponible?>(
                 new InstaladorDisponible("1.4.0", plataforma, "sha256:abc"));
 
-        public Task<byte[]> DescargarInstaladorAsync(
+        public Task<Stream> DescargarInstaladorAsync(
             string plataforma,
             CancellationToken cancelacion = default) =>
-            Task.FromResult(new byte[] { 1, 2, 3 });
+            Task.FromResult<Stream>(new MemoryStream([1, 2, 3]));
     }
 
     private sealed class CopiaFalsa : ICopiaDeLaBase

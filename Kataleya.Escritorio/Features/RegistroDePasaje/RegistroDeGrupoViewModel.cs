@@ -103,6 +103,9 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
     private string origen = "Huancayo";
 
     [ObservableProperty]
+    private IReadOnlyList<string> lugares = [];
+
+    [ObservableProperty]
     private string destino = "Ica";
 
     [ObservableProperty]
@@ -112,7 +115,7 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
     private string telefonoContacto = string.Empty;
 
     [ObservableProperty]
-    private DateTime fechaSalida = DateTime.Today;
+    private DateTime fechaSalida = PrimerDiaPosible();
 
     [ObservableProperty]
     private TimeSpan horaSalida = new(7, 0, 0);
@@ -192,7 +195,7 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
     public bool MostrarPago => EsVenta;
 
     public string TextoBotonRegistrar => EsModificacion
-        ? "Guardar cambios del grupo"
+        ? "Guardar cambios"
         : EsVenta
         ? Impresion is null ? "Registrar grupo" : "Registrar grupo e imprimir boleto"
         : "Registrar reserva del grupo";
@@ -268,6 +271,17 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
                 return;
             }
 
+            // Los lugares de la lista son una ayuda: el grupo puede ir a otro, así que si no llegan se sigue.
+            var destinos = await _cliente.ObtenerDestinosAsync();
+            Lugares = destinos.Datos?.Select(destino => destino.Nombre).ToList() ?? ["Huancayo", "Ica"];
+
+            // El origen es la sede del usuario (RP-3); al modificar, manda el del grupo.
+            if (!EsModificacion && string.Equals(Sede, "Ica", StringComparison.OrdinalIgnoreCase))
+            {
+                Origen = "Ica";
+                Destino = "Huancayo";
+            }
+
             TiposDeVehiculo.Clear();
             foreach (var tipo in tipos.Datos)
             {
@@ -331,7 +345,7 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
         {
             ErrorUnidades =
                 $"[VAL-04] No se puede quitar la Unidad {unidad.Numero}: quedarían {CantidadIntegrantes} integrantes " +
-                $"para {capacidadRestante} asientos. Quite integrantes primero o cambie otra unidad por un vehículo más grande.";
+                $"para {capacidadRestante} asientos. Quite integrantes primero o cambie la Unidad {(unidad.Numero == 1 ? 2 : 1)} por un vehículo más grande.";
             return;
         }
 
@@ -490,7 +504,7 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
 
     [RelayCommand]
     private Task CancelarRegistroAsync() =>
-        EsModificacion ? _navegacion.VolverAsync() : _navegacion.IrAlPanelAsync();
+        EsModificacion ? DescartarModificacionAsync() : _navegacion.IrAlPanelAsync();
 
     private bool Validar()
     {
@@ -542,7 +556,7 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
         var precio = Precio;
         if (string.IsNullOrWhiteSpace(PrecioAcordado))
         {
-            ErrorPrecio = "Escriba un precio mayor que cero.";
+            ErrorPrecio = "Escriba el precio acordado.";
         }
         else if (!EsMontoValido(PrecioAcordado) || precio <= 0)
         {
@@ -565,7 +579,8 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
                 "Agregue otra unidad o elija un vehículo más grande.";
         }
 
-        if (CantidadIntegrantes < 2)
+        // Sin tapar otro error del grupo: en el paso 1 solo se quita este, que es del paso 2.
+        if (CantidadIntegrantes < 2 && ErrorGrupo.Length == 0)
         {
             ErrorGrupo = "[VAL-03] Un grupo tiene al menos dos integrantes. Agregue otro o regístrelo como pasaje individual.";
         }
@@ -594,8 +609,8 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
             else if (MontoPagado > precio)
             {
                 ErrorPago =
-                    $"Paga ahora ({FormatearSoles(MontoPagado)}) es mayor que el precio acordado " +
-                    $"({FormatearSoles(precio)}). Corrija el monto.";
+                    $"Lo que paga ahora ({FormatearSoles(MontoPagado)}) es mayor que el precio " +
+                    $"({FormatearSoles(precio)}). Corríjalo.";
             }
             else if (MontoPagado < precio)
             {
@@ -771,6 +786,10 @@ public partial class RegistroDeGrupoViewModel : ObservableObject
         OnPropertyChanged(nameof(TextoSaldo));
         NotificarResumenDelGrupo();
     }
+
+    // La hora propuesta es las 07:00: si hoy ya pasó, se propone el día siguiente.
+    private static DateTime PrimerDiaPosible() =>
+        DateTime.Now.TimeOfDay < new TimeSpan(7, 0, 0) ? DateTime.Today : DateTime.Today.AddDays(1);
 
     private void LimpiarDespuesDeRegistrar()
     {

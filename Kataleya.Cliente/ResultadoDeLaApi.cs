@@ -7,6 +7,9 @@ public class ResultadoDeLaApi
 {
     public string? CodigoDeError { get; init; }
 
+    /// <summary>El motivo del rechazo cuando no es de un campo (por ejemplo, si no se pudo guardar la foto).</summary>
+    public string? Titulo { get; init; }
+
     public List<ErrorDeCampo> Errores { get; init; } = [];
 
     public AsientoOcupado? AsientoOcupado { get; init; }

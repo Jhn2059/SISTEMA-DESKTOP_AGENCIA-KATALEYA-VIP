@@ -100,17 +100,21 @@ public sealed class ServicioSeguridad
 
         var posibleAtaque = sospechosas.Count > 0 || diaConMasBloqueos is not null;
         string? motivoDelAviso = null;
+        string Cuando(DateOnly fecha) => fecha == hoyLocal ? "hoy" : $"el {fecha:dd/MM/yyyy}";
         if (sospechosas.Count > 0)
         {
             var top = sospechosas[0];
             var horaLocal = ZonaHorariaLima.AHoraLocal(top.HoraUtc);
             motivoDelAviso =
-                $"Posible ataque: el {horaLocal:dd/MM/yyyy} entre las {horaLocal:HH}:00 y las {horaLocal.AddHours(1):HH}:00 hubo {top.Cantidad} accesos fallidos desde la dirección {top.DireccionIp}.";
+                $"Posible ataque: {Cuando(DateOnly.FromDateTime(horaLocal))} hubo {top.Cantidad} accesos fallidos entre las {horaLocal:HH}:00 y las {horaLocal.AddHours(1):HH}:00 desde la dirección {top.DireccionIp}.";
         }
         else if (diaConMasBloqueos is not null)
         {
             motivoDelAviso =
-                $"Posible ataque: el {diaConMasBloqueos.Key:dd/MM/yyyy} se registraron {diaConMasBloqueos.Count()} bloqueos de cuenta.";
+                $"Posible ataque: {Cuando(diaConMasBloqueos.Key)} hubo {diaConMasBloqueos.Count()} bloqueos de cuenta: " +
+                string.Join(", ", diaConMasBloqueos
+                    .OrderBy(b => b.FechaHora)
+                    .Select(b => $"{b.Usuario.NombreUsuario} ({ZonaHorariaLima.AHoraLocal(b.FechaHora):HH:mm})")) + ".";
         }
 
         return new ResumenDeSeguridad(

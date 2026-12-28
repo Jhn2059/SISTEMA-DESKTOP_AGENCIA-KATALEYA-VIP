@@ -11,6 +11,7 @@ public partial class InicioDeSesionViewModel : ObservableObject
     private readonly ClienteApi _cliente;
     private readonly INavegacion _navegacion;
     private readonly TemaServicio _tema;
+    private readonly ActualizacionDelSistema _actualizacion;
 
     [ObservableProperty]
     private string nombreUsuario = string.Empty;
@@ -28,17 +29,22 @@ public partial class InicioDeSesionViewModel : ObservableObject
     private string mensajeDeError = string.Empty;
 
     [ObservableProperty]
+    private string mensajeInformativo = string.Empty;
+
+    [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(PuedeIngresar))]
     private bool estaCargando;
 
     public InicioDeSesionViewModel(
         ClienteApi cliente,
         INavegacion navegacion,
-        TemaServicio tema)
+        TemaServicio tema,
+        ActualizacionDelSistema actualizacion)
     {
         _cliente = cliente ?? throw new ArgumentNullException(nameof(cliente));
         _navegacion = navegacion ?? throw new ArgumentNullException(nameof(navegacion));
         _tema = tema ?? throw new ArgumentNullException(nameof(tema));
+        _actualizacion = actualizacion ?? throw new ArgumentNullException(nameof(actualizacion));
     }
 
     public bool PuedeIngresar => !EstaCargando;
@@ -51,6 +57,8 @@ public partial class InicioDeSesionViewModel : ObservableObject
         ErrorNombreUsuario = string.Empty;
         ErrorContrasena = string.Empty;
         MensajeDeError = string.Empty;
+        MensajeInformativo = _cliente.AvisoDeCierre ?? string.Empty;
+        _cliente.AvisoDeCierre = null;
         EstaCargando = false;
     }
 
@@ -60,6 +68,7 @@ public partial class InicioDeSesionViewModel : ObservableObject
         ErrorNombreUsuario = string.Empty;
         ErrorContrasena = string.Empty;
         MensajeDeError = string.Empty;
+        MensajeInformativo = string.Empty;
 
         if (string.IsNullOrWhiteSpace(NombreUsuario))
         {
@@ -87,11 +96,41 @@ public partial class InicioDeSesionViewModel : ObservableObject
 
             if (resultado.Cuenta is not null)
             {
+                // El conductor entra solo desde el celular (CD-3).
+                if (_cliente.EsConductor && !_navegacion.AdmiteConductor)
+                {
+                    _cliente.CerrarSesion();
+                    MensajeDeError = "[SES-08] La cuenta de conductor se usa solo en la aplicación del celular.";
+                    return;
+                }
+
+                // Y el Soporte, solo desde la laptop (CDU-15 A13).
+                if (_cliente.EsSoporte && !_navegacion.AdmiteSoporte)
+                {
+                    _cliente.CerrarSesion();
+                    MensajeDeError = "[SES-07] La cuenta de soporte se usa solo en la laptop.";
+                    return;
+                }
+
                 _tema.Aplicar(resultado.Cuenta.Tema);
+
+                // CDU-24: si acepta la versión nueva en la laptop, el programa se cierra para instalarla.
+                if (await _actualizacion.OfrecerAsync())
+                {
+                    return;
+                }
 
                 if (_cliente.EsAdministrador)
                 {
                     await _navegacion.IrAlPanelAsync();
+                }
+                else if (_cliente.EsSoporte)
+                {
+                    await _navegacion.IrAOpcionAsync("seguridad");
+                }
+                else if (_cliente.EsConductor)
+                {
+                    await _navegacion.IrAOpcionAsync("inicio-conductor");
                 }
                 else
                 {
@@ -113,11 +152,13 @@ public partial class InicioDeSesionViewModel : ObservableObject
         resultado.Rechazo switch
         {
             MotivoDeRechazo.DatosIncorrectos =>
-                "[SES-01] Usuario o contraseña incorrectos. Revise los datos y vuelva a intentarlo; después de 5 intentos fallidos, la cuenta se bloquea 3 minutos.",
+                "[SES-01] Usuario o contraseña incorrectos. Revise los datos y vuelva a intentarlo; después de 5 intentos fallidos, la cuenta se bloquea 5 minutos.",
             MotivoDeRechazo.CuentaBloqueada =>
                 $"[SES-02] La cuenta está bloqueada hasta las {HoraDe(resultado.FinBloqueo)} por 5 intentos fallidos. Espere a esa hora o pida a un Administrador que la desbloquee.",
             MotivoDeRechazo.CuentaDesactivada =>
                 "[SES-03] Esta cuenta está desactivada. Si debe usar el sistema, pida a un Administrador que la reactive.",
+            MotivoDeRechazo.DemasiadosIntentos =>
+                "[SES-04] Hay demasiados intentos de ingreso desde este equipo. Espere un minuto y vuelva a intentarlo.",
             MotivoDeRechazo.SinInternet =>
                 "[CON-01] No hay conexión a internet, así que no se pudieron comprobar sus datos. Revise el wifi de la agencia; mientras tanto, emita con talonario y regístrelo después en «Registro diferido».",
             MotivoDeRechazo.ServidorNoResponde =>

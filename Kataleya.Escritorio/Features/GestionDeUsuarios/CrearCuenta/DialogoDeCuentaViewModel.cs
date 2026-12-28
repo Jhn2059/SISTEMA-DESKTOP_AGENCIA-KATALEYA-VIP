@@ -29,6 +29,7 @@ public partial class DialogoDeCuentaViewModel : ObservableObject
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(SinRol))]
+    [NotifyPropertyChangedFor(nameof(EsConductor))]
     private DatosDeRol? rolSeleccionado;
 
     [ObservableProperty]
@@ -39,6 +40,46 @@ public partial class DialogoDeCuentaViewModel : ObservableObject
     public bool SinRol => RolSeleccionado is null;
 
     public bool SinSede => SedeSeleccionada is null;
+
+    /// <summary>Con el rol Conductor, la cuenta se une a un conductor del padrón que aún no tiene.</summary>
+    public bool EsConductor =>
+        string.Equals(RolSeleccionado?.Nombre, "Conductor", StringComparison.OrdinalIgnoreCase);
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SinConductores))]
+    private IReadOnlyList<ConductorDelPadron> conductores = [];
+
+    [ObservableProperty]
+    [NotifyPropertyChangedFor(nameof(SinConductor))]
+    private ConductorDelPadron? conductorSeleccionado;
+
+    [ObservableProperty]
+    private string errorConductor = string.Empty;
+
+    public bool SinConductor => ConductorSeleccionado is null;
+
+    public bool SinConductores => Conductores.Count == 0;
+
+    // Elegir el conductor completa el nombre de la persona, si aún no se escribió.
+    partial void OnConductorSeleccionadoChanged(ConductorDelPadron? value)
+    {
+        ErrorConductor = string.Empty;
+        if (value is not null && string.IsNullOrWhiteSpace(Nombre))
+        {
+            Nombre = value.NombreCompleto;
+        }
+    }
+
+    // Al corregir un campo se quita su error.
+    partial void OnNombreChanged(string value) => ErrorNombre = string.Empty;
+
+    partial void OnNombreUsuarioChanged(string value) => ErrorNombreUsuario = string.Empty;
+
+    partial void OnContrasenaChanged(string value) => ErrorContrasena = string.Empty;
+
+    partial void OnRolSeleccionadoChanged(DatosDeRol? value) => ErrorRol = string.Empty;
+
+    partial void OnSedeSeleccionadaChanged(DatosDeSede? value) => ErrorSede = string.Empty;
 
     [ObservableProperty]
     private string errorNombre = string.Empty;
@@ -67,8 +108,10 @@ public partial class DialogoDeCuentaViewModel : ObservableObject
         IReadOnlyList<DatosDeRol> roles,
         IReadOnlyList<DatosDeSede> sedes,
         IReadOnlyDictionary<string, string>? errores = null,
-        SolicitudDeCuenta? anterior = null)
+        SolicitudDeCuenta? anterior = null,
+        IReadOnlyList<ConductorDelPadron>? conductores = null)
     {
+        Conductores = conductores ?? [];
         Roles = roles ?? throw new ArgumentNullException(nameof(roles));
         Sedes = sedes ?? throw new ArgumentNullException(nameof(sedes));
 
@@ -81,6 +124,8 @@ public partial class DialogoDeCuentaViewModel : ObservableObject
         SedeSeleccionada = anterior is null
             ? null
             : Sedes.FirstOrDefault(sede => sede.Id == anterior.IdSede);
+
+        ConductorSeleccionado = Conductores.FirstOrDefault(conductor => conductor.Id == anterior?.IdConductor);
 
         LimpiarErrores();
         AplicarErrores(errores);
@@ -122,6 +167,11 @@ public partial class DialogoDeCuentaViewModel : ObservableObject
             errores["idSede"] = "Seleccione una sede.";
         }
 
+        if (EsConductor && ConductorSeleccionado is null)
+        {
+            errores["idConductor"] = "Elija el conductor de la cuenta.";
+        }
+
         if (errores.Count > 0)
         {
             AplicarErrores(errores);
@@ -133,7 +183,8 @@ public partial class DialogoDeCuentaViewModel : ObservableObject
             NombreUsuario.Trim(),
             Contrasena,
             RolSeleccionado!.Id,
-            SedeSeleccionada!.Id);
+            SedeSeleccionada!.Id,
+            EsConductor ? ConductorSeleccionado!.Id : null);
 
         _resultado.TrySetResult(solicitud);
         await _navegacion.CerrarModalAsync();
@@ -157,6 +208,7 @@ public partial class DialogoDeCuentaViewModel : ObservableObject
         ErrorContrasena = string.Empty;
         ErrorRol = string.Empty;
         ErrorSede = string.Empty;
+        ErrorConductor = string.Empty;
         ErrorGeneral = string.Empty;
     }
 
@@ -167,10 +219,11 @@ public partial class DialogoDeCuentaViewModel : ObservableObject
         ErrorContrasena = ObtenerError(errores, "contrasenaInicial");
         ErrorRol = ObtenerError(errores, "idRol");
         ErrorSede = ObtenerError(errores, "idSede");
+        ErrorConductor = ObtenerError(errores, "idConductor");
 
         var conocidos = new[]
         {
-            "nombre", "nombreUsuario", "contrasenaInicial", "idRol", "idSede"
+            "nombre", "nombreUsuario", "contrasenaInicial", "idRol", "idSede", "idConductor"
         };
 
         ErrorGeneral = errores is null

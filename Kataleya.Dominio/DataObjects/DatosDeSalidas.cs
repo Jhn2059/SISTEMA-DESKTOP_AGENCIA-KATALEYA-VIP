@@ -99,6 +99,9 @@ public sealed record TurnoListado(
     EstadoTurno Estado,
     string? RutaFoto);
 
+/// <summary>Enlace de la foto del turno, que vence, y la ubicación en que se marcó.</summary>
+public sealed record FotoDelTurno(long TurnoId, string? Enlace, decimal? Latitud, decimal? Longitud);
+
 public sealed record UnidadPorLiquidar(
     long UnidadId,
     int Numero,

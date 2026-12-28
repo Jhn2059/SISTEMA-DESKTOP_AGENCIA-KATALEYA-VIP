@@ -1,0 +1,73 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<layout:PaginaDeModulo
+    x:Class="Kataleya.Escritorio.Features.Liquidacion.LiquidacionPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:layout="clr-namespace:Kataleya.Escritorio.Components.Layout"
+    xmlns:c="clr-namespace:Kataleya.Escritorio.Components.Common"
+    xmlns:vm="clr-namespace:Kataleya.Escritorio.Features.Liquidacion"
+    x:DataType="vm:LiquidacionViewModel"
+    Opcion="liquidacion"
+    Titulo="Liquidación"
+    Nota="Lo cobrado por la agencia, menos la comisión"
+    ConFecha="True">
+    <Grid ColumnDefinitions="560,*" ColumnSpacing="16" Margin="0,30,0,0">
+        <c:Tarjeta Icono="IconoAuto" Titulo="Por liquidar" VerticalOptions="Start">
+            <VerticalStackLayout Spacing="14">
+                <c:Tabla
+                    Columnas="Salida:150|Conductor y vehículo:*|Pasajeros:80"
+                    AltoMaximo="360"
+                    TextoVacio="No hay unidades por liquidar."
+                    Filas="{Binding Filas}"
+                    FilaElegida="AlElegir" />
+                <Label Text="Aparece aquí cada unidad al salir; la comisión ya se descontó." FontSize="12" TextColor="{DynamicResource TextoSuave}" />
+            </VerticalStackLayout>
+        </c:Tarjeta>
+        <ScrollView Grid.Column="1" IsVisible="{Binding HayDatos}">
+            <c:Tarjeta Icono="IconoDinero" Titulo="{Binding Titulo}" VerticalOptions="Start">
+                <VerticalStackLayout Spacing="12">
+                    <Label Text="{Binding Subtitulo}" FontSize="12" Margin="32,-10,0,6" TextColor="{DynamicResource TextoSuave}" />
+                    <Grid ColumnDefinitions="*,Auto" RowDefinitions="Auto,Auto,Auto,Auto,Auto" RowSpacing="12">
+                        <Label Text="Cobrado en efectivo" TextColor="{DynamicResource TextoSuave}" />
+                        <Label Grid.Column="1" HorizontalOptions="End" Text="{Binding Efectivo}" />
+                        <Label Grid.Row="1" Text="Cobrado por Yape" TextColor="{DynamicResource TextoSuave}" />
+                        <Label Grid.Row="1" Grid.Column="1" HorizontalOptions="End" Text="{Binding Yape}" />
+                        <Label Grid.Row="2" Text="Cobrado por Plin" TextColor="{DynamicResource TextoSuave}" />
+                        <Label Grid.Row="2" Grid.Column="1" HorizontalOptions="End" Text="{Binding Plin}" />
+                        <Label Grid.Row="3" Text="Total cobrado por la agencia" />
+                        <Label Grid.Row="3" Grid.Column="1" HorizontalOptions="End" Text="{Binding TotalCobrado}" FontFamily="InterSemiBold" />
+                        <Label Grid.Row="4" Text="{Binding EtiquetaDeComision}" TextColor="{DynamicResource TextoSuave}" />
+                        <Label Grid.Row="4" Grid.Column="1" Text="{Binding Comision}" HorizontalOptions="End" />
+                    </Grid>
+                    <BoxView HeightRequest="1" Color="{DynamicResource Borde}" />
+                    <Grid ColumnDefinitions="*,Auto">
+                        <Label Text="{Binding EtiquetaDeDiferencia}" FontFamily="InterSemiBold" VerticalOptions="Center" />
+                        <Label Grid.Column="1" Text="{Binding Diferencia}" FontFamily="InterSemiBold" FontSize="16" TextColor="{DynamicResource Exito}">
+                            <Label.Triggers>
+                                <DataTrigger TargetType="Label" Binding="{Binding ElConductorDebe}" Value="True">
+                                    <Setter Property="TextColor" Value="{DynamicResource PeligroTexto}" />
+                                </DataTrigger>
+                            </Label.Triggers>
+                        </Label>
+                    </Grid>
+                    <VerticalStackLayout Spacing="8" IsVisible="{Binding HayEntrega}">
+                        <Label Text="Medio de la entrega" Style="{StaticResource EtiquetaDeCampo}" />
+                        <c:Segmentos AnchoDeOpcion="110" Opciones="Efectivo|Yape|Plin|Dos medios" Indice="{Binding Medio}" />
+                        <VerticalStackLayout Spacing="8" IsVisible="{Binding ConDosMedios}">
+                            <c:Segmentos AnchoDeOpcion="146" Opciones="Efectivo y Yape|Efectivo y Plin|Yape y Plin" Indice="{Binding Combinacion}" />
+                            <Label Text="{Binding EtiquetaDelPrimero}" Style="{StaticResource EtiquetaDeCampo}" />
+                            <HorizontalStackLayout Spacing="14">
+                                <Border Stroke="{DynamicResource BordeControl}" BackgroundColor="{DynamicResource Superficie}" StrokeShape="RoundRectangle 6" WidthRequest="150" HeightRequest="36" Padding="10,0">
+                                    <Entry Text="{Binding MontoDelPrimero}" Keyboard="Numeric" MaxLength="10" Placeholder="0.00" SemanticProperties.Description="{Binding EtiquetaDelPrimero}" />
+                                </Border>
+                                <Label Text="{Binding TextoDelSegundo}" VerticalOptions="Center" />
+                            </HorizontalStackLayout>
+                        </VerticalStackLayout>
+                    </VerticalStackLayout>
+                    <c:Aviso Tono="Ambar" Texto="Una vez guardada, la liquidación no cambia. Si el conductor recibe por Yape o Plin, envíe el monto antes de guardar." />
+                    <c:BotonConIcono Texto="Guardar liquidación" Icono="IconoCheckCirculo" Principal="True" HorizontalOptions="End" Comando="{Binding GuardarLiquidacionCommand}" />
+                </VerticalStackLayout>
+            </c:Tarjeta>
+        </ScrollView>
+    </Grid>
+</layout:PaginaDeModulo>

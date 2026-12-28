@@ -26,6 +26,16 @@ public partial class RegistroDePasajePage : ContentPage
         modelo.DialogoSolicitado += AlSolicitarDialogo;
     }
 
+    /// <summary>La misma pantalla con los datos de un pasaje guardado (IU-P03 modificar).</summary>
+    public bool EsModificacion { get; private set; }
+
+    public void PrepararModificacion(Kataleya.Contratos.DatosDePasaje pasaje, string estadoTexto, Action<string>? alGuardar)
+    {
+        EsModificacion = true;
+        Lateral.OpcionActiva = "pasajes";
+        ((RegistroDePasajeViewModel)BindingContext).PrepararModificacion(pasaje, estadoTexto, alGuardar);
+    }
+
     // Errores con código (VAL-01, VAL-02, PAG-01, PAG-02, CON-03): diálogo del diseño.
     private async void AlSolicitarDialogo(object? remitente, SolicitudDeDialogo solicitud)
     {
@@ -71,11 +81,19 @@ public partial class RegistroDePasajePage : ContentPage
     private void AlternarLateral() =>
         Lateral.Alternar(Raiz);
 
-    private async void AlCambiarSentido(object? remitente, EventArgs argumentos)
+    private async void AlCambiarOrigen(object? remitente, EventArgs argumentos)
     {
         if (BindingContext is RegistroDePasajeViewModel modelo)
         {
-            await modelo.CambiarSentidoAsync();
+            await modelo.CambiarOrigenODestinoAsync(cambioElOrigen: true);
+        }
+    }
+
+    private async void AlCambiarDestino(object? remitente, EventArgs argumentos)
+    {
+        if (BindingContext is RegistroDePasajeViewModel modelo)
+        {
+            await modelo.CambiarOrigenODestinoAsync(cambioElOrigen: false);
         }
     }
 
@@ -83,7 +101,7 @@ public partial class RegistroDePasajePage : ContentPage
     {
         if (BindingContext is RegistroDePasajeViewModel modelo)
         {
-            await modelo.CambiarSalidaAsync();
+            await modelo.CambiarFechaAsync();
         }
     }
 
@@ -104,64 +122,8 @@ public partial class RegistroDePasajePage : ContentPage
         }
     }
 
-    private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos)
-    {
-        if (argumentos.Opcion == "registrar-pasaje")
-        {
-            return;
-        }
-
-        if (argumentos.Opcion == "panel")
-        {
-            await _navegacion.IrAlPanelAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "pasajes")
-        {
-            await _navegacion.IrAListaDePasajesAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "cuadre-ventas")
-        {
-            await _navegacion.IrACuadreDeVentasAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "registro-diferido")
-        {
-            await _navegacion.IrARegistroDiferidoAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "bitacora" && _cliente.EsAdministrador)
-        {
-            await _navegacion.IrABitacoraAsync();
-            return;
-        }
-
-        if (argumentos.Opcion == "configuracion" && _cliente.EsAdministrador)
-        {
-            await _navegacion.IrAConfiguracionAsync();
-            return;
-        }
-
-        await DisplayAlertAsync(
-            "Próximamente",
-            $"La pantalla «{NombreDeOpcion(argumentos.Opcion)}» se implementará en la siguiente entrega.",
-            "Entendido");
-    }
-
-    private static string NombreDeOpcion(string opcion) => opcion switch
-    {
-        "pasajes" => "Pasajes",
-        "cuadre-ventas" => "Cuadre de ventas",
-        "registro-diferido" => "Registro diferido",
-        "bitacora" => "Bitácora",
-        "configuracion" => "Configuración",
-        _ => opcion
-    };
+    private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos) =>
+        await _navegacion.IrAOpcionAsync(argumentos.Opcion);
 
     private void AlSolicitarMenuDeCuenta(object? remitente, EventArgs argumentos) =>
         _ = AbrirMenuDeCuentaAsync();

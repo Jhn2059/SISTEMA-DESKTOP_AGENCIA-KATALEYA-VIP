@@ -17,9 +17,15 @@ public partial class App : Application
         tema.Iniciar(this);
         tema.TemaCambiado += (_, _) => RefrescoDeTema.RefrescarPaginasAbiertas();
 
+        servicios.GetRequiredService<VigilanteDeSesion>().Iniciar(Dispatcher);
         _shell = servicios.GetRequiredService<AppShell>();
     }
 
-    protected override Window CreateWindow(IActivationState? activationState) =>
-        new(_shell) { Title = "Kataleya" };
+    protected override Window CreateWindow(IActivationState? activationState)
+    {
+        var ventana = new Window(_shell) { Title = "Kataleya" };
+        // En segundo plano el reloj se detiene: al volver se revisa si la sesión ya debía cerrarse.
+        ventana.Resumed += async (_, _) => await (VigilanteDeSesion.Actual?.RevisarAsync() ?? Task.CompletedTask);
+        return ventana;
+    }
 }

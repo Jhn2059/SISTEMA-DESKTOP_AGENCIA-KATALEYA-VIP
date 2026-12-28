@@ -1,0 +1,49 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<layout:PaginaDeModulo
+    x:Class="Kataleya.Escritorio.Features.Conductores.ConductoresPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:layout="clr-namespace:Kataleya.Escritorio.Components.Layout"
+    xmlns:c="clr-namespace:Kataleya.Escritorio.Components.Common"
+    xmlns:vm="clr-namespace:Kataleya.Escritorio.Features.Conductores"
+    x:DataType="vm:ConductoresViewModel"
+    Opcion="conductores"
+    Titulo="Conductores"
+    Nota="Padrón de conductores y vehículos">
+    <Grid RowDefinitions="Auto,*" RowSpacing="18">
+        <c:Segmentos Opciones="Conductores|Vehículos" Indice="{Binding Pestana}" />
+        <HorizontalStackLayout Spacing="12" HorizontalOptions="End" IsVisible="{Binding EnConductores}">
+            <c:BotonConIcono Texto="Reincorporar" Icono="IconoCambiar" Comando="{Binding ReincorporarConductorCommand}" IsVisible="{Binding PuedeReincorporar}" />
+            <c:BotonConIcono Texto="Retirar" Icono="IconoPersonaX" Comando="{Binding RetirarConductorCommand}" IsVisible="{Binding PuedeRetirar}" />
+            <c:BotonConIcono Texto="Editar" Icono="IconoRegistrar" Comando="{Binding EditarConductorCommand}" IsVisible="{Binding PuedeEditarConductor}" />
+            <c:BotonConIcono Texto="Nuevo conductor" Icono="IconoPersonaMas" Principal="True" Comando="{Binding NuevoConductorCommand}" />
+        </HorizontalStackLayout>
+        <HorizontalStackLayout Spacing="12" HorizontalOptions="End" IsVisible="{Binding EnVehiculos}">
+            <c:BotonConIcono Texto="Dar de baja" Icono="IconoAlerta" Comando="{Binding DarDeBajaCommand}" IsVisible="{Binding PuedeEditarVehiculo}" />
+            <c:BotonConIcono Texto="Editar" Icono="IconoRegistrar" Comando="{Binding EditarVehiculoCommand}" IsVisible="{Binding PuedeEditarVehiculo}" />
+            <c:BotonConIcono Texto="Nuevo vehículo" Icono="IconoMas" Principal="True" Comando="{Binding NuevoVehiculoCommand}" />
+        </HorizontalStackLayout>
+        <ScrollView Grid.Row="1" IsVisible="{Binding EnConductores}">
+            <VerticalStackLayout Spacing="16">
+                <c:Tabla
+                    Columnas="Conductor:200|Documento:140|Tipo:80|Vehículo que maneja:*|Licencia vence:196|Estado:150"
+                    AltoMaximo="400"
+                    TextoVacio="Todavía no hay conductores. Pulse «Nuevo conductor»."
+                    Filas="{Binding FilasDeConductores}"
+                    FilaElegida="AlElegirConductor" />
+                <c:Aviso Texto="{Binding Nota}" />
+            </VerticalStackLayout>
+        </ScrollView>
+        <ScrollView Grid.Row="1" IsVisible="{Binding EnVehiculos}">
+            <VerticalStackLayout Spacing="16">
+                <c:Tabla
+                    Columnas="Placa:140|Tipo:240|Titular:220|Conductor:*|Estado:150"
+                    AltoMaximo="400"
+                    TextoVacio="Todavía no hay vehículos. Pulse «Nuevo vehículo»."
+                    Filas="{Binding FilasDeVehiculos}"
+                    FilaElegida="AlElegirVehiculo" />
+                <c:Aviso Texto="Un vehículo tiene un solo conductor fijo. Al darlo de baja, ya no se asigna a salidas y conserva su historial." />
+            </VerticalStackLayout>
+        </ScrollView>
+    </Grid>
+</layout:PaginaDeModulo>

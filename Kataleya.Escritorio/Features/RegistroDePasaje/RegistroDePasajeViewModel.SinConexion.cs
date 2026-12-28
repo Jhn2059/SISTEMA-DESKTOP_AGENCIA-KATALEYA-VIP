@@ -129,6 +129,8 @@ public partial class RegistroDePasajeViewModel
         }
 
         ActualizarOrigenYDestino();
+        OrigenSeleccionado = BuscarDestino(escrita.Origen) ?? OrigenSeleccionado;
+        DestinoSeleccionado = BuscarDestino(escrita.Destino) ?? DestinoSeleccionado;
         await CargarSalidaAsync();
 
         if (escrita.ImporteAcordado is decimal acordado)

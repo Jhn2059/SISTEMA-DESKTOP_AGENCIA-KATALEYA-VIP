@@ -1,0 +1,34 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<layout:PaginaDeModulo
+    x:Class="Kataleya.Escritorio.Features.Turnos.TurnosPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:layout="clr-namespace:Kataleya.Escritorio.Components.Layout"
+    xmlns:c="clr-namespace:Kataleya.Escritorio.Components.Common"
+    xmlns:vm="clr-namespace:Kataleya.Escritorio.Features.Turnos"
+    x:DataType="vm:TurnosViewModel"
+    Opcion="turnos"
+    Titulo="Turnos"
+    Nota="Colas de hoy, por orden de llegada"
+    ConFecha="True">
+    <ScrollView Margin="0,30,0,0">
+        <VerticalStackLayout Spacing="16">
+            <c:Tarjeta Icono="IconoOrden" Titulo="Cola de Huancayo" Nota="{Binding NotaDeHuancayo}">
+                <c:Tabla
+                    Columnas="N.º:60|Conductor y vehículo:*|Marcó su turno:130|Estado:150|Foto y ubicación:130|:130"
+                    AltoDeFila="36"
+                    AltoMaximo="216"
+                    TextoVacio="Nadie marcó su turno en Huancayo."
+                    Filas="{Binding Huancayo}" />
+            </c:Tarjeta>
+            <c:Tarjeta Icono="IconoOrden" Titulo="Cola de Ica" Nota="{Binding NotaDeIca}">
+                <c:Tabla
+                    Columnas="N.º:60|Conductor y vehículo:*|Marcó su turno:130|Estado:150|Foto y ubicación:130|:130"
+                    AltoDeFila="36"
+                    AltoMaximo="216"
+                    TextoVacio="Nadie marcó su turno en Ica."
+                    Filas="{Binding Ica}" />
+            </c:Tarjeta>
+        </VerticalStackLayout>
+    </ScrollView>
+</layout:PaginaDeModulo>

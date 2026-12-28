@@ -143,7 +143,7 @@ public sealed class PrecioDelPasajePruebas
         Assert.Equal("PAG-01", excepcion.Codigo);
         Assert.Equal("pagos", excepcion.Campo);
         Assert.Equal(
-            "Paga ahora (S/ 150.00) es mayor que el precio del pasaje (S/ 140.00). Corrija el monto.",
+            "Lo que paga ahora (S/ 150.00) es mayor que el precio (S/ 140.00). Corríjalo.",
             excepcion.Message);
         Assert.Empty(escenario.PasajesRepositorio.Pasajes);
         Assert.Empty(escenario.PagosRepositorio.Pagos);

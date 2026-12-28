@@ -58,3 +58,5 @@ Name: "{autodesktop}\Kataleya VIP"; Filename: "{app}\Kataleya.Escritorio.exe"; T
 
 [Run]
 Filename: "{app}\Kataleya.Escritorio.exe"; Description: "Abrir Kataleya VIP"; Flags: nowait postinstall skipifsilent
+; Al actualizar desde el propio programa (CDU-24, /SILENT) se vuelve a abrir solo.
+Filename: "{app}\Kataleya.Escritorio.exe"; Flags: nowait skipifnotsilent

@@ -267,6 +267,7 @@ public partial class ConfiguracionViewModel : ObservableObject
         {
             await CargarTarifasAsync();
             await CargarParametrosAsync();
+            await CargarDestinosAsync();
             await CargarEstadoDeCopiaAsync();
             await Cuentas.CargarAsync();
         }
@@ -465,6 +466,33 @@ public partial class ConfiguracionViewModel : ObservableObject
         await CargarParametrosAsync();
     }
 
+    /// <summary>Lo que se avisa antes de quitar un horario: cuántos pasajes por viajar lo tienen.</summary>
+    public async Task<string> AvisoDeQuitarHorarioAsync(HorarioEnLista horario)
+    {
+        const string inicio = "Ya no podrá elegirse en los pasajes nuevos, en ninguno de los dos sentidos. ";
+        var plazo = int.TryParse(PlazoMaximoDeReserva, out var dias) ? Math.Clamp(dias, 1, 30) : 7;
+        var hoy = DateOnly.FromDateTime(HoraDeLima.Ahora);
+        var respuestas = await Task.WhenAll(Enumerable.Range(0, plazo + 1).Select(dia =>
+            _cliente.ConsultarPasajesAsync(new FiltroDePasajes(hoy.AddDays(dia), horario.Hora, null, null, null))));
+        if (respuestas.Any(respuesta => !respuesta.Exito || respuesta.Datos is null))
+        {
+            // Sin la cuenta exacta no se inventa un número.
+            return inicio + "Los pasajes ya registrados para ese horario lo conservan; si hace falta, modifíquelos desde su detalle.";
+        }
+
+        var cantidad = respuestas
+            .SelectMany(respuesta => respuesta.Datos!)
+            .Count(pasaje => pasaje.GrupoId is null &&
+                pasaje.FechaHoraSalida > HoraDeLima.Ahora &&
+                pasaje.Estado is not (nameof(EstadoPasaje.Anulado) or nameof(EstadoPasaje.NoSePresento)));
+        return inicio + cantidad switch
+        {
+            0 => "No hay pasajes registrados para ese horario en los próximos días.",
+            1 => $"Hay 1 pasaje registrado para las {horario.Texto} en los próximos días: conserva su horario; si hace falta, modifíquelo desde su detalle.",
+            _ => $"Hay {cantidad} pasajes registrados para las {horario.Texto} en los próximos días: conservan su horario; si hace falta, modifíquelos desde su detalle."
+        };
+    }
+
     public async Task QuitarHorarioAsync(HorarioEnLista? horario)
     {
         if (horario is null)
@@ -636,6 +664,8 @@ public partial class ConfiguracionViewModel : ObservableObject
 
         PlazoMaximoDeReserva = parametros.GetValueOrDefault("plazo_maximo_reserva_dias", "7");
         AvisoPrevioParaAnular = parametros.GetValueOrDefault("aviso_previo_horas", "3");
+
+        PonerMontos(parametros);
 
         Horarios.Clear();
 

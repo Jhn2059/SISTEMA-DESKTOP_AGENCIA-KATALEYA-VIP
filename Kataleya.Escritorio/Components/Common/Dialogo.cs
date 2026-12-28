@@ -61,12 +61,52 @@ public static class Dialogo
         string textoSi,
         string errorSiFalta,
         string? aviso = null,
-        string textoNo = "No, volver")
+        string textoNo = "No, volver",
+        string? casilla = null,
+        Action<bool>? alMarcar = null)
     {
-        var campo = new CampoDeDialogo(etiquetaDelCampo, errorSiFalta, aviso);
+        var campo = new CampoDeDialogo(etiquetaDelCampo, errorSiFalta, aviso) { Casilla = casilla, AlMarcar = alMarcar };
         var aceptado = await MostrarAsync(TipoDeDialogo.Confirmacion, titulo, mensaje, textoSi, textoNo, campo);
         return aceptado ? campo.Texto : null;
     }
+
+    /// <summary>
+    /// Aviso mientras corre una tarea larga, con un botón para no esperar más. Devuelve true si la
+    /// tarea terminó y false si se pulsó el botón.
+    /// </summary>
+    public static async Task<bool> EsperarAsync(string titulo, string mensaje, string botonCancelar, Task tarea)
+    {
+        var contenedor = ObtenerContenedor(Shell.Current?.CurrentPage ?? Application.Current?.Windows.FirstOrDefault()?.Page);
+        if (contenedor is null)
+        {
+            await Task.WhenAny(tarea);
+            return true;
+        }
+
+        var capa = new CapaDeDialogo(TipoDeDialogo.Accion, titulo, mensaje, botonCancelar, null);
+        Grid.SetRowSpan(capa, Math.Max(1, contenedor.RowDefinitions.Count));
+        Grid.SetColumnSpan(capa, Math.Max(1, contenedor.ColumnDefinitions.Count));
+        contenedor.Children.Add(capa);
+        try
+        {
+            await Task.WhenAny(tarea, capa.Resultado);
+            return tarea.IsCompleted;
+        }
+        finally
+        {
+            contenedor.Children.Remove(capa);
+        }
+    }
+
+    /// <summary>CDU-15 A11: aviso ámbar con un solo botón, 30 minutos antes de cerrar la sesión.</summary>
+    public static Task<bool> AvisarFaltaDeUsoAsync() =>
+        MostrarAsync(
+            TipoDeDialogo.Aviso,
+            "La sesión se cerrará en 30 minutos por falta de uso",
+            string.Empty,
+            "Seguir conectado",
+            null,
+            icono: "IconoReloj");
 
     private static async Task<bool> MostrarAsync(
         TipoDeDialogo tipo,
@@ -139,7 +179,7 @@ public static class Dialogo
         }
 
         var resultado = new TaskCompletionSource<bool>();
-        var capa = new Grid { ZIndex = 100 };
+        var capa = new Grid { ZIndex = 130 }; // encima de los formularios (100) y las hojas del celular (120)
         capa.Children.Add(new BoxView
         {
             Color = Colors.Black,
@@ -368,7 +408,7 @@ public static class Dialogo
         }
     }
 
-    private static void AjustarAlContenedor(Grid contenedor, View capa)
+    internal static void AjustarAlContenedor(Grid contenedor, View capa)
     {
         if (contenedor.RowDefinitions.Count > 1)
         {
@@ -417,7 +457,7 @@ public static class Dialogo
         return etiqueta;
     }
 
-    private static Grid? ObtenerContenedor(Page? pagina)
+    internal static Grid? ObtenerContenedor(Page? pagina)
     {
         if (pagina is not ContentPage contenido)
         {
@@ -437,7 +477,8 @@ internal enum TipoDeDialogo
 {
     Error,
     Confirmacion,
-    Accion
+    Accion,
+    Aviso
 }
 
 /// <summary>Campo opcional del diálogo (motivo) y su recuadro ámbar de aviso.</summary>
@@ -456,6 +497,11 @@ internal sealed class CampoDeDialogo
 
     public string? Aviso { get; }
 
+    /// <summary>Texto de una casilla opcional debajo del campo.</summary>
+    public string? Casilla { get; init; }
+
+    public Action<bool>? AlMarcar { get; init; }
+
     public string Texto { get; set; } = string.Empty;
 }
 
@@ -472,7 +518,10 @@ internal sealed class CapaDeDialogo : Grid
         CampoDeDialogo? campo = null,
         string? clavedeIcono = null)
     {
-        ZIndex = 100;
+        ZIndex = 130;
+        // Celular (360 de ancho): la tarjeta deja 16 a cada lado.
+        var anchoDeLaPagina = Shell.Current?.CurrentPage?.Width ?? 0;
+        var enCelular = anchoDeLaPagina is > 0 and < 480;
         var esAccion = tipo == TipoDeDialogo.Accion;
         var oscuro = Application.Current?.RequestedTheme == AppTheme.Dark;
 
@@ -490,9 +539,12 @@ internal sealed class CapaDeDialogo : Grid
             StrokeShape = new RoundRectangle { CornerRadius = 22 },
             Content = new Microsoft.Maui.Controls.Shapes.Path
             {
-                Data = Recurso<Geometry>(esAccion
-                    ? clavedeIcono ?? "IconoInfo"
-                    : tipo == TipoDeDialogo.Error ? "IconoAlerta" : "IconoAlertaTriangulo"),
+                Data = Recurso<Geometry>(clavedeIcono ?? tipo switch
+                {
+                    TipoDeDialogo.Accion => "IconoInfo",
+                    TipoDeDialogo.Error => "IconoAlerta",
+                    _ => "IconoAlertaTriangulo"
+                }),
                 WidthRequest = 22,
                 HeightRequest = 22,
                 StrokeThickness = 2,
@@ -617,6 +669,23 @@ internal sealed class CapaDeDialogo : Grid
             contenido.Add(marco);
             contenido.Add(error);
 
+            if (campo.Casilla is not null)
+            {
+                var casilla = new CheckBox { VerticalOptions = LayoutOptions.Center };
+                casilla.SetDynamicResource(CheckBox.ColorProperty, "BotonPrimario");
+                casilla.CheckedChanged += (_, e) => campo.AlMarcar?.Invoke(e.Value);
+                SemanticProperties.SetDescription(casilla, campo.Casilla);
+                var texto = new Label { Text = campo.Casilla, FontSize = 14, VerticalOptions = LayoutOptions.Center };
+                texto.SetDynamicResource(Label.TextColorProperty, "Texto");
+                var tocar = new TapGestureRecognizer();
+                tocar.Tapped += (_, _) => casilla.IsChecked = !casilla.IsChecked;
+                texto.GestureRecognizers.Add(tocar);
+                var fila = new Grid { ColumnDefinitions = { new(32), new(GridLength.Star) }, Margin = new Thickness(0, 10, 0, 0) };
+                fila.Add(casilla, 0);
+                fila.Add(texto, 1);
+                contenido.Add(fila);
+            }
+
             principal.Clicked += (_, _) =>
             {
                 if (string.IsNullOrWhiteSpace(campo.Texto))
@@ -638,18 +707,12 @@ internal sealed class CapaDeDialogo : Grid
         }
 
         botones.Add(principal);
-        contenido.Add(botones);
+        contenido.Add(enCelular ? ATodoElAncho(botones) : botones);
 
         var tarjeta = new Border
         {
-#if ANDROID
-            // Celular (360 de ancho): la tarjeta deja 16 a cada lado.
-            WidthRequest = 328,
-            Padding = new Thickness(20, 20, 20, 20),
-#else
-            WidthRequest = 460,
-            Padding = new Thickness(24, 24, 24, 24),
-#endif
+            WidthRequest = enCelular ? anchoDeLaPagina - 32 : 460,
+            Padding = new Thickness(enCelular ? 20 : 24),
             StrokeThickness = 1,
             StrokeShape = new RoundRectangle { CornerRadius = 14 },
             HorizontalOptions = LayoutOptions.Center,
@@ -665,6 +728,32 @@ internal sealed class CapaDeDialogo : Grid
     }
 
     public Task<bool> Resultado => _resultado.Task;
+
+    // En el celular los botones miden 48 y se reparten el ancho; con un texto largo, van uno sobre otro.
+    private static Grid ATodoElAncho(HorizontalStackLayout botones)
+    {
+        var fila = new Grid { ColumnSpacing = 12, RowSpacing = 8, Margin = botones.Margin };
+        var lista = botones.Children.OfType<Button>().ToList();
+        var apilados = lista.Any(boton => boton.Text.Length > 15);
+        botones.Clear();
+        foreach (var boton in lista)
+        {
+            boton.HeightRequest = 48;
+            boton.CornerRadius = 10;
+            boton.Padding = new Thickness(8, 0);
+            if (apilados)
+            {
+                fila.RowDefinitions.Add(new RowDefinition(GridLength.Auto));
+                fila.Add(boton, 0, lista.Count - fila.RowDefinitions.Count);
+                continue;
+            }
+
+            fila.ColumnDefinitions.Add(new ColumnDefinition(GridLength.Star));
+            fila.Add(boton, fila.ColumnDefinitions.Count - 1);
+        }
+
+        return fila;
+    }
 
     internal static Button CrearBotonDeDialogo(string texto, bool principal) =>
         CrearBoton(texto, esPrincipal: principal, esPeligro: false);

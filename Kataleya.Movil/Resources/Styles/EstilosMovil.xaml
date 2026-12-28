@@ -1,6 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
 <!-- Medidas del celular (Penpot, páginas «08 Móvil — claro» y «09 Móvil — oscuro»): 360 × 800,
-     tarjetas a todo el ancho con 16 de margen, campos de 44 y botones de 48. -->
+     tarjetas a todo el ancho con 16 de margen, campos de 48 y botones de 48. -->
 <ResourceDictionary
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml">
@@ -21,7 +21,7 @@
         <Setter Property="BackgroundColor" Value="{DynamicResource Superficie}" />
         <Setter Property="Stroke" Value="{DynamicResource Borde}" />
         <Setter Property="StrokeThickness" Value="1" />
-        <Setter Property="StrokeShape" Value="RoundRectangle 12" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 16" />
     </Style>
 
     <Style x:Key="TituloDeTarjetaMovil" TargetType="Label">
@@ -44,34 +44,25 @@
     </Style>
 
     <Style x:Key="CampoMovil" TargetType="Border">
-        <Setter Property="HeightRequest" Value="44" />
+        <Setter Property="HeightRequest" Value="48" />
         <Setter Property="Padding" Value="12,0" />
-        <Setter Property="BackgroundColor" Value="{DynamicResource Campo}" />
+        <Setter Property="BackgroundColor" Value="{DynamicResource Superficie}" />
         <Setter Property="Stroke" Value="{DynamicResource BordeControl}" />
         <Setter Property="StrokeThickness" Value="1" />
-        <Setter Property="StrokeShape" Value="RoundRectangle 6" />
-    </Style>
-
-    <!-- La fecha y la hora quedan centradas en su casilla, como el resto de campos. -->
-    <Style TargetType="DatePicker">
-        <Setter Property="VerticalOptions" Value="Center" />
-    </Style>
-
-    <Style TargetType="TimePicker">
-        <Setter Property="VerticalOptions" Value="Center" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 10" />
     </Style>
 
     <Style x:Key="CampoDeSoloLecturaMovil" TargetType="Border">
-        <Setter Property="MinimumHeightRequest" Value="44" />
+        <Setter Property="MinimumHeightRequest" Value="48" />
         <Setter Property="Padding" Value="12,10" />
         <Setter Property="BackgroundColor" Value="{DynamicResource SuperficieActiva}" />
         <Setter Property="StrokeThickness" Value="0" />
-        <Setter Property="StrokeShape" Value="RoundRectangle 6" />
+        <Setter Property="StrokeShape" Value="RoundRectangle 10" />
     </Style>
 
     <Style x:Key="BotonPrimarioMovil" TargetType="Button">
         <Setter Property="HeightRequest" Value="48" />
-        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="CornerRadius" Value="10" />
         <Setter Property="FontFamily" Value="InterSemiBold" />
         <Setter Property="FontSize" Value="16" />
         <Setter Property="BackgroundColor" Value="{DynamicResource BotonPrimario}" />
@@ -86,7 +77,7 @@
 
     <Style x:Key="BotonContornoMovil" TargetType="Button">
         <Setter Property="HeightRequest" Value="48" />
-        <Setter Property="CornerRadius" Value="8" />
+        <Setter Property="CornerRadius" Value="10" />
         <Setter Property="FontFamily" Value="InterSemiBold" />
         <Setter Property="FontSize" Value="16" />
         <Setter Property="BackgroundColor" Value="{DynamicResource Superficie}" />

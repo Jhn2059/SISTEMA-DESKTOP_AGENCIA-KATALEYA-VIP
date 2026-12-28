@@ -72,75 +72,8 @@ public partial class PanelPrincipalPage : ContentPage
     private void AlternarLateral() =>
         Lateral.Alternar(Raiz);
 
-    private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos)
-    {
-        var opcion = argumentos.Opcion;
-
-        if (opcion == "panel")
-        {
-            return;
-        }
-
-        if (opcion == "registrar-pasaje")
-        {
-            if (BindingContext is PanelPrincipalViewModel modelo)
-            {
-                await modelo.RegistrarPasajeCommand.ExecuteAsync(null);
-            }
-
-            return;
-        }
-
-        if (opcion == "pasajes")
-        {
-            if (BindingContext is PanelPrincipalViewModel modelo)
-            {
-                await modelo.AbrirListaDePasajesCommand.ExecuteAsync(null);
-            }
-
-            return;
-        }
-
-        if (opcion == "cuadre-ventas")
-        {
-            await _navegacion.IrACuadreDeVentasAsync();
-            return;
-        }
-
-        if (opcion == "registro-diferido")
-        {
-            await _navegacion.IrARegistroDiferidoAsync();
-            return;
-        }
-
-        if (opcion == "bitacora" && _cliente.EsAdministrador)
-        {
-            await _navegacion.IrABitacoraAsync();
-            return;
-        }
-
-        if (opcion == "configuracion" && _cliente.EsAdministrador)
-        {
-            await _navegacion.IrAConfiguracionAsync();
-            return;
-        }
-
-        await DisplayAlertAsync(
-            "Próximamente",
-            $"La pantalla «{NombreDeOpcion(opcion)}» se implementará en la siguiente entrega.",
-            "Entendido");
-    }
-
-    private static string NombreDeOpcion(string opcion) => opcion switch
-    {
-        "registrar-pasaje" => "Registrar pasaje",
-        "pasajes" => "Pasajes",
-        "cuadre-ventas" => "Cuadre de ventas",
-        "registro-diferido" => "Registro diferido",
-        "bitacora" => "Bitácora",
-        "configuracion" => "Configuración",
-        _ => opcion
-    };
+    private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos) =>
+        await _navegacion.IrAOpcionAsync(argumentos.Opcion);
 
     private void AlEntrarBotonClaro(object? remitente, PointerEventArgs argumentos) =>
         BotonRegistrarPasaje.BackgroundColor = _tema.ColorDe("BotonClaroHover");

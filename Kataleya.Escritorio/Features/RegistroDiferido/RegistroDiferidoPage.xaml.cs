@@ -30,6 +30,7 @@ public partial class RegistroDiferidoPage : ContentPage
         _tema = tema;
         _cola = cola;
         _envio = envio;
+        modelo.EsDiferido = true;
         BindingContext = modelo;
     }
 
@@ -155,23 +156,18 @@ public partial class RegistroDiferidoPage : ContentPage
 
     private async void AlCambiarOrigen(object? remitente, EventArgs argumentos)
     {
-        if (OrigenPicker.SelectedItem is not DatosDeDestino origen ||
-            BindingContext is not RegistroDePasajeViewModel modelo)
+        if (BindingContext is RegistroDePasajeViewModel modelo)
         {
-            return;
+            await modelo.CambiarOrigenODestinoAsync(cambioElOrigen: true);
         }
+    }
 
-        var sentido = string.Equals(origen.Nombre, "Huancayo", StringComparison.OrdinalIgnoreCase)
-            ? modelo.Sentidos[0]
-            : modelo.Sentidos[1];
-
-        if (ReferenceEquals(modelo.SentidoSeleccionado, sentido))
+    private async void AlCambiarDestino(object? remitente, EventArgs argumentos)
+    {
+        if (BindingContext is RegistroDePasajeViewModel modelo)
         {
-            return;
+            await modelo.CambiarOrigenODestinoAsync(cambioElOrigen: false);
         }
-
-        modelo.SentidoSeleccionado = sentido;
-        await modelo.CambiarSentidoAsync();
     }
 
     private async void AlCambiarFecha(object? remitente, DateChangedEventArgs argumentos)
@@ -190,37 +186,8 @@ public partial class RegistroDiferidoPage : ContentPage
         }
     }
 
-    private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos)
-    {
-        switch (argumentos.Opcion)
-        {
-            case "registro-diferido":
-                return;
-            case "panel":
-                await _navegacion.IrAlPanelAsync();
-                return;
-            case "registrar-pasaje":
-                await _navegacion.IrARegistroDePasajeAsync();
-                return;
-            case "pasajes":
-                await _navegacion.IrAListaDePasajesAsync();
-                return;
-            case "cuadre-ventas":
-                await _navegacion.IrACuadreDeVentasAsync();
-                return;
-            case "bitacora":
-                await _navegacion.IrABitacoraAsync();
-                return;
-            case "configuracion" when _cliente.EsAdministrador:
-                await _navegacion.IrAConfiguracionAsync();
-                return;
-        }
-
-        await DisplayAlertAsync(
-            "Próximamente",
-            $"La pantalla «{argumentos.Opcion}» se implementará en la siguiente entrega.",
-            "Entendido");
-    }
+    private async void AlTocarOpcion(object? remitente, OpcionSeleccionadaEventArgs argumentos) =>
+        await _navegacion.IrAOpcionAsync(argumentos.Opcion);
 
     private void AlSolicitarMenuDeCuenta(object? remitente, EventArgs argumentos) =>
         _ = AbrirMenuDeCuentaAsync();

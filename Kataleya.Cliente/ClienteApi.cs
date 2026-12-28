@@ -12,7 +12,6 @@ using Kataleya.Contratos.Cuadre;
 using Kataleya.Contratos.Cuentas;
 using Kataleya.Contratos.Seguridad;
 using Kataleya.Contratos.Session;
-using Kataleya.Contratos.Versiones;
 using Kataleya.Dominio.DataObjects;
 using Kataleya.Dominio.Entities;
 using Kataleya.Dominio.Enums;
@@ -20,7 +19,7 @@ using Kataleya.Dominio.Interfaces;
 
 namespace Kataleya.Cliente;
 
-public sealed class ClienteApi
+public sealed partial class ClienteApi
 {
     private static readonly JsonSerializerOptions Formato = new(JsonSerializerDefaults.Web)
     {
@@ -98,6 +97,12 @@ public sealed class ClienteApi
     public bool EsAdministrador =>
         CuentaActual?.Rol.Equals("Administrador", StringComparison.OrdinalIgnoreCase) == true;
 
+    public bool EsSoporte =>
+        CuentaActual?.Rol.Equals("Soporte", StringComparison.OrdinalIgnoreCase) == true;
+
+    /// <summary>Por qué se cerró sola la sesión (SES-05, SES-06): lo muestra una vez el inicio de sesión.</summary>
+    public string? AvisoDeCierre { get; set; }
+
     public async Task<ResultadoDeInicioDeSesion> IniciarSesionAsync(
         string nombreUsuario,
         string contrasena)
@@ -145,8 +150,14 @@ public sealed class ClienteApi
                 _llave = resultado.Llave;
                 _venceLlave = resultado.VencimientoDeLlave;
                 CuentaActual = resultado.Cuenta;
+                AvisoDeCierre = null;
                 await InformarCorteAsync();
-                await ConsultarPasajesAsync(new FiltroDePasajes(Hoy, null, null, null, null));
+                // El Soporte no ve pasajes: no hay copia local que preparar.
+                if (!EsSoporte)
+                {
+                    await ConsultarPasajesAsync(new FiltroDePasajes(Hoy, null, null, null, null));
+                }
+
                 SesionIniciada?.Invoke(this, EventArgs.Empty);
             }
 
@@ -441,6 +452,16 @@ public sealed class ClienteApi
             null,
             "Consultar grupo");
 
+    public Task<ResultadoDeLaApi<DatosDeGrupo>> CobrarGrupoAsync(
+        long id,
+        IReadOnlyList<PagoSolicitado> pagos) =>
+        EnviarAsync<DatosDeGrupo>(
+            HttpMethod.Post,
+            $"grupos/{id}/cobros",
+            pagos,
+            "Cobrar saldo del grupo",
+            idempotente: true);
+
     public Task<ResultadoDeLaApi<DatosDeGrupo>> ModificarGrupoAsync(
         long id,
         SolicitudDeGrupo solicitud) =>
@@ -670,10 +691,16 @@ public sealed class ClienteApi
 
     public Task<ResultadoDeLaApi<List<DatosDeRegistroDeBitacora>>> ConsultarBitacoraAsync(
         DateOnly desde,
-        DateOnly hasta) =>
+        DateOnly hasta,
+        int pagina = 0,
+        int? usuario = null,
+        long? pasaje = null) =>
         EnviarAsync<List<DatosDeRegistroDeBitacora>>(
             HttpMethod.Get,
-            $"bitacora?desde={desde.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}&hasta={hasta.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}",
+            $"bitacora?desde={desde.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}&hasta={hasta.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture)}" +
+                (pagina > 0 ? $"&pagina={pagina}" : string.Empty) +
+                (usuario is null ? string.Empty : $"&usuario={usuario}") +
+                (pasaje is null ? string.Empty : $"&pasaje={pasaje}"),
             null,
             "Consultar bitácora");
 
@@ -701,63 +728,6 @@ public sealed class ClienteApi
             "Generar reporte anual y depurar",
             idempotente: true);
 
-    public async Task<VersionDisponible?> ObtenerUltimaVersionAsync(Plataforma plataforma)
-    {
-        try
-        {
-            using var respuesta = await _http.SendAsync(
-                CrearSolicitud(
-                    HttpMethod.Get,
-                    $"versiones/{plataforma.ToString().ToLowerInvariant()}/ultima",
-                    null,
-                    null));
-
-            if (!respuesta.IsSuccessStatusCode)
-            {
-                return null;
-            }
-
-            return await respuesta.Content.ReadFromJsonAsync<VersionDisponible>(Formato);
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    public async Task<string?> DescargarInstaladorAsync(VersionDisponible version)
-    {
-        ArgumentNullException.ThrowIfNull(version);
-
-        try
-        {
-            using var respuesta = await _http.SendAsync(
-                CrearSolicitud(
-                    HttpMethod.Get,
-                    $"versiones/{version.Plataforma.ToString().ToLowerInvariant()}/instalador",
-                    null,
-                    null));
-
-            if (!respuesta.IsSuccessStatusCode)
-            {
-                return null;
-            }
-
-            var extension = version.Plataforma == Plataforma.Android ? ".apk" : ".exe";
-            var ruta = Path.Combine(
-                Path.GetTempPath(),
-                $"kataleya-{version.Numero}{extension}");
-
-            await using var archivo = File.Create(ruta);
-            await respuesta.Content.CopyToAsync(archivo);
-            return ruta;
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
     public Task<ResultadoDeLaApi<ResumenDeSeguridad>> ObtenerSeguridadAsync(
         PeriodoDeSeguridad periodo = PeriodoDeSeguridad.Ultimos7Dias) =>
         EnviarAsync<ResumenDeSeguridad>(
@@ -768,6 +738,11 @@ public sealed class ClienteApi
 
     public void CerrarSesion()
     {
+        if (_venceLlave is { } vence && vence <= HoraDeLima.Ahora)
+        {
+            AvisoDeCierre = "[SES-06] Su sesión terminó porque pasaron 24 horas. Vuelva a ingresar.";
+        }
+
         _llave = null;
         _venceLlave = null;
         CuentaActual = null;
@@ -827,17 +802,29 @@ public sealed class ClienteApi
         string ruta,
         object? contenido,
         string operacion,
-        bool idempotente = false)
+        bool idempotente = false,
+        Guid? claveDeOperacion = null)
     {
         var huella = idempotente ? CrearHuella(metodo, ruta, contenido) : null;
-        var clave = huella is null ? (Guid?)null : ObtenerClave(huella);
+        var clave = huella is null ? claveDeOperacion : ObtenerClave(huella);
+        var guardado = LeerCatalogo(metodo, ruta);
 
         try
         {
             using var respuesta = await EnviarConReintentosAsync(
-                () => CrearSolicitud(metodo, ruta, contenido, clave));
+                () =>
+                {
+                    var solicitud = CrearSolicitud(metodo, ruta, contenido, clave);
+                    if (guardado is not null)
+                    {
+                        solicitud.Headers.TryAddWithoutValidation("If-None-Match", guardado.Etiqueta);
+                    }
 
-            if (respuesta.IsSuccessStatusCode)
+                    return solicitud;
+                });
+
+            var sigueIgual = guardado is not null && respuesta.StatusCode == HttpStatusCode.NotModified;
+            if (respuesta.IsSuccessStatusCode || sigueIgual)
             {
                 if (huella is not null)
                 {
@@ -846,7 +833,7 @@ public sealed class ClienteApi
 
                 await InformarCorteAsync();
 
-                var texto = await respuesta.Content.ReadAsStringAsync();
+                var texto = sigueIgual ? guardado!.Texto : await respuesta.Content.ReadAsStringAsync();
                 if (string.IsNullOrWhiteSpace(texto))
                 {
                     return new ResultadoDeLaApi<T> { SolicitudExitosa = true };
@@ -858,6 +845,12 @@ public sealed class ClienteApi
                 {
                     _copiaDeConsultas[ruta] = (texto, DateTime.Now);
                 }
+
+                if (!sigueIgual)
+                {
+                    GuardarCatalogo(metodo, ruta, respuesta.Headers.ETag?.Tag, texto);
+                }
+
                 return new ResultadoDeLaApi<T>
                 {
                     Datos = datos,
@@ -1023,6 +1016,9 @@ public sealed class ClienteApi
         return new ResultadoDeLaApi<T>
         {
             CodigoDeError = problema?.Code,
+            Titulo = respuesta.StatusCode is HttpStatusCode.BadRequest or HttpStatusCode.Conflict or HttpStatusCode.ServiceUnavailable
+                ? problema?.Title
+                : null,
             Errores = errores,
             AsientoOcupado = problema?.AsientoOcupado,
             SolicitudEscrita = problema?.SolicitudEscrita,
@@ -1119,6 +1115,8 @@ public sealed class ClienteApi
     private sealed class ProblemaDeApi
     {
         public string? Code { get; set; }
+
+        public string? Title { get; set; }
 
         public Dictionary<string, string[]>? Errors { get; set; }
 

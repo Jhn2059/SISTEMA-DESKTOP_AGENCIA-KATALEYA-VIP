@@ -1,4 +1,4 @@
-﻿using System.Collections.ObjectModel;
+using System.Collections.ObjectModel;
 using System.Globalization;
 using System.Text.Json;
 using CommunityToolkit.Mvvm.ComponentModel;
@@ -47,6 +47,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(EsPaso1))]
     [NotifyPropertyChangedFor(nameof(EsPaso2))]
+    [NotifyPropertyChangedFor(nameof(MostrarBotonesDeRegistro))]
     private int pasoActual = 1;
 
     [ObservableProperty]
@@ -66,6 +67,9 @@ public partial class RegistroDePasajeViewModel : ObservableObject
 
     [ObservableProperty]
     private string errorAsiento = string.Empty;
+
+    [ObservableProperty]
+    private string errorTalonario = string.Empty;
 
     [ObservableProperty]
     private string errorPago = string.Empty;
@@ -160,12 +164,12 @@ public partial class RegistroDePasajeViewModel : ObservableObject
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TextoPago))]
     [NotifyPropertyChangedFor(nameof(TextoSaldo))]
-    private string montoEfectivo = string.Empty;
+    private string primerMonto = string.Empty;
 
     [ObservableProperty]
     [NotifyPropertyChangedFor(nameof(TextoPago))]
     [NotifyPropertyChangedFor(nameof(TextoSaldo))]
-    private string montoYape = string.Empty;
+    private string segundoMonto = string.Empty;
 
     [ObservableProperty]
     private int? asientoSeleccionado;
@@ -331,7 +335,9 @@ public partial class RegistroDePasajeViewModel : ObservableObject
             : "Falta el horario";
 
     public string TextoResumenAsiento =>
-        AsientoSeleccionado is int numero && UnidadSeleccionada is not null
+        _pasajeAModificar is { } pasaje
+            ? TextoResumenDelAsientoAModificar(pasaje)
+            : AsientoSeleccionado is int numero && UnidadSeleccionada is not null
             ? $"N.º {numero} · Unidad {UnidadSeleccionada.Datos.Numero}"
             : "Se elige en el paso 2";
 
@@ -376,7 +382,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
 
     public string TextoResumenCobro => FormatearSoles(Importe);
 
-    public bool TalonarioCompleto => !string.IsNullOrWhiteSpace(NumeroTalonario);
+    public bool TalonarioCompleto => TryParseTalonario(out _);
 
     public bool PasajeroCompleto =>
         !string.IsNullOrWhiteSpace(NombrePasajero) &&
@@ -451,7 +457,9 @@ public partial class RegistroDePasajeViewModel : ObservableObject
     private void IrAlPaso1() => PasoActual = 1;
 
     [RelayCommand]
-    private Task Cancelar() => _navegacion.IrAlPanelAsync();
+    private Task Cancelar() => _pasajeAModificar is { } pasaje
+        ? DescartarModificacionAsync(pasaje)
+        : _navegacion.IrAlPanelAsync();
 
     [RelayCommand]
     private async Task GuardarReservaAsync()
@@ -467,11 +475,8 @@ public partial class RegistroDePasajeViewModel : ObservableObject
         await RegistrarAsync();
     }
 
-    private const string MensajeSinMontoTotal =
-        "Escriba el precio del pasaje: un monto mayor que cero, con dos decimales como máximo.";
-
     private decimal MontoPagado =>
-        LeerMonto(MontoEfectivo) + LeerMonto(MontoYape);
+        LeerMonto(PrimerMonto) + LeerMonto(SegundoMonto);
 
     [RelayCommand]
     private async Task CargarAsync()
@@ -495,9 +500,11 @@ public partial class RegistroDePasajeViewModel : ObservableObject
                     return;
                 }
 
+                PonerDatosDelPasajeAModificar();
                 _catalogosCargados = true;
             }
 
+            await CargarHorariosDelDiaAsync();
             await CargarSalidaAsync();
         }
         finally
@@ -545,6 +552,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
             Destinos.Add(destino);
         }
 
+        ProponerOrigen();
         TipoVehiculoSeleccionado = TiposDeVehiculo.FirstOrDefault();
 
         // Por defecto, la nueva unidad es del vehículo de 4 asientos (como la Web API);
@@ -646,6 +654,18 @@ public partial class RegistroDePasajeViewModel : ObservableObject
     public async Task CambiarSentidoAsync()
     {
         ActualizarOrigenYDestino();
+        await CambiarFechaAsync();
+    }
+
+    /// <summary>Otra fecha: cambian sus horarios, los asientos libres y la salida.</summary>
+    public async Task CambiarFechaAsync()
+    {
+        if (!_catalogosCargados)
+        {
+            return;
+        }
+
+        await CargarHorariosDelDiaAsync();
         await CargarSalidaAsync();
     }
 
@@ -678,8 +698,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
         }
     }
 
-    private int SiguienteNumeroDeUnidad() =>
-        Unidades.Where(unidad => unidad.Id > 0).Select(unidad => unidad.Datos.Numero).DefaultIfEmpty(0).Max() + 1;
+    private int SiguienteNumeroDeUnidad() => _ultimaUnidad + 1;
 
     [RelayCommand]
     private void AlternarUnidades() => MostrarUnidades = !MostrarUnidades;
@@ -757,6 +776,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
 
     partial void OnAsientoSeleccionadoChanged(int? value)
     {
+        ErrorAsiento = string.Empty;
         OnPropertyChanged(nameof(SinAsientoElegido));
         OnPropertyChanged(nameof(TextoResumenAsiento));
         OnPropertyChanged(nameof(TextoAsientoElegido));
@@ -767,6 +787,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
 
     partial void OnNumeroTalonarioChanged(string value)
     {
+        ErrorTalonario = string.Empty;
         OnPropertyChanged(nameof(TextoNumeroTalonario));
         OnPropertyChanged(nameof(TextoResumenEmision));
         OnPropertyChanged(nameof(TalonarioCompleto));
@@ -780,18 +801,24 @@ public partial class RegistroDePasajeViewModel : ObservableObject
 
     partial void OnNombrePasajeroChanged(string value)
     {
+        ErrorNombre = string.Empty;
         OnPropertyChanged(nameof(TextoResumenPasajero));
         OnPropertyChanged(nameof(PasajeroCompleto));
     }
 
     partial void OnNumeroDocumentoChanged(string value)
     {
+        ErrorDocumento = string.Empty;
+        BuscarNombre();
         OnPropertyChanged(nameof(TextoResumenPasajero));
         OnPropertyChanged(nameof(PasajeroCompleto));
     }
 
-    partial void OnMontoTotalChanged(string value) =>
+    partial void OnMontoTotalChanged(string value)
+    {
+        ErrorPrecio = string.Empty;
         Importe = EsMontoValido(value ?? string.Empty) ? LeerMonto(value ?? string.Empty) : 0m;
+    }
 
     // Se repone la tarifa cuando cambia o el campo está vacío; lo escrito a mano se conserva.
     private void AplicarTarifa(decimal tarifa)
@@ -814,9 +841,9 @@ public partial class RegistroDePasajeViewModel : ObservableObject
         NotificarCobro();
     }
 
-    partial void OnMontoEfectivoChanged(string value) => NotificarCobro();
+    partial void OnPrimerMontoChanged(string value) => NotificarCobro();
 
-    partial void OnMontoYapeChanged(string value) => NotificarCobro();
+    partial void OnSegundoMontoChanged(string value) => NotificarCobro();
 
     partial void OnNombreDeTarifaChanged(string value) => NotificarCobro();
 
@@ -824,9 +851,27 @@ public partial class RegistroDePasajeViewModel : ObservableObject
 
     partial void OnFechaSalidaChanged(DateTime value) => NotificarSalida();
 
-    partial void OnOrigenSeleccionadoChanged(DatosDeDestino? value) => NotificarSalida();
+    partial void OnOrigenSeleccionadoChanged(DatosDeDestino? oldValue, DatosDeDestino? newValue)
+    {
+        if (newValue is null && oldValue is not null && Destinos.Contains(oldValue))
+        {
+            OrigenSeleccionado = oldValue;
+            return;
+        }
 
-    partial void OnDestinoSeleccionadoChanged(DatosDeDestino? value) => NotificarSalida();
+        NotificarSalida();
+    }
+
+    partial void OnDestinoSeleccionadoChanged(DatosDeDestino? oldValue, DatosDeDestino? newValue)
+    {
+        if (newValue is null && oldValue is not null && Destinos.Contains(oldValue))
+        {
+            DestinoSeleccionado = oldValue;
+            return;
+        }
+
+        NotificarSalida();
+    }
 
     // Los selectores de Windows ponen el valor en null mientras cargan su lista;
     // se restaura la opción anterior para que el campo no quede vacío.
@@ -838,6 +883,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
             return;
         }
 
+        BuscarNombre();
         OnPropertyChanged(nameof(PasajeroCompleto));
         OnPropertyChanged(nameof(TextoResumenPasajero));
     }
@@ -862,6 +908,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
     {
         OnPropertyChanged(nameof(ViajeElegido));
         OnPropertyChanged(nameof(TextoResumenSalida));
+        NotificarModificacion();
     }
 
     private void NotificarCobro()
@@ -872,12 +919,18 @@ public partial class RegistroDePasajeViewModel : ObservableObject
         OnPropertyChanged(nameof(PrecioCambiado));
         OnPropertyChanged(nameof(TextoNotaDeTarifa));
         OnPropertyChanged(nameof(CobroCompleto));
+        OnPropertyChanged(nameof(HaySaldo));
+        NotificarModificacion();
     }
 
     private async Task CargarSalidaAsync(bool conservarMensaje = false)
     {
         if (SentidoSeleccionado is null || HoraSeleccionada is null)
         {
+            // Sin horario que elegir (ya salieron todos), no quedan a la vista las unidades de otro.
+            Interlocked.Increment(ref _consultaDeUnidades);
+            Unidades.Clear();
+            UnidadSeleccionada = null;
             return;
         }
 
@@ -924,10 +977,12 @@ public partial class RegistroDePasajeViewModel : ObservableObject
             ? tarifa.Datos.Nombre ?? string.Empty
             : string.Empty;
 
+        var esLaSalidaDelPasaje = PrepararAsientosDeLaModificacion(fechaHora, unidades.Datos);
         var idAnterior = _unidadPorElegir ?? UnidadSeleccionada?.Id ?? -1;
         _unidadPorElegir = null;
         Unidades.Clear();
-        foreach (var unidad in unidades.Datos.OrderBy(unidad => unidad.Numero))
+        _ultimaUnidad = unidades.Datos.Where(unidad => unidad.Id > 0).Select(unidad => unidad.Numero).DefaultIfEmpty(0).Max();
+        foreach (var unidad in unidades.Datos.Where(SigueVendiendo).OrderBy(unidad => unidad.Numero))
         {
             Unidades.Add(new UnidadEnMapa(unidad));
         }
@@ -939,7 +994,9 @@ public partial class RegistroDePasajeViewModel : ObservableObject
 
         if (Unidades.Count == 0)
         {
-            MensajeDeError = "No hay unidades disponibles para esa salida.";
+            MensajeDeError = _ultimaUnidad > 0
+                ? "Las unidades de esta salida ya están autorizadas o ya salieron. Abra otra unidad para seguir vendiendo."
+                : "No hay unidades disponibles para esa salida.";
             UnidadSeleccionada = null;
             return;
         }
@@ -958,7 +1015,13 @@ public partial class RegistroDePasajeViewModel : ObservableObject
             TipoVehiculoSeleccionado = tipo;
         }
 
-        if (_tarifaVigente <= 0)
+        if (esLaSalidaDelPasaje)
+        {
+            ElegirElAsientoDelPasaje();
+        }
+
+        // Al modificar, el precio no cambia: no hace falta la tarifa.
+        if (_tarifaVigente <= 0 && !EsModificacion)
         {
             MensajeDeError = MensajeSinTarifa();
         }
@@ -999,7 +1062,9 @@ public partial class RegistroDePasajeViewModel : ObservableObject
             ? mensaje[(fin + 1)..].TrimStart()
             : mensaje;
 
-    public Task ReintentarRegistroAsync() => RegistrarAsync();
+    public Task ReintentarRegistroAsync() => _pasajeAModificar is { } pasaje
+        ? EnviarModificacionAsync(pasaje)
+        : RegistrarAsync();
 
     [RelayCommand]
     private void CerrarAvisoDeExito() => MensajeDeExito = string.Empty;
@@ -1267,7 +1332,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
         ErrorCelular = string.Empty;
         ErrorAsiento = string.Empty;
         ErrorPago = string.Empty;
-
+        ErrorPrecio = string.Empty;
         if (!await ValidarAsync())
         {
             return;
@@ -1321,6 +1386,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
             }
 
             LimpiarPasajero();
+            await CargarHorariosDelDiaAsync();
             await CargarSalidaAsync();
 
             // El formulario queda listo para el siguiente pasajero.
@@ -1367,15 +1433,10 @@ public partial class RegistroDePasajeViewModel : ObservableObject
         ErrorCelular = string.Empty;
         ErrorAsiento = string.Empty;
         ErrorPago = string.Empty;
-
-        if (!await ValidarDiferidoAsync())
+        ErrorPrecio = string.Empty;
+        ErrorTalonario = string.Empty;
+        if (!ValidarDiferido() || !TryParseTalonario(out var talonario))
         {
-            return;
-        }
-
-        if (!TryParseTalonario(out var talonario))
-        {
-            MensajeDeError = "Escriba un número de boleto del talonario válido.";
             return;
         }
 
@@ -1441,71 +1502,41 @@ public partial class RegistroDePasajeViewModel : ObservableObject
     [RelayCommand]
     private Task CancelarDiferidoAsync() => _navegacion.IrAlPanelAsync();
 
-    private async Task<bool> ValidarDiferidoAsync()
+    // Se revisa todo a la vez: cada error queda junto a su campo y arriba va el resumen.
+    private bool ValidarDiferido()
     {
-        if (SentidoSeleccionado is null || HoraSeleccionada is null)
+        if (!TryParseTalonario(out _))
         {
-            MensajeDeError = "Elija la fecha y el horario de salida.";
-            return false;
+            ErrorTalonario = string.IsNullOrWhiteSpace(NumeroTalonario)
+                ? "Escriba el número de boleto del talonario."
+                : "Escriba un número de boleto del talonario válido.";
         }
 
-        if (UnidadSeleccionada is null)
-        {
-            MensajeDeError = "Elija la unidad de salida.";
-            return false;
-        }
-
+        ValidarCamposDelPasajero();
         if (AsientoSeleccionado is null)
         {
             ErrorAsiento = "Elija un asiento.";
-            MensajeDeError = ErrorAsiento;
-            return false;
         }
 
-        if (string.IsNullOrWhiteSpace(NombrePasajero))
+        var generales = new[]
         {
-            ErrorNombre = "Escriba el nombre del pasajero.";
-            MensajeDeError = ErrorNombre;
-            return false;
+            SentidoSeleccionado is null || HoraSeleccionada is null ? "Elija la fecha y el horario de salida." : string.Empty,
+            UnidadSeleccionada is null ? "Elija la unidad de salida." : string.Empty,
+            EsMenor && string.IsNullOrWhiteSpace(NombrePadreMadre) ? "Escriba el nombre del padre o madre del menor." : string.Empty,
+            _tarifaVigente <= 0 ? MensajeSinTarifa() : Importe <= 0 ? SinPrecio : string.Empty
+        }.Where(texto => texto.Length > 0).ToList();
+        var deCampos = new[] { ErrorTalonario, ErrorNombre, ErrorDocumento, ErrorCelular, ErrorAsiento }
+            .Where(texto => texto.Length > 0)
+            .ToList();
+        if (generales.Count + deCampos.Count == 0)
+        {
+            return true;
         }
 
-        if (TipoDocumentoSeleccionado.Valor == TipoDocumento.DNI)
-        {
-            if (NumeroDocumento.Trim().Length != 8 ||
-                !NumeroDocumento.Trim().All(char.IsDigit))
-            {
-                ErrorDocumento = "El DNI debe tener 8 dígitos.";
-                MensajeDeError = ErrorDocumento;
-                return false;
-            }
-        }
-        else if (string.IsNullOrWhiteSpace(NumeroDocumento))
-        {
-            ErrorDocumento = "Escriba el número de documento.";
-            MensajeDeError = ErrorDocumento;
-            return false;
-        }
-
-        if (EsMenor && string.IsNullOrWhiteSpace(NombrePadreMadre))
-        {
-            MensajeDeError = "Escriba el nombre del padre o madre del menor.";
-            return false;
-        }
-
-        if (_tarifaVigente <= 0)
-        {
-            MensajeDeError = MensajeSinTarifa();
-            return false;
-        }
-
-        if (Importe <= 0)
-        {
-            MensajeDeError = MensajeSinMontoTotal;
-            return false;
-        }
-
-        await Task.CompletedTask;
-        return true;
+        MensajeDeError = generales.Count > 0 ? generales[0]
+            : deCampos.Count == 1 ? deCampos[0]
+            : "Revise los campos marcados.";
+        return false;
     }
 
     private bool TryParseTalonario(out NumeroDeBoleto talonario)
@@ -1632,7 +1663,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
 
         if (_tarifaVigente > 0 && Importe <= 0)
         {
-            ErrorPago = MensajeSinMontoTotal;
+            ErrorPrecio = SinPrecio;
             return false;
         }
 
@@ -1657,7 +1688,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
         if (MontoPagado > Importe || (EsVenta && MontoPagado < Importe))
         {
             var mensajeDePago = MontoPagado > Importe
-                ? $"[PAG-01] Paga ahora ({FormatearSoles(MontoPagado)}) es mayor que el precio del pasaje ({FormatearSoles(Importe)}). Corrija el monto."
+                ? $"[PAG-01] Lo que paga ahora ({FormatearSoles(MontoPagado)}) es mayor que el precio ({FormatearSoles(Importe)}). Corríjalo."
                 : $"[PAG-02] Falta {FormatearSoles(Importe - MontoPagado)} para completar el precio del pasaje. Regístrelo como reserva o complete el pago.";
 
             var mostrado = MontoPagado > Importe
@@ -1682,32 +1713,6 @@ public partial class RegistroDePasajeViewModel : ObservableObject
 
         await Task.CompletedTask;
         return true;
-    }
-
-    private List<PagoSolicitado>? ConstruirPagos()
-    {
-        var efectivo = LeerMonto(MontoEfectivo);
-        var yape = LeerMonto(MontoYape);
-
-        if (!EsMontoValido(MontoEfectivo) || !EsMontoValido(MontoYape))
-        {
-            ErrorPago = "Escriba montos válidos con hasta dos decimales.";
-            return null;
-        }
-
-        var pagos = new List<PagoSolicitado>();
-
-        if (efectivo > 0)
-        {
-            pagos.Add(new PagoSolicitado(MedioDePagoSeleccionado.Valor, efectivo));
-        }
-
-        if (yape > 0)
-        {
-            pagos.Add(new PagoSolicitado(MedioPago.Yape, yape));
-        }
-
-        return pagos;
     }
 
     private static bool EsMontoValido(string texto)
@@ -1744,8 +1749,7 @@ public partial class RegistroDePasajeViewModel : ObservableObject
         EsMenor = false;
         NombrePadreMadre = string.Empty;
         MotivoMenor = string.Empty;
-        MontoEfectivo = string.Empty;
-        MontoYape = string.Empty;
+        ReiniciarElCobro();
         MontoTotal = string.Empty;
         TipoDocumentoSeleccionado = TiposDeDocumento[0];
         AsientoSeleccionado = null;

@@ -16,6 +16,7 @@ public sealed class ServicioReservasYVentas
     private const string OperacionReserva = "Registrar reserva";
     private const string OperacionVenta = "Registrar venta";
     private const string OperacionGrupo = "Registrar grupo";
+    private const string OperacionCobrarGrupo = "Cobrar saldo del grupo";
     private const string OperacionDiferido = "Registrar pasaje diferido";
 
     private readonly IRepositorioPasajes _pasajes;
@@ -724,20 +725,7 @@ public sealed class ServicioReservasYVentas
 
             if (pagos.Count > 0)
             {
-                foreach (var pagoSolicitado in pagos)
-                {
-                    var pagoDelGrupo = new Pago(
-                        null,
-                        grupo.Id,
-                        pagoSolicitado.Importe,
-                        pagoSolicitado.Medio,
-                        TipoDeMovimiento.Pago,
-                        ahora,
-                        actor);
-
-                    await _pagos.RegistrarAsync(pagoDelGrupo);
-                    grupo.AgregarPago(pagoDelGrupo);
-                }
+                await GuardarPagosDelGrupoAsync(grupo, pagos, actor, ahora);
 
                 foreach (var pasaje in grupo.Pasajes)
                 {
@@ -747,15 +735,102 @@ public sealed class ServicioReservasYVentas
                     }
                 }
 
-                var boleto = await _boletosDelGrupo.EmitirDelGrupoAsync(grupo);
-                var responsable = grupo.Pasajes.First(pasaje => pasaje.EsResponsable);
-                responsable.FijarBoleto(boleto);
+                await EmitirBoletoDelGrupoAsync(grupo);
             }
 
             await RegistrarBitacoraDeGrupoAsync(grupo, solicitud);
         });
 
         return grupo;
+    }
+
+    /// <summary>
+    /// RF-25 y RF-31: cobra un grupo que quedó reservado, una sola vez y por el monto total. Los
+    /// pasajes quedan pagados y se emite el boleto del grupo. Nulo si el grupo no existe.
+    /// </summary>
+    public async Task<Grupo?> CobrarGrupoAsync(long grupoId, IReadOnlyList<PagoSolicitado>? pagosSolicitados)
+    {
+        var actor = Actor;
+        if (await _grupos.BuscarAsync(grupoId) is not Grupo guardado)
+        {
+            return null;
+        }
+
+        var grupo = await HidratarGrupoAsync(guardado);
+        if (await YaSeRegistroAsync())
+        {
+            return grupo;
+        }
+
+        if (grupo.Saldo <= 0)
+        {
+            throw new ReglaDeNegocioException("El grupo ya está pagado.", "estado");
+        }
+
+        if (grupo.Pasajes.All(pasaje => pasaje.Estado is EstadoPasaje.Anulado or EstadoPasaje.NoSePresento))
+        {
+            throw new ReglaDeNegocioException("El grupo no admite cobros en su estado actual.", "estado");
+        }
+
+        var pagos = ValidarPagosDeGrupo(pagosSolicitados, grupo.Saldo);
+        if (pagos.Count == 0)
+        {
+            throw new ReglaDeNegocioException("Escriba un monto mayor que cero.", "pagos");
+        }
+
+        await _unidadDeTrabajo.EjecutarEnTransaccionAsync(async () =>
+        {
+            await GuardarPagosDelGrupoAsync(grupo, pagos, actor, _reloj.Ahora);
+            foreach (var pasaje in grupo.Pasajes.Where(pasaje => pasaje.Estado == EstadoPasaje.Pagado))
+            {
+                await _pasajes.ActualizarEstadoAsync(pasaje.Id, pasaje.Estado);
+            }
+
+            await EmitirBoletoDelGrupoAsync(grupo);
+            await _bitacora.RegistrarAsync(new MovimientoDeBitacora(
+                OperacionCobrarGrupo,
+                grupo.Pasajes.First(pasaje => pasaje.EsResponsable).Id,
+                null,
+                null,
+                JsonSerializer.Serialize(new
+                {
+                    grupo = grupo.Codigo,
+                    pagado = grupo.Pagado,
+                    efectivo = pagos.Where(pago => pago.Medio == MedioPago.Efectivo).Sum(pago => pago.Importe),
+                    yape = pagos.Where(pago => pago.Medio == MedioPago.Yape).Sum(pago => pago.Importe),
+                    plin = pagos.Where(pago => pago.Medio == MedioPago.Plin).Sum(pago => pago.Importe)
+                })));
+        });
+
+        return grupo;
+    }
+
+    private async Task GuardarPagosDelGrupoAsync(
+        Grupo grupo,
+        IEnumerable<PagoSolicitado> pagos,
+        Usuario actor,
+        DateTime ahora)
+    {
+        foreach (var pagoSolicitado in pagos)
+        {
+            var pagoDelGrupo = new Pago(
+                null,
+                grupo.Id,
+                pagoSolicitado.Importe,
+                pagoSolicitado.Medio,
+                TipoDeMovimiento.Pago,
+                ahora,
+                actor);
+
+            await _pagos.RegistrarAsync(pagoDelGrupo);
+            grupo.AgregarPago(pagoDelGrupo);
+        }
+    }
+
+    private async Task EmitirBoletoDelGrupoAsync(Grupo grupo)
+    {
+        var boleto = await _boletosDelGrupo.EmitirDelGrupoAsync(grupo);
+        grupo.Pasajes.First(pasaje => pasaje.EsResponsable).FijarBoleto(boleto);
     }
 
     private static IReadOnlyList<PagoSolicitado> PagosDe(
@@ -844,8 +919,8 @@ public sealed class ServicioReservasYVentas
         if (total > pasaje.Importe)
         {
             throw new ReglaDeNegocioException(
-                $"Paga ahora ({Soles(total)}) es mayor que el precio del pasaje " +
-                $"({Soles(pasaje.Importe)}). Corrija el monto.",
+                $"Lo que paga ahora ({Soles(total)}) es mayor que el precio " +
+                $"({Soles(pasaje.Importe)}). Corríjalo.",
                 "pagos",
                 "PAG-01");
         }
@@ -884,13 +959,13 @@ public sealed class ServicioReservasYVentas
         ValidarPagosSolicitados(pagos);
         var total = pagos.Sum(pago => pago.Importe);
 
-        // Un grupo se paga completo al registrarlo o queda reservado sin pago: todavía no hay
-        // cómo cobrar después el saldo de un grupo (POST /pasajes/{id}/cobros no admite grupos).
+        // Un grupo se paga completo, en una sola vez (RF-31): al registrarlo o después, con
+        // POST /grupos/{id}/cobros si quedó reservado.
         if (total > precioAcordado)
         {
             throw new ReglaDeNegocioException(
-                $"Paga ahora ({Soles(total)}) es mayor que el precio del grupo " +
-                $"({Soles(precioAcordado)}). Corrija el monto.",
+                $"Lo que paga ahora ({Soles(total)}) es mayor que el precio " +
+                $"({Soles(precioAcordado)}). Corríjalo.",
                 "pagos",
                 "PAG-01");
         }

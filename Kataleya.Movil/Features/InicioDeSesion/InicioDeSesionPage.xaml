@@ -3,6 +3,7 @@
 <comp:PaginaMovil
     x:Class="Kataleya.Movil.Features.InicioDeSesion.InicioDeSesionPage"
     xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:cc="clr-namespace:Kataleya.Escritorio.Components.Common"
     xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
     xmlns:comp="clr-namespace:Kataleya.Movil.Components"
     xmlns:vm="clr-namespace:Kataleya.Escritorio.Features.Autenticacion.InicioDeSesion"
@@ -52,6 +53,8 @@
                                 <Label Grid.Column="1" Text="{Binding MensajeDeError}" FontSize="13" FontFamily="InterMedium" TextColor="{DynamicResource PeligroTexto}" />
                             </Grid>
                         </Border>
+
+                        <cc:Aviso Margin="0,12,0,0" Tono="Azul" Icono="IconoReloj" Texto="{Binding MensajeInformativo}" />
 
                         <Label Style="{StaticResource EtiquetaMovil}">
                             <Label.FormattedText>

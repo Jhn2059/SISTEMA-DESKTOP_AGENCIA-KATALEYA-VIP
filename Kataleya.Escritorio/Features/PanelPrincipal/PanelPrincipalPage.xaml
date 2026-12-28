@@ -300,7 +300,7 @@
                                 WidthRequest="24"
                                 HeightRequest="24"
                                 Aspect="Uniform"
-                                Stroke="{DynamicResource Exito}"
+                                Stroke="{DynamicResource TarjetaEfectivoTexto}"
                                 VerticalOptions="Start"
                                 Margin="0,2,0,0" />
                             <Label

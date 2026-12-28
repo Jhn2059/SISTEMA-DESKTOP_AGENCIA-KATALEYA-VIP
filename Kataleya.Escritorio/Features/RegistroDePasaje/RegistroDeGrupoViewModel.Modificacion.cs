@@ -1,6 +1,7 @@
 using System.Globalization;
 using Kataleya.Contratos;
 using Kataleya.Dominio.DataObjects;
+using Kataleya.Escritorio.Components.Common;
 
 namespace Kataleya.Escritorio.Features.RegistroDePasaje;
 
@@ -17,6 +18,9 @@ public sealed partial class RegistroDeGrupoViewModel
     private IReadOnlyList<long> _pasajesEnOrden = [];
     private Action<string>? _alGuardarModificacion;
     private bool _grupoCargado;
+    private DateTime _salidaGuardada;
+    private decimal _pagadoDelGrupo;
+    private decimal _saldoDelGrupo;
 
     public bool EsModificacion => _grupoAModificar is not null;
 
@@ -25,6 +29,38 @@ public sealed partial class RegistroDeGrupoViewModel
     public string TituloDePantalla => EsModificacion
         ? $"Modificar grupo {_codigoAModificar}".TrimEnd()
         : "Registro de pasaje";
+
+    /// <summary>La fecha o la hora elegida ya no es la guardada.</summary>
+    public bool CambioLaSalida => _grupoCargado && FechaSalida.Date + HoraSalida != _salidaGuardada;
+
+    // Solo la hora si el día es el mismo: «Antes: 07:30».
+    private string SalidaAnterior => _salidaGuardada.ToString(
+        FechaSalida.Date == _salidaGuardada.Date ? "HH:mm" : "dd/MM/yyyy HH:mm",
+        CultureInfo.InvariantCulture);
+
+    public string TextoSalidaAnterior => CambioLaSalida ? $"Antes: {SalidaAnterior}" : string.Empty;
+
+    /// <summary>Estado del grupo, el de su responsable: colorea la insignia del título.</summary>
+    public string EstadoClave { get; private set; } = string.Empty;
+
+    public string EstadoTexto => EstadoClave switch
+    {
+        "ReservadoConAdelanto" => "Reservado con adelanto",
+        "NoSePresento" => "No se presentó",
+        _ => EstadoClave
+    };
+
+    public string TextoPagadoDelGrupo => FormatearSoles(_pagadoDelGrupo);
+
+    public string TextoSaldoGuardado => FormatearSoles(_saldoDelGrupo);
+
+    public string NotaDelPrecioAcordado => EsPaso1
+        ? "El precio acordado no cambia al modificar el grupo. Los integrantes y las unidades se corrigen en el paso 2."
+        : "El precio acordado no cambia al modificar el grupo, aunque se agreguen integrantes o unidades.";
+
+    public string NotaDelViaje => EsModificacion
+        ? "Se pueden cambiar el responsable, el lugar de recojo, la fecha y la hora acordada. El origen, el destino y el precio acordado no cambian."
+        : "El destino se elige de la lista o se escribe si no está en ella. El precio se acuerda con el grupo; no sale de las tarifas. El grupo viaja en sus propias unidades, que se eligen en el paso 2.";
 
     /// <summary>«Guardar reserva» es del registro: al modificar no hay cobro que elegir.</summary>
     public bool MostrarGuardarReserva => EsPaso2 && !EsModificacion;
@@ -36,6 +72,18 @@ public sealed partial class RegistroDeGrupoViewModel
         _alGuardarModificacion = alGuardar;
         _grupoCargado = false;
         NotificarModo();
+    }
+
+    // «¿Descartar los cambios?»: cancelar no guarda nada de lo corregido.
+    private async Task DescartarModificacionAsync()
+    {
+        if (await Dialogo.ConfirmarAsync(
+                "¿Descartar los cambios?",
+                $"Los cambios del grupo {_codigoAModificar} no se guardarán.",
+                "Sí, descartar"))
+        {
+            await _navegacion.VolverAsync();
+        }
     }
 
     private async Task CargarGrupoAModificarAsync()
@@ -105,6 +153,11 @@ public sealed partial class RegistroDeGrupoViewModel
             UnidadesDelGrupo.Add(visible);
         }
 
+        _salidaGuardada = grupo.FechaHoraSalida.Date + new TimeSpan(grupo.FechaHoraSalida.Hour, grupo.FechaHoraSalida.Minute, 0);
+        HoraSalida = _salidaGuardada.TimeOfDay;
+        EstadoClave = responsable?.Estado ?? string.Empty;
+        _pagadoDelGrupo = grupo.Pagado;
+        _saldoDelGrupo = grupo.Saldo;
         _grupoCargado = true;
         PasoActual = 1;
         NotificarModo();
@@ -202,5 +255,10 @@ public sealed partial class RegistroDeGrupoViewModel
         OnPropertyChanged(nameof(TituloDePantalla));
         OnPropertyChanged(nameof(MostrarGuardarReserva));
         OnPropertyChanged(nameof(TextoBotonRegistrar));
+        OnPropertyChanged(nameof(NotaDelViaje));
+        OnPropertyChanged(nameof(EstadoClave));
+        OnPropertyChanged(nameof(EstadoTexto));
+        OnPropertyChanged(nameof(TextoPagadoDelGrupo));
+        OnPropertyChanged(nameof(TextoSaldoGuardado));
     }
 }

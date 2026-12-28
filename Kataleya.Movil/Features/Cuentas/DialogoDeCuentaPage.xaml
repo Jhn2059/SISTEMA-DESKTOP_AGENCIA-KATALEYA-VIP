@@ -1,5 +1,6 @@
 <?xml version="1.0" encoding="UTF-8" ?>
-<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" xmlns:ui="clr-namespace:Kataleya.Escritorio.UIHelpers.Behaviors" xmlns:vm="clr-namespace:Kataleya.Escritorio.Features.GestionDeUsuarios.CrearCuenta" xmlns:contratos="clr-namespace:Kataleya.Contratos.Cuentas;assembly=Kataleya.Contratos" x:Class="Kataleya.Movil.Features.Cuentas.DialogoDeCuentaPage" x:DataType="vm:DialogoDeCuentaViewModel" ui:CicloDeVidaDePagina.AlDesaparecer="{Binding AlDesaparecerCommand}" Shell.NavBarIsVisible="False" BackgroundColor="{DynamicResource Fondo}">
+<ContentPage xmlns="http://schemas.microsoft.com/dotnet/2021/maui" xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml" xmlns:comp="clr-namespace:Kataleya.Movil.Components" xmlns:ui="clr-namespace:Kataleya.Escritorio.UIHelpers.Behaviors" xmlns:vm="clr-namespace:Kataleya.Escritorio.Features.GestionDeUsuarios.CrearCuenta" xmlns:contratos="clr-namespace:Kataleya.Contratos.Cuentas;assembly=Kataleya.Contratos" x:Class="Kataleya.Movil.Features.Cuentas.DialogoDeCuentaPage" x:DataType="vm:DialogoDeCuentaViewModel" ui:CicloDeVidaDePagina.AlDesaparecer="{Binding AlDesaparecerCommand}" Shell.NavBarIsVisible="False" BackgroundColor="{DynamicResource Fondo}">
+    <Grid>
     <ScrollView>
         <VerticalStackLayout Padding="16,24,16,24" Spacing="0">
             <Label Text="Nueva cuenta" Style="{StaticResource TituloMovil}"/>
@@ -65,10 +66,25 @@
                     </FormattedString>
                 </Label.FormattedText>
             </Label>
-            <Border Style="{StaticResource CampoMovil}" Padding="8,0">
-                <Picker ItemsSource="{Binding Roles}" SelectedItem="{Binding RolSeleccionado, Mode=TwoWay}" ItemDisplayBinding="{Binding Nombre, x:DataType=contratos:DatosDeRol}" Title="Seleccione un rol"/>
+            <Border Style="{StaticResource CampoMovil}">
+                <comp:ListaMovil ItemsSource="{Binding Roles}" SelectedItem="{Binding RolSeleccionado, Mode=TwoWay}" Campo="Nombre" Title="Seleccione un rol"/>
             </Border>
             <Label Margin="0,6,0,0" Text="{Binding ErrorRol}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorRol, Converter={StaticResource TextoNoVacio}}"/>
+            <VerticalStackLayout IsVisible="{Binding EsConductor}">
+                <Label Style="{StaticResource EtiquetaMovil}">
+                    <Label.FormattedText>
+                        <FormattedString>
+                            <Span Text="Conductor "/>
+                            <Span Text="*" TextColor="{DynamicResource Peligro}"/>
+                        </FormattedString>
+                    </Label.FormattedText>
+                </Label>
+                <Border Style="{StaticResource CampoMovil}">
+                    <comp:ListaMovil ItemsSource="{Binding Conductores}" SelectedItem="{Binding ConductorSeleccionado, Mode=TwoWay}" Campo="NombreCompleto" Title="Seleccione un conductor" SinOpciones="Todos los conductores del padrón ya tienen cuenta."/>
+                </Border>
+                <Label Margin="0,6,0,0" Text="Solo aparecen los conductores del padrón que todavía no tienen cuenta." Style="{StaticResource NotaMovil}"/>
+                <Label Margin="0,6,0,0" Text="{Binding ErrorConductor}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorConductor, Converter={StaticResource TextoNoVacio}}"/>
+            </VerticalStackLayout>
             <Label Style="{StaticResource EtiquetaMovil}">
                 <Label.FormattedText>
                     <FormattedString>
@@ -77,8 +93,8 @@
                     </FormattedString>
                 </Label.FormattedText>
             </Label>
-            <Border Style="{StaticResource CampoMovil}" Padding="8,0">
-                <Picker ItemsSource="{Binding Sedes}" SelectedItem="{Binding SedeSeleccionada, Mode=TwoWay}" ItemDisplayBinding="{Binding Nombre, x:DataType=contratos:DatosDeSede}" Title="Seleccione una sede"/>
+            <Border Style="{StaticResource CampoMovil}">
+                <comp:ListaMovil ItemsSource="{Binding Sedes}" SelectedItem="{Binding SedeSeleccionada, Mode=TwoWay}" Campo="Nombre" Title="Seleccione una sede"/>
             </Border>
             <Label Margin="0,6,0,0" Text="{Binding ErrorSede}" Style="{StaticResource TextoDeError}" IsVisible="{Binding ErrorSede, Converter={StaticResource TextoNoVacio}}"/>
             <VerticalStackLayout Margin="0,12,0,0">
@@ -95,4 +111,5 @@
             </Grid>
         </VerticalStackLayout>
     </ScrollView>
+    </Grid>
 </ContentPage>

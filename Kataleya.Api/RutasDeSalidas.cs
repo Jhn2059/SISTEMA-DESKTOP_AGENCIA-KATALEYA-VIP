@@ -49,6 +49,9 @@ public static class RutasDeSalidas
         administrador.MapGet("/turnos", async (short? sedeId, DateOnly? fecha, ServicioTurnos servicio) =>
             Results.Ok(await servicio.ListarDelDiaAsync(fecha, sedeId)));
 
+        administrador.MapGet("/turnos/{id:long}/foto", async (long id, ServicioTurnos servicio) =>
+            Results.Ok(await servicio.ObtenerFotoAsync(id)));
+
         administrador.MapPost("/turnos/{id:long}/ausencia", async (long id, ServicioTurnos servicio) =>
             Results.Ok(await servicio.MarcarAusenteAsync(id)));
 

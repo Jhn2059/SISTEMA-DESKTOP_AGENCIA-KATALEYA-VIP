@@ -1,0 +1,65 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<layout:PaginaDeModulo
+    x:Class="Kataleya.Escritorio.Features.IngresosYEgresos.IngresosYEgresosPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:layout="clr-namespace:Kataleya.Escritorio.Components.Layout"
+    xmlns:c="clr-namespace:Kataleya.Escritorio.Components.Common"
+    xmlns:vm="clr-namespace:Kataleya.Escritorio.Features.IngresosYEgresos"
+    x:DataType="vm:IngresosYEgresosViewModel"
+    Opcion="ingresos-egresos"
+    Titulo="Ingresos y egresos"
+    Nota="De la oficina, de cada conductor y de los vehículos de la empresa">
+    <Grid RowDefinitions="40,40,*" RowSpacing="16">
+        <c:Segmentos Opciones="Movimientos|Dinero del mes" Indice="{Binding Pestana}" />
+        <c:BotonConIcono Texto="Registrar movimiento" Icono="IconoMas" Principal="True" HorizontalOptions="End" Comando="{Binding RegistrarMovimientoCommand}" />
+        <c:Segmentos Grid.Row="1" AnchoDeOpcion="190" Opciones="Oficina|Conductores|Vehículos de la empresa" Indice="{Binding Ambito}" IsVisible="{Binding EnMovimientos}" />
+        <HorizontalStackLayout Grid.Row="1" Spacing="10" HorizontalOptions="End">
+            <c:BotonConIcono SoloIcono="Mes anterior" Icono="IconoChevron" Giro="90" Comando="{Binding MesAnteriorCommand}" />
+            <Label Text="{Binding TextoDelMes}" FontFamily="InterSemiBold" VerticalOptions="Center" WidthRequest="160" HorizontalTextAlignment="Center" />
+            <c:BotonConIcono SoloIcono="Mes siguiente" Icono="IconoChevron" Giro="-90" Comando="{Binding MesSiguienteCommand}" IsEnabled="{Binding HayMesSiguiente}" />
+        </HorizontalStackLayout>
+        <ScrollView Grid.Row="2" IsVisible="{Binding EnMovimientos}">
+            <VerticalStackLayout Spacing="12">
+                <c:Tabla
+                    Columnas="Fecha:110|Concepto:*|Ingreso:140|Egreso:140|Medio:140|Origen:160"
+                    AltoMaximo="280"
+                    TextoVacio="No hay movimientos en este mes."
+                    Filas="{Binding Movimientos}" />
+                <Grid>
+                    <Label Text="{Binding TextoDePagina}" FontSize="12" TextColor="{DynamicResource TextoSuave}" VerticalOptions="Center" />
+                    <HorizontalStackLayout Spacing="12" HorizontalOptions="End">
+                        <c:BotonConIcono Texto="Anterior" Icono="IconoChevron" Giro="90" Comando="{Binding AnteriorCommand}" IsEnabled="{Binding HayAnterior}" />
+                        <c:BotonConIcono Texto="Siguiente" Icono="IconoChevron" Giro="-90" Comando="{Binding SiguienteCommand}" IsEnabled="{Binding HaySiguiente}" />
+                    </HorizontalStackLayout>
+                </Grid>
+                <Border BackgroundColor="{DynamicResource Superficie}" Stroke="{DynamicResource Borde}" StrokeShape="RoundRectangle 12" Padding="24,18">
+                    <Grid ColumnDefinitions="*,*,*" RowDefinitions="Auto,Auto" RowSpacing="8">
+                        <Label Text="Ingresos del mes" Style="{StaticResource EtiquetaDeCampo}" />
+                        <Label Grid.Row="1" Text="{Binding Ingresos}" FontFamily="InterSemiBold" FontSize="16" TextColor="{DynamicResource Exito}" />
+                        <Label Grid.Column="1" Text="Egresos del mes" Style="{StaticResource EtiquetaDeCampo}" />
+                        <Label Grid.Column="1" Grid.Row="1" Text="{Binding Egresos}" FontFamily="InterSemiBold" FontSize="16" TextColor="{DynamicResource PeligroTexto}" />
+                        <Label Grid.Column="2" Text="{Binding EtiquetaDelSaldo}" Style="{StaticResource EtiquetaDeCampo}" />
+                        <Label Grid.Column="2" Grid.Row="1" Text="{Binding Saldo}" FontFamily="InterSemiBold" FontSize="16" />
+                    </Grid>
+                </Border>
+            </VerticalStackLayout>
+        </ScrollView>
+        <ScrollView Grid.Row="2" IsVisible="{Binding EnDineroDelMes}">
+            <Grid ColumnDefinitions="*,*" RowDefinitions="Auto,Auto" ColumnSpacing="16" RowSpacing="16">
+                <c:Tarjeta Icono="IconoBilletera" Titulo="Por ámbito" Nota="Pulse uno para ver sus movimientos" VerticalOptions="Start">
+                    <c:Tabla Columnas="Ámbito:*|Ingresos:110|Egresos:110|Saldo:110" Filas="{Binding Ambitos}" FilaElegida="AlElegirAmbito" />
+                </c:Tarjeta>
+                <c:Tarjeta Grid.Column="1" Icono="IconoDinero" Titulo="Por medio de pago" VerticalOptions="Start">
+                    <c:Tabla Columnas="Medio:*|Ingresos:130|Egresos:130" Filas="{Binding PorMedio}" />
+                </c:Tarjeta>
+                <c:Tarjeta Grid.Row="1" Icono="IconoCochera" Titulo="Lo que entra solo" VerticalOptions="Start">
+                    <c:Tabla Columnas="Concepto:*|Monto:140" Filas="{Binding Conceptos}" />
+                </c:Tarjeta>
+                <c:Tarjeta Grid.Row="1" Grid.Column="1" Icono="IconoAuto" Titulo="Comisiones por vehículo" VerticalOptions="Start">
+                    <c:Tabla Columnas="Vehículo:*|Comisión:130" AltoMaximo="200" TextoVacio="No hay comisiones en este mes." Filas="{Binding Comisiones}" />
+                </c:Tarjeta>
+            </Grid>
+        </ScrollView>
+    </Grid>
+</layout:PaginaDeModulo>

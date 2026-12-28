@@ -89,6 +89,36 @@ public sealed class ServicioGruposPruebas
     }
 
     [Fact]
+    public async Task Un_grupo_reservado_se_cobra_despues_completo_y_una_sola_vez()
+    {
+        var escenario = new EscenarioDeConfiguracion();
+        var reservado = await escenario.Ventas.RegistrarGrupoAsync(Solicitud());
+
+        var parcial = await Assert.ThrowsAsync<ReglaDeNegocioException>(() =>
+            escenario.Ventas.CobrarGrupoAsync(reservado.Id, [new PagoSolicitado(MedioPago.Yape, 100)]));
+        Assert.Equal("PAG-02", parcial.Codigo);
+        var demas = await Assert.ThrowsAsync<ReglaDeNegocioException>(() =>
+            escenario.Ventas.CobrarGrupoAsync(reservado.Id, [new PagoSolicitado(MedioPago.Yape, 301)]));
+        Assert.Equal("PAG-01", demas.Codigo);
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() => escenario.Ventas.CobrarGrupoAsync(reservado.Id, []));
+        Assert.Empty(escenario.PagosRepositorio.Pagos);
+
+        var pagado = await escenario.Ventas.CobrarGrupoAsync(
+            reservado.Id,
+            [new PagoSolicitado(MedioPago.Efectivo, 100), new PagoSolicitado(MedioPago.Plin, 200)]);
+
+        Assert.NotNull(pagado);
+        Assert.Equal(0, pagado.Saldo);
+        Assert.All(pagado.Pasajes, pasaje => Assert.Equal(EstadoPasaje.Pagado, pasaje.Estado));
+        Assert.Single(escenario.BoletosRepositorio.Boletos);
+        Assert.All(escenario.PagosRepositorio.Pagos, pago => Assert.Equal(reservado.Id, pago.GrupoId));
+        Assert.Equal("Cobrar saldo del grupo", escenario.Bitacora.Registros[^1].Operacion);
+        await Assert.ThrowsAsync<ReglaDeNegocioException>(() =>
+            escenario.Ventas.CobrarGrupoAsync(reservado.Id, [new PagoSolicitado(MedioPago.Yape, 300)]));
+        Assert.Null(await escenario.Ventas.CobrarGrupoAsync(999, [new PagoSolicitado(MedioPago.Yape, 300)]));
+    }
+
+    [Fact]
     public async Task Grupo_exige_al_menos_dos_integrantes()
     {
         var escenario = new EscenarioDeConfiguracion();

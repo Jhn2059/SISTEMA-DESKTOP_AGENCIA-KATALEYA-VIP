@@ -1,0 +1,56 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<layout:PaginaDeModulo
+    x:Class="Kataleya.Escritorio.Features.CocheraYSanciones.CocheraYSancionesPage"
+    xmlns="http://schemas.microsoft.com/dotnet/2021/maui"
+    xmlns:x="http://schemas.microsoft.com/winfx/2009/xaml"
+    xmlns:layout="clr-namespace:Kataleya.Escritorio.Components.Layout"
+    xmlns:c="clr-namespace:Kataleya.Escritorio.Components.Common"
+    xmlns:vm="clr-namespace:Kataleya.Escritorio.Features.CocheraYSanciones"
+    x:DataType="vm:CocheraYSancionesViewModel"
+    Opcion="cochera-sanciones"
+    Titulo="Cochera y sanciones"
+    Nota="Mensualidad de cada vehículo y sanciones de los conductores">
+    <Grid RowDefinitions="40,*" RowSpacing="16">
+        <c:Segmentos Opciones="Cochera|Sanciones" Indice="{Binding Pestana}" />
+        <c:BotonConIcono Texto="Registrar pago" Icono="IconoBilletera" Principal="True" HorizontalOptions="End" Comando="{Binding RegistrarPagoCommand}" IsVisible="{Binding EnCochera}" IsEnabled="{Binding PuedeRegistrarPago}" />
+        <c:BotonConIcono Texto="Registrar sanción" Icono="IconoAlertaTriangulo" Principal="True" HorizontalOptions="End" Comando="{Binding RegistrarSancionCommand}" IsVisible="{Binding EnSanciones}" IsEnabled="{Binding PuedeSancionar}" />
+        <ScrollView Grid.Row="1" IsVisible="{Binding EnCochera}">
+            <VerticalStackLayout Spacing="14">
+                <HorizontalStackLayout Spacing="10">
+                    <c:BotonConIcono SoloIcono="Mes anterior" Icono="IconoChevron" Giro="90" Comando="{Binding MesAnteriorCommand}" />
+                    <Label Text="{Binding TextoDelMes}" FontFamily="InterSemiBold" VerticalOptions="Center" />
+                    <c:BotonConIcono SoloIcono="Mes siguiente" Icono="IconoChevron" Giro="-90" Comando="{Binding MesSiguienteCommand}" IsEnabled="{Binding HayMesSiguiente}" />
+                </HorizontalStackLayout>
+                <c:Tabla
+                    Columnas="Vehículo:230|Titular:180|Conductor:200|Mensualidad:130|Estado:150|Pagado el:*"
+                    AltoMaximo="360"
+                    TextoVacio="No hay vehículos en este mes."
+                    Filas="{Binding Vehiculos}"
+                    FilaElegida="AlElegirVehiculo" />
+                <c:Aviso Tono="Rojo" Texto="Quien tiene la cochera vencida no puede marcar su turno hasta pagarla. El conductor retirado no paga mientras está fuera." />
+            </VerticalStackLayout>
+        </ScrollView>
+        <Grid Grid.Row="1" ColumnDefinitions="440,*" ColumnSpacing="16" IsVisible="{Binding EnSanciones}">
+            <c:Tabla
+                Columnas="Conductor:*|Vehículo:90|Estado:160"
+                AltoMaximo="480"
+                TextoVacio="Todavía no hay conductores."
+                Filas="{Binding Conductores}"
+                FilaElegida="AlElegirConductor" />
+            <c:Tarjeta Grid.Column="1" Icono="IconoAlertaTriangulo" Titulo="{Binding TituloDeSanciones}" VerticalOptions="Start">
+                <VerticalStackLayout Spacing="12">
+                    <c:Tabla
+                        Columnas="Fecha:100|Sanción:120|Motivo:*|Detalle:190"
+                        AltoMaximo="320"
+                        TextoVacio="No tiene sanciones."
+                        Filas="{Binding Sanciones}" />
+                    <HorizontalStackLayout Spacing="12" HorizontalOptions="End">
+                        <c:BotonConIcono Texto="Anterior" Icono="IconoChevron" Giro="90" Comando="{Binding AnteriorCommand}" IsEnabled="{Binding HayAnterior}" />
+                        <c:BotonConIcono Texto="Siguiente" Icono="IconoChevron" Giro="-90" Comando="{Binding SiguienteCommand}" IsEnabled="{Binding HaySiguiente}" />
+                    </HorizontalStackLayout>
+                    <c:Aviso Texto="Por ausencias en turno: la primera, amonestación; la segunda, multa; la tercera, suspensión de 10 días." />
+                </VerticalStackLayout>
+            </c:Tarjeta>
+        </Grid>
+    </Grid>
+</layout:PaginaDeModulo>
