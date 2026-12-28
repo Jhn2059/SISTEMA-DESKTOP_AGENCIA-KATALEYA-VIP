@@ -487,6 +487,13 @@ $RECYCLE.BIN/
 publicacion/
 instalador/salida/
 
+# Claves de firma: nunca van al repositorio
+*.keystore
+*.jks
+*.p12
+*.pfx
+*.keystore.txt
+
 # Documentos del proyecto que no van en el repositorio
 ERS Agencia KATALEYA*.docx
 SDD Agencia KATALEYA*.docx
