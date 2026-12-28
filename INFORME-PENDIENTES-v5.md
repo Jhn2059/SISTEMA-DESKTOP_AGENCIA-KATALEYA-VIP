@@ -1,0 +1,66 @@
+# Kataleya v5: informe de lo que falta
+
+Fecha: 27/12/2026 · Rama: `frontend-v5` (parte del `main` del mismo día)
+
+## 1. Estado
+
+Las pantallas de la v5 para laptop y celular están hechas y conectadas a la API. El actualizador está terminado.
+
+| Comprobación | Resultado |
+|---|---|
+| Pruebas automáticas (`dotnet test`) | 289 de 289 |
+| Flujos completos contra una API y una base locales | 59 de 59 |
+| Compilación Release de la laptop y de la API | Correcta |
+| Pantallas del celular | Vistas en una ventana de Windows, **no en un Android** |
+| APK de Android | **Sin compilar** en este equipo |
+
+Las aplicaciones apuntan al servidor de producción (Render).
+
+## 2. Falta para publicar
+
+1. **Generar el instalador y el APK.** Los genera la misma persona que hizo la versión anterior.
+   - El APK debe llevar la **misma firma** que el anterior; con otra, Android no lo instala encima.
+   - El número de compilación debe ser **mayor que 17**.
+2. **Hacer un respaldo de la base** y publicar con la agencia cerrada.
+3. **Publicar en este orden:**
+   1. `sql/22-precio-del-pasaje-y-plin.sql`
+   2. `sql/23-ampliacion-v5.sql`
+   3. `sql/24-parametros-y-rol-conductor-v5.sql`
+   4. La API nueva, apenas termine el 24
+   5. Las aplicaciones de laptop y celular
+   6. `sql/25-cron-v5.sql`, reemplazando antes `<la-api>` y la clave del programador de tareas
+4. **Configurar el actualizador en Render:** `Versiones__Repositorio` y `Versiones__Token`. El `.exe` y el `.apk` se publican en los Releases de un repositorio **privado**.
+5. **Instalar esta versión a mano** en cada equipo. Desde la siguiente ya se actualiza desde el propio sistema.
+
+Los scripts 22 a 25 no borran datos; el 23 cambia el nombre de algunos estados. **No ejecutar** `21-limpieza-datos-prueba-v4.sql` como parte de esta publicación.
+
+## 3. Falta probar
+
+- [ ] En un Android real: cámara, ubicación, reportes sin conexión e instalación de la actualización.
+- [ ] El actualizador con un instalador real. Se probó con un GitHub simulado.
+- [ ] La impresión del boleto en la impresora de la agencia.
+- [ ] En el celular, la pantalla de modificar un grupo: compila, pero no se revisó a la vista.
+- [ ] En la laptop, la pantalla de Seguridad con cuentas bloqueadas y algunos avisos de sesión (SES-04, SES-06 y SES-07).
+- [ ] Comparación visual completa con Penpot. Se compararon los textos de los tableros, pero solo una parte de las pantallas a la vista. El documento de interfaces no estaba disponible.
+
+## 4. Falta hacer
+
+- **Avisos al celular (Firebase).** El servidor y la aplicación tienen la base, pero falta crear el proyecto de Firebase, configurarlo y registrar cada celular.
+- **Actualizar el paquete `System.Security.Cryptography.Pkcs` 8.0.1**, que tiene avisos de seguridad publicados.
+
+## 5. Falta decidir
+
+| Tema | Situación actual |
+|---|---|
+| Quitar integrantes al modificar un grupo | El diseño lo permite; el servidor no. Quedó sin permitir. |
+| Anular un grupo completo | Falta definir la regla. |
+| Pantallas P1 a P11 del conductor | En Penpot siguen «por aprobar». |
+| Imprimir desde el celular | Falta definir si se hará y con qué impresora. |
+| Decisiones D-1 a D-12 y punto PA-64 | Siguen abiertas en los documentos del proyecto. |
+
+## 6. Orden sugerido
+
+1. Revisar la rama y resolver el punto 5.
+2. Generar el APK y probarlo en un Android real.
+3. Unir la rama a `main`, solo cuando se vaya a publicar.
+4. Seguir los pasos del punto 2.
